@@ -3373,6 +3373,7 @@ body.in-plantrabajo #app, body.in-leadshome #app{
           <div style="display:flex;gap:8px;">
             <button onclick="guardarCot()" style="flex:1;background:#fff;border:1px solid var(--g1);color:var(--navy);font-size:12px;font-weight:700;padding:12px;border-radius:10px;cursor:pointer;font-family:var(--font);">💾 Solo guardar</button>
             <button onclick="exportarCotExcel()" style="flex:1;background:#217346;border:none;color:#fff;font-size:12px;font-weight:700;padding:12px;border-radius:10px;cursor:pointer;font-family:var(--font);">📊 Excel</button>
+            <button id="cot-btn-ir-costeo" onclick="irAlCosteoDesdeCotizacion()" title="Abrir el costeo de esta cotización (con sus últimos cambios)" style="display:none;flex:1;background:#7C3AED;border:none;color:#fff;font-size:12px;font-weight:700;padding:12px;border-radius:10px;cursor:pointer;font-family:var(--font);">🧮 Ir al costeo</button>
             <button id="cot-btn-duplicar" onclick="duplicarCotizacionActual()" title="Crear una copia de esta cotización (con su costeo, si tiene)" style="flex:1;background:#fff;border:1px solid var(--g1);color:var(--navy);font-size:12px;font-weight:700;padding:12px;border-radius:10px;cursor:pointer;font-family:var(--font);">📑 Duplicar</button>
           </div>
         </div>
@@ -11554,6 +11555,44 @@ async function eliminarConcepto(id, nombre){
   }
 }
 
+// Conceptos nuevos escritos en un costeo (nombre de sistema personalizado) o
+// en una cotización (concepto "Personalizado" o que no está en el catálogo)
+// se guardan solos en el catálogo al guardar, para que salgan la próxima vez
+// en ambos selectores. Sin duplicar (mismo nombre sin importar mayúsculas),
+// con categoría "Sin clasificar" para ordenarlos después en la pestaña
+// Conceptos. Solo agrega documentos nuevos: nunca reescribe la lista.
+async function _catalogoAgregarConceptosNuevos(candidatos, origen){
+  try{
+    candidatos = (candidatos || []).filter(c => c && String(c.nombre || "").trim());
+    if(!candidatos.length || typeof db === "undefined" || !db) return [];
+    if(!_cotCatalogoCargado) await cargarCatalogoConceptos();
+    if(!_cotCatalogoCargado) return [];
+    const clave = n => String(n || "").trim().toLocaleLowerCase("es-MX");
+    const existentes = {};
+    _cotCatalogo.forEach(c => { existentes[clave(c.nombre)] = 1; });
+    Object.keys(CAT_SERVICIOS_FIJOS).concat(COSTEO_SISTEMAS_PREDEF, ["Otro", "__PERSONALIZADO__"]).forEach(n => { existentes[clave(n)] = 1; });
+    const ref = db.collection("cotizacion_catalogo_conceptos");
+    const agregados = [];
+    for(const c of candidatos){
+      const nombre = String(c.nombre).trim();
+      if(existentes[clave(nombre)]) continue;
+      existentes[clave(nombre)] = 1;
+      const data = { nombre, descripcion: String(c.descripcion || "").trim(), procedimiento: String(c.procedimiento || "").trim(),
+        categoria: "Sin clasificar", unidad: c.unidad || "m²", precioBase: 0, activo: true, ts: Date.now(), origen: origen || "" };
+      const docRef = await ref.add(data);
+      data.id = docRef.id;
+      _cotCatalogo.push(data);
+      agregados.push(nombre);
+    }
+    if(agregados.length){
+      _sincronizarCatServicios();
+      if(document.getElementById("cot-cat-lista")) renderCatalogoConceptos();
+      showToast("📚 Concepto"+(agregados.length > 1 ? "s nuevos guardados" : " nuevo guardado")+" en el catálogo: "+agregados.join(", "));
+    }
+    return agregados;
+  }catch(e){ console.warn("[ROMSA] No se pudieron guardar conceptos nuevos en el catálogo:", e); return []; }
+}
+
 // Categorías para sugerir en el editor de conceptos
 function _cotCategoriasCatalogo(){
   var vistas = {};
@@ -14134,6 +14173,7 @@ function showNuevaCot(){
   _cotIvaIncl = true;   // las cotizaciones nuevas usan IVA incluido si son HOME
   _cotModalidadAlAbrir = null;
   _cotVersionAbierta = null;
+  _cotActualizarBotonCosteo(null);
   window._cotizacionLeadOrigen = null;   // Leads HOME lo vuelve a poner si la abre desde un lead
   document.getElementById("cot-form-titulo").textContent="Nueva cotización";
   _cotModalidad = "industrial"; // default
@@ -14214,6 +14254,7 @@ function abrirCot(id){
   if(!c)return;
   _cotIvaIncl = !!c.ivaIncluido;   // HOME antiguas (sin el campo) se ven exactamente como antes
   _cotModalidadAlAbrir = _modalidadDe(c);
+  _cotActualizarBotonCosteo(c.costeoIdOrigen);
   _cotVersionAbierta = c.ts || null;
   window._cotizacionLeadOrigen = null;   // abrir otra cotización no la vincula a un lead
   cotActivaId=id;
@@ -14379,16 +14420,63 @@ function _cotVerificarVersionAlAbrir(id, tsLocal){
   }).catch(function(e){ console.warn("[Cotización] No se pudo verificar la versión:", e); });
 }
 
-// Navegar al costeo origen desde la cotización
-function _irAlCosteoOrigen(costeoId){
+// Navegar al costeo origen desde la cotización. Si la cotización tiene
+// cambios sin guardar, ofrece guardarlos antes (así el costeo los recibe por
+// la sincronización); el costeo se abre con su versión más reciente.
+async function _irAlCosteoOrigen(costeoId){
   if(!costeoId){ showToast("⚠️ No se encontró el costeo origen"); return; }
   if(!window._costeoAcceso){ showToast("🔒 Sin acceso al módulo Costeo"); return; }
+  if(typeof _cotHayCambiosSinGuardar === "function" && _cotHayCambiosSinGuardar()){
+    if(!confirm("Tienes cambios sin guardar en esta cotización.\n\nAceptar: guardarlos e ir al costeo.\nCancelar: quedarte en la cotización.")) return;
+    const g = await guardarCot();
+    if(!g) return;
+  }
+  if(!(_costeoCosteos || []).some(c => c.id === costeoId)){
+    const srv = await _leerDocServidor(costeoCosteosRef.doc(costeoId));
+    if(!srv){ showToast("⚠️ El costeo vinculado ya no existe"); return; }
+    _costeoCosteos.unshift(srv);
+  }
   goScreen("costeo");
   setTimeout(()=>{
     switchCosteoTab("costeos");
     setTimeout(()=>abrirCosteo(costeoId), 150);
   }, 150);
 }
+
+// Botón "Ir al costeo" del editor de cotización
+function irAlCosteoDesdeCotizacion(){
+  const c = (cotizaciones || []).find(x => x.id === cotActivaId) || {};
+  const id = c.costeoIdOrigen || _cotCosteoVinculadoId;
+  if(!id){ showToast("⚠️ Esta cotización no está vinculada a un costeo"); return; }
+  _irAlCosteoOrigen(id);
+}
+var _cotCosteoVinculadoId = null;   // costeo de origen de la cotización en edición
+function _cotActualizarBotonCosteo(costeoId){
+  _cotCosteoVinculadoId = costeoId || null;
+  const b = document.getElementById("cot-btn-ir-costeo");
+  if(b) b.style.display = (costeoId && window._costeoAcceso) ? "" : "none";
+}
+
+// Desde el costeo: abrir su cotización vinculada (versión más reciente). Si
+// el costeo tiene cambios sin guardar, ofrece guardarlos antes.
+async function irACotizacionDesdeCosteo(){
+  if(!_ceCosteo || !_ceCosteo.cotizacionIdGenerada){ showToast("⚠️ Este costeo no tiene una cotización vinculada"); return; }
+  if(_ceHayCambios()){
+    if(!confirm("Tienes cambios sin guardar en este costeo.\n\nAceptar: guardarlos y abrir la cotización.\nCancelar: quedarte en el costeo.")) return;
+    await guardarCosteoActual();
+    if(_ceHayCambios()) return;   // no se pudo guardar
+  }
+  const id = _ceCosteo.cotizacionIdGenerada;
+  if(!(cotizaciones || []).some(c => c.id === id)){
+    const srv = await _leerDocServidor(cotRef.doc(id));
+    if(!srv){ showToast("⚠️ La cotización vinculada ya no existe"); return; }
+    cotizaciones.unshift(srv);
+  }
+  goScreen("cotizaciones");
+  abrirCot(id);
+}
+window.irACotizacionDesdeCosteo = irACotizacionDesdeCosteo;
+window.irAlCosteoDesdeCotizacion = irAlCosteoDesdeCotizacion;
 
 // ── Costeo real al cierre de obra ──────────────────────────────
 // Si la cotización ya tiene un costeo real vinculado, lo abre directo.
@@ -15454,7 +15542,8 @@ async function guardarCot(){
         // Vínculo con el sistema de costeo de origen (si esta partida vino
         // de un costeo) + línea base de sincronización de precio.
         sistemaId:      p.sistemaId,
-        syncPrecioUnit: p.syncPrecioUnit
+        syncPrecioUnit: p.syncPrecioUnit,
+        syncQty:        p.syncQty
       };
     }),
     subtotal:tots.sub,iva:tots.iva,granTotal:tots.total,
@@ -15532,6 +15621,7 @@ async function guardarCot(){
     }
     _cotVersionAbierta = cot.ts;
     cotActivaId=id;
+    _cotActualizarBotonCosteo(cot.costeoIdOrigen || (window._cotizacionCosteoOrigen && window._cotizacionCosteoOrigen.costeoId) || _cotCosteoVinculadoId);
     // Hook: si esta cotización viene de un costeo, vincular bidireccionalmente
     if(typeof window._actualizarVinculoPostGuardadoCotizacion === "function" && window._cotizacionCosteoOrigen){
       window._actualizarVinculoPostGuardadoCotizacion(cot);
@@ -15544,6 +15634,11 @@ async function guardarCot(){
     // esté "pendiente"/"vencida" y sea el vínculo vigente del costeo origen)
     if(typeof _verificarSyncCotizacionACosteo === "function") _verificarSyncCotizacionACosteo(cot);
     showToast("✅ Cotización guardada — "+folio);
+    _catalogoAgregarConceptosNuevos((cot.partidas || []).map(function(p){
+      var nombre = p.servicio === "__PERSONALIZADO__" ? p.tituloCustom
+        : (p.servicio && p.servicio !== "Otro" && !CAT_SERVICIOS[p.servicio]) ? p.servicio : "";
+      return nombre ? { nombre: nombre, descripcion: p.desc, procedimiento: p.proc, unidad: p.unit } : null;
+    }), "cotizacion");
     if(typeof _cotMarcarLimpio === "function") _cotMarcarLimpio();
     return cot;
   }catch(e){
@@ -18271,6 +18366,15 @@ document.addEventListener("keydown", function(e){
 });
 
 
+// Nombres para el selector de sistema: los predefinidos + los conceptos
+// activos del catálogo de conceptos (sin repetir).
+function _costeoNombresSistema(){
+  const vistos = {}, out = [];
+  COSTEO_SISTEMAS_PREDEF.concat((typeof _cotCatalogo !== "undefined" ? _cotCatalogo : []).filter(c => c.activo !== false).map(c => c.nombre))
+    .forEach(n => { n = String(n || "").trim(); const k = n.toLocaleLowerCase("es-MX"); if(n && !vistos[k]){ vistos[k] = 1; out.push(n); } });
+  return out;
+}
+
 // Sistemas predefinidos (editables-libres)
 const COSTEO_SISTEMAS_PREDEF = [
   "Desbaste y pulido de concreto",
@@ -18393,6 +18497,7 @@ function nuevoCosteo(){
     creadoPor: (currentUserProfile && currentUserProfile.email) || (currentUser && currentUser.email) || ""
   };
   _ceVersionAbierta = null;
+  _ceFirmaBase = null;
   _ceModalidad = "industrial";
   _ceResetHistorial();
   _renderEditorCosteo();
@@ -18703,9 +18808,25 @@ function abrirCosteo(id){
   _ceResetHistorial();
   _renderEditorCosteo();
   goScreen("costeo-editor");
-  setTimeout(function(){ cambiarModalidadCosteo(_ceModalidad); }, 100);
+  setTimeout(function(){ cambiarModalidadCosteo(_ceModalidad); _ceMarcarLimpio(); }, 150);
   _ceVerificarVersionAlAbrir(id, c.ts || 0);
 }
+
+// Cambios sin guardar en el editor de costeo: firma de lo que el usuario
+// edita (sin las líneas base de sincronización ni totales calculados).
+var _ceFirmaBase = null;
+function _ceFirma(){
+  if(!_ceCosteo) return "";
+  const limpiar = o => JSON.parse(JSON.stringify(o || {}, (k, v) => /^sync/.test(k) ? undefined : v));
+  const pct = document.getElementById("ce-anticipo-pct"), nota = document.getElementById("ce-anticipo-nota");
+  return JSON.stringify({
+    proyecto: _ceCosteo.proyecto || "", cliente: _ceCosteo.cliente || "", prefijo: _ceCosteo.prefijo || "", fecha: _ceCosteo.fecha || "",
+    atencion: _ceCosteo.atencion || "", modalidad: _ceCosteo.modalidad || "", sistemas: limpiar(_ceCosteo.sistemas),
+    anticipo: [pct ? pct.value : "", nota ? nota.value : ""]
+  });
+}
+function _ceMarcarLimpio(){ _ceFirmaBase = _ceFirma(); }
+function _ceHayCambios(){ return !!_ceCosteo && _ceFirmaBase !== null && _ceFirma() !== _ceFirmaBase; }
 
 // Igual que en cotizaciones: si la lista en memoria iba atrasada, se
 // reabre con la versión del servidor antes de que el usuario edite.
@@ -18729,7 +18850,7 @@ function _ceVerificarVersionAlAbrir(id, tsLocal){
 }
 
 function cerrarEditorCosteo(){
-  if(_ceCosteo && _ceCosteo.sistemas && _ceCosteo.sistemas.length){
+  if(_ceCosteo && (_ceFirmaBase === null ? (_ceCosteo.sistemas && _ceCosteo.sistemas.length) : _ceHayCambios())){
     if(!confirm("¿Salir sin guardar? Los cambios se perderán.")) return;
   }
   _ceCosteo = null;
@@ -18833,10 +18954,13 @@ function _htmlSistema(s, idx){
   const margenPct = tot.precio>0 ? (tot.utilidad/tot.precio*100) : 0;
   const cls = margenPct>=30?"cos-margen-ok":(margenPct>=20?"cos-margen-warn":"cos-margen-bad");
 
-  const sistemasOpts = COSTEO_SISTEMAS_PREDEF.map(n=>'<option value="'+n+'"'+(s.nombre===n?" selected":"")+' style="color:#0B1F3A;background:#fff;">'+n+'</option>').join("")
-    + '<option value="__custom__"'+(!COSTEO_SISTEMAS_PREDEF.includes(s.nombre)?" selected":"")+' style="color:#0B1F3A;background:#fff;">✏️ Personalizado...</option>';
+  // Sistemas de siempre + los conceptos del catálogo (los de la pestaña
+  // Conceptos y los que se guardaron desde otros costeos o cotizaciones).
+  const nombresSistema = _costeoNombresSistema();
+  const sistemasOpts = nombresSistema.map(n=>'<option value="'+escapeHtml(n)+'"'+(s.nombre===n?" selected":"")+' style="color:#0B1F3A;background:#fff;">'+escapeHtml(n)+'</option>').join("")
+    + '<option value="__custom__"'+(!nombresSistema.includes(s.nombre)?" selected":"")+' style="color:#0B1F3A;background:#fff;">✏️ Personalizado...</option>';
 
-  const nombreInput = COSTEO_SISTEMAS_PREDEF.includes(s.nombre)
+  const nombreInput = nombresSistema.includes(s.nombre)
     ? '<select class="cos-input" style="background:#fff;color:#fff;background-color:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);" onchange="onSistemaNombreSelect('+idx+',this.value)">'+sistemasOpts+'</select>'
     : '<input class="cos-input" style="background-color:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);color:#fff;" value="'+escapeHtml(s.nombre||"")+'" onchange="updSistema('+idx+',\'nombre\',this.value)" placeholder="Nombre del sistema">';
 
@@ -19959,9 +20083,13 @@ function _sumProporciones(arr){
 
 // ── Recalcular cantidades auto cuando cambia m² del sistema ─
 function _recalcAutoPartidas(sIdx){
-  const s = _ceCosteo.sistemas[sIdx];
+  _recalcAutoPartidasSistema(_ceCosteo.sistemas[sIdx]);
+}
+// Mismo cálculo sobre un sistema de cualquier costeo (no solo el del editor):
+// lo usa también la sincronización cuando la cantidad cambia en la cotización.
+function _recalcAutoPartidasSistema(s){
   if(!s) return;
-  s.partidas.forEach(p=>{
+  (s.partidas || []).forEach(p=>{
     if(!p.autoCalc || p.cantManual) return;
     if(p.autoArena){
       p.cantidad = _caSacosArena(s.cantidad);
@@ -19985,6 +20113,18 @@ function _recalcAutoPartidas(sIdx){
       }
     }
   });
+}
+
+// Totales globales y anticipo de un costeo (los mismos que guardarCosteoActual)
+function _costeoRecalcularTotales(c){
+  let costo=0, precio=0, utilidad=0;
+  (c.sistemas || []).forEach(s=>{ const t = _calcSistema(s); costo += t.costo; precio += t.precio; utilidad += t.utilidad; });
+  c.costoTotal = costo; c.precioTotal = precio; c.utilidadTotal = utilidad;
+  if(c.anticipo && c.anticipo.pct !== undefined){
+    c.anticipo.monto = precio * (c.anticipo.pct/100);
+    c.anticipo.saldo = precio - c.anticipo.monto;
+  }
+  return c;
 }
 
 // ── Guardar costeo ───────────────────────────────────────────
@@ -20067,6 +20207,9 @@ async function guardarCosteoActual(){
     // Merge: no borra campos que este editor no maneja.
     await costeoCosteosRef.doc(_ceCosteo.id).set(costeoSafe, {merge:true});
     _ceVersionAbierta = _ceCosteo.ts;
+    _ceMarcarLimpio();
+    _catalogoAgregarConceptosNuevos((_ceCosteo.sistemas || []).filter(s => !COSTEO_SISTEMAS_PREDEF.includes(s.nombre))
+      .map(s => ({ nombre: s.nombre, descripcion: _construirDescripcionPartida(s), unidad: s.unidad })), "costeo");
     showToast("✓ Costeo guardado · "+_ceCosteo.folio);
     document.getElementById("ce-folio").textContent = _ceCosteo.folio;
 
@@ -20155,7 +20298,8 @@ function _actualizarVinculoCosteo(){
   }
 
   el.innerHTML = '<div style="font-size:8.5px;font-weight:700;color:#5B21B6;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:4px;">✓ Cotización vinculada</div>'
-    +'<div id="ce-vinculo-texto" style="font-size:10.5px;color:#4A5E7A;line-height:1.5;">'+txt+'</div>';
+    +'<div id="ce-vinculo-texto" style="font-size:10.5px;color:#4A5E7A;line-height:1.5;">'+txt+'</div>'
+    +(_ceCosteo.cotizacionIdGenerada ? '<button type="button" id="ce-btn-ir-cot" onclick="irACotizacionDesdeCosteo()" style="margin-top:8px;background:#7C3AED;color:#fff;border:none;padding:8px 12px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;font-family:var(--font);">📄 Abrir cotización →</button>' : '');
   el.style.display = "block";
 }
 
@@ -20231,19 +20375,31 @@ function _verificarSyncCosteoACotizacion(costeo){
     costeo.sistemas.forEach(s=>{
       if(!s.id) return;
       const t = _calcSistema(s);
-      const precioCalc = (s.cantidad||0) > 0 ? Math.round((t.precio/s.cantidad)*100)/100 : 0;
+      const cantidad = s.cantidad || 0;
+      const precioCalc = cantidad > 0 ? Math.round((t.precio/cantidad)*100)/100 : 0;
       const partida = (cot.partidas||[]).find(p=>p.sistemaId===s.id);
-      if(!partida) return; // sin match (se agregó/quitó una línea desde la generación): no sincroniza
-
+      if(!partida){
+        // Sistema agregado al costeo después de generar la cotización (los que
+        // ya estaban y se quitaron de la cotización a propósito no se ofrecen).
+        const estuvo = s.syncEnCotizacion || s.syncPrecioUnit !== undefined;
+        if(!estuvo && !s.syncNuevoVisto && cantidad > 0) cambios.push({tipo:"nuevo", sistemaId:s.id, sistemaNombre:s.nombre||"Sistema", cantidad, unidad:s.unidad||"m²", precioNuevo:precioCalc});
+        return;
+      }
+      // Precio
       if(s.syncPrecioCalcBase === undefined){
         // Primera revisión con tracking: adoptar el valor actual como línea base, sin preguntar.
         s.syncPrecioCalcBase = precioCalc;
         if(s.syncPrecioUnit === undefined) s.syncPrecioUnit = precioCalc;
         dirty = true;
-        return;
+      } else if(Math.abs(precioCalc - s.syncPrecioCalcBase) > 0.01){
+        cambios.push({tipo:"precio", sistemaId:s.id, sistemaNombre:s.nombre||("Sistema"), precioAnterior:s.syncPrecioCalcBase, precioNuevo:precioCalc});
       }
-      if(Math.abs(precioCalc - s.syncPrecioCalcBase) > 0.01){
-        cambios.push({sistemaId:s.id, sistemaNombre:s.nombre||("Sistema"), precioAnterior:s.syncPrecioCalcBase, precioNuevo:precioCalc});
+      // Cantidad
+      if(s.syncCantidadBase === undefined){
+        s.syncCantidadBase = cantidad;
+        dirty = true;
+      } else if(Math.abs(cantidad - s.syncCantidadBase) > 0.0001){
+        cambios.push({tipo:"cantidad", sistemaId:s.id, sistemaNombre:s.nombre||"Sistema", anterior:s.syncCantidadBase, nuevo:cantidad, unidad:s.unidad||"m²"});
       }
     });
 
@@ -20254,32 +20410,53 @@ function _verificarSyncCosteoACotizacion(costeo){
   }catch(e){ console.error("Error verificando sincronización costeo→cotización:", e); }
 }
 
+// Texto de un cambio para los avisos de sincronización
+function _syncTextoCambio(c){
+  const n = escapeHtml(c.sistemaNombre);
+  if(c.tipo === "cantidad") return n+": cantidad "+_fmt(c.anterior)+" → "+_fmt(c.nuevo)+" "+escapeHtml(c.unidad||"");
+  if(c.tipo === "nuevo") return "Nuevo: "+n+" ("+_fmt(c.cantidad)+" "+escapeHtml(c.unidad||"")+" × $"+_fmt(c.precioNuevo)+") — se agrega como concepto";
+  return n+": $"+_fmt(c.precioAnterior)+" → $"+_fmt(c.precioNuevo)+"/unidad";
+}
+
 function _mostrarBannerSyncCosteoACotizacion(costeo, cot, cambios){
-  const detalle = cambios.map(c=>escapeHtml(c.sistemaNombre)+": $"+_fmt(c.precioAnterior)+" → $"+_fmt(c.precioNuevo)+"/unidad").join("<br>")
+  const detalle = cambios.map(_syncTextoCambio).join("<br>")
     +"<br><br>¿Actualizar la cotización <strong>"+escapeHtml(cot.folio||"")+"</strong> con estos valores?";
 
   _crearBannerSync("⚠️ El costeo cambió", detalle, "Ignorar", "Actualizar cotización",
     function onIgnorar(){
       cambios.forEach(c=>{
         const s = costeo.sistemas.find(x=>x.id===c.sistemaId);
-        if(s) s.syncPrecioCalcBase = c.precioNuevo; // no preguntar de nuevo por este mismo cambio
+        if(!s) return;
+        // no preguntar de nuevo por este mismo cambio
+        if(c.tipo === "precio") s.syncPrecioCalcBase = c.precioNuevo;
+        else if(c.tipo === "cantidad") s.syncCantidadBase = c.nuevo;
+        else if(c.tipo === "nuevo") s.syncNuevoVisto = true;
       });
       if(costeo.id) costeoCosteosRef.doc(costeo.id).update({sistemas:_sanitizarParaFirestore(costeo.sistemas)}).catch(e=>console.error(e));
       showToast("Cambio del costeo ignorado — la cotización no se modificó");
     },
     async function onActualizar(){
-      cambios.forEach(c=>{
-        const s = costeo.sistemas.find(x=>x.id===c.sistemaId);
-        if(s){ s.syncPrecioCalcBase = c.precioNuevo; s.syncPrecioUnit = c.precioNuevo; s.syncAjusteManual = false; }
-      });
       // Partir de la versión guardada (no de la lista en memoria, que puede
       // ir atrasada) para no reescribir conceptos viejos.
       const srv = await _leerDocServidor(cotRef.doc(cot.id));
       if(srv && Array.isArray(srv.partidas)) cot = Object.assign(cot, srv);
       if(!_cotNumConceptos(cot.partidas)){ showToast("⚠️ La cotización no tiene conceptos guardados — no se actualizó"); return; }
       const nuevasPartidas = (cot.partidas||[]).map(p=>{
-        const c = cambios.find(x=>x.sistemaId===p.sistemaId);
-        return c ? Object.assign({}, p, {precio:c.precioNuevo, syncPrecioUnit:c.precioNuevo}) : p;
+        const delSistema = cambios.filter(x=>x.sistemaId===p.sistemaId);
+        if(!delSistema.length) return p;
+        const q = Object.assign({}, p);
+        delSistema.forEach(c=>{
+          if(c.tipo === "precio"){ q.precio = c.precioNuevo; q.syncPrecioUnit = c.precioNuevo; }
+          if(c.tipo === "cantidad"){ q.qty = c.nuevo; q.syncQty = c.nuevo; }
+        });
+        return q;
+      });
+      cambios.forEach(c=>{
+        const s = costeo.sistemas.find(x=>x.id===c.sistemaId);
+        if(!s) return;
+        if(c.tipo === "precio"){ s.syncPrecioCalcBase = c.precioNuevo; s.syncPrecioUnit = c.precioNuevo; s.syncAjusteManual = false; }
+        else if(c.tipo === "cantidad") s.syncCantidadBase = c.nuevo;
+        else if(c.tipo === "nuevo") nuevasPartidas.push(_partidaDesdeSistema(s, nuevasPartidas.length));
       });
       // El precio de la partida sigue siendo SIN IVA; los totales se calculan
       // con el esquema de esa cotización (HOME con IVA incluido o el de siempre).
@@ -20297,8 +20474,12 @@ function _mostrarBannerSyncCosteoACotizacion(costeo, cot, cambios){
           if(typeof renderPartidasCot === "function") renderPartidasCot();
           if(typeof calcTotalesCot === "function") calcTotalesCot();
         }
-        if(typeof _ceCosteo !== "undefined" && _ceCosteo && _ceCosteo.id === costeo.id && typeof _renderSistemas === "function") _renderSistemas();
-        showToast("✅ Cotización "+cot.folio+" actualizada con los nuevos precios del costeo");
+        if(typeof _ceCosteo !== "undefined" && _ceCosteo && _ceCosteo.id === costeo.id){
+          // El editor del costeo lleva las mismas líneas base
+          costeo.sistemas.forEach(s=>{ const e = _ceCosteo.sistemas.find(x=>x.id===s.id); if(e) ["syncPrecioUnit","syncPrecioCalcBase","syncAjusteManual","syncCantidadBase","syncEnCotizacion","syncNuevoVisto"].forEach(k=>{ if(s[k] !== undefined) e[k] = s[k]; }); });
+          if(typeof _renderSistemas === "function") _renderSistemas();
+        }
+        showToast("✅ Cotización "+cot.folio+" actualizada con los cambios del costeo");
       }catch(e){
         console.error("Error sincronizando cotización:", e);
         showToast("⚠️ Error al actualizar la cotización: "+e.message);
@@ -20340,7 +20521,7 @@ async function _sincronizarProyectoCosteoACotizacion(costeo, proyectoAnterior){
   }catch(e){ console.error("Error sincronizando el nombre del proyecto:", e); }
 }
 
-// Dirección 2: cambió el precio en la cotización → ¿reflejarlo en el costeo origen?
+// Dirección 2: cambió el precio o la cantidad en la cotización → ¿reflejarlo en el costeo origen?
 function _verificarSyncCotizacionACosteo(cot){
   try{
     if(!cot || !cot.costeoIdOrigen || !Array.isArray(cot.partidas) || !_cotEstadoSincronizable(cot)) return;
@@ -20356,14 +20537,19 @@ function _verificarSyncCotizacionACosteo(cot){
       const s = costeo.sistemas.find(x=>x.id===p.sistemaId);
       if(!s) return;
       const precioActual = Math.round((parseFloat(p.precio)||0)*100)/100;
+      const qty = parseFloat(p.qty) || 0;
 
       if(p.syncPrecioUnit === undefined){
         p.syncPrecioUnit = precioActual;
         dirty = true;
-        return;
+      } else if(Math.abs(precioActual - p.syncPrecioUnit) > 0.01){
+        cambios.push({tipo:"precio", sistemaId:s.id, sistemaNombre:s.nombre||"Sistema", precioAnterior:p.syncPrecioUnit, precioNuevo:precioActual});
       }
-      if(Math.abs(precioActual - p.syncPrecioUnit) > 0.01){
-        cambios.push({sistemaId:s.id, sistemaNombre:s.nombre||"Sistema", precioAnterior:p.syncPrecioUnit, precioNuevo:precioActual});
+      if(p.syncQty === undefined){
+        p.syncQty = qty;
+        dirty = true;
+      } else if(Math.abs(qty - p.syncQty) > 0.0001){
+        cambios.push({tipo:"cantidad", sistemaId:s.id, sistemaNombre:s.nombre||"Sistema", anterior:p.syncQty, nuevo:qty, unidad:p.unit||s.unidad||""});
       }
     });
 
@@ -20375,36 +20561,59 @@ function _verificarSyncCotizacionACosteo(cot){
 }
 
 function _mostrarBannerSyncCotizacionACosteo(cot, costeo, cambios){
-  const detalle = cambios.map(c=>escapeHtml(c.sistemaNombre)+": $"+_fmt(c.precioAnterior)+" → $"+_fmt(c.precioNuevo)+"/unidad").join("<br>")
+  const detalle = cambios.map(_syncTextoCambio).join("<br>")
     +"<br><br>¿Reflejarlo en el costeo <strong>"+escapeHtml(costeo.folio||"")+"</strong> de origen?";
 
-  _crearBannerSync("⚠️ Cambiaste el precio en la cotización", detalle, "Ignorar", "Actualizar costeo",
+  _crearBannerSync("⚠️ Cambiaste la cotización", detalle, "Ignorar", "Actualizar costeo",
     function onIgnorar(){
       cambios.forEach(c=>{
         const p = cot.partidas.find(x=>x.sistemaId===c.sistemaId);
-        if(p) p.syncPrecioUnit = c.precioNuevo; // no preguntar de nuevo por este mismo cambio
+        if(!p) return;
+        // no preguntar de nuevo por este mismo cambio
+        if(c.tipo === "precio") p.syncPrecioUnit = c.precioNuevo;
+        if(c.tipo === "cantidad") p.syncQty = c.nuevo;
       });
       cotRef.doc(cot.id).update({partidas:_sanitizarParaFirestore(cot.partidas)}).catch(e=>console.error(e));
       showToast("Cambio de la cotización ignorado — el costeo no se modificó");
     },
     async function onActualizar(){
+      // Partir de la versión guardada del costeo (la lista en memoria puede ir atrasada)
+      const srv = await _leerDocServidor(costeoCosteosRef.doc(costeo.id));
+      if(srv && Array.isArray(srv.sistemas)) costeo = Object.assign(costeo, srv);
       cambios.forEach(c=>{
         const s = costeo.sistemas.find(x=>x.id===c.sistemaId);
-        if(s){ s.syncPrecioUnit = c.precioNuevo; s.syncAjusteManual = true; } // no toca las partidas del sistema, ver nota en _htmlSistema
         const p = cot.partidas.find(x=>x.sistemaId===c.sistemaId);
-        if(p) p.syncPrecioUnit = c.precioNuevo;
+        if(c.tipo === "precio"){
+          if(s){ s.syncPrecioUnit = c.precioNuevo; s.syncAjusteManual = true; } // no toca las partidas del sistema, ver nota en _htmlSistema
+          if(p) p.syncPrecioUnit = c.precioNuevo;
+        }
+        if(c.tipo === "cantidad"){
+          // La cantidad del sistema cambia y sus líneas automáticas (material,
+          // mano de obra, arena) se recalculan como si se editara en el costeo.
+          if(s){
+            s.cantidad = c.nuevo;
+            _recalcAutoPartidasSistema(s);
+            s.syncCantidadBase = c.nuevo;
+            const t = _calcSistema(s);
+            s.syncPrecioCalcBase = c.nuevo > 0 ? Math.round((t.precio/c.nuevo)*100)/100 : 0;
+          }
+          if(p) p.syncQty = c.nuevo;
+        }
       });
+      _costeoRecalcularTotales(costeo);
       try{
-        await costeoCosteosRef.doc(costeo.id).update({sistemas:_sanitizarParaFirestore(costeo.sistemas)});
+        const camb = {sistemas:_sanitizarParaFirestore(costeo.sistemas), costoTotal:costeo.costoTotal, precioTotal:costeo.precioTotal, utilidadTotal:costeo.utilidadTotal};
+        if(costeo.anticipo) camb.anticipo = _sanitizarParaFirestore(costeo.anticipo);
+        await costeoCosteosRef.doc(costeo.id).update(camb);
         await cotRef.doc(cot.id).update({partidas:_sanitizarParaFirestore(cot.partidas)});
         if(typeof _ceCosteo !== "undefined" && _ceCosteo && _ceCosteo.id === costeo.id){
-          cambios.forEach(c=>{
-            const s = _ceCosteo.sistemas.find(x=>x.id===c.sistemaId);
-            if(s){ s.syncPrecioUnit = c.precioNuevo; s.syncAjusteManual = true; }
-          });
+          // El editor abierto toma los sistemas actualizados
+          _ceCosteo.sistemas = JSON.parse(JSON.stringify(costeo.sistemas));
+          _costeoRecalcularTotales(_ceCosteo);
           if(typeof _renderSistemas === "function") _renderSistemas();
+          if(typeof _ceMarcarLimpio === "function") _ceMarcarLimpio();
         }
-        showToast("✅ Costeo "+costeo.folio+" actualizado con el ajuste manual de la cotización");
+        showToast("✅ Costeo "+costeo.folio+" actualizado con los cambios de la cotización");
       }catch(e){
         console.error("Error sincronizando costeo:", e);
         showToast("⚠️ Error al actualizar el costeo: "+e.message);
@@ -20448,6 +20657,54 @@ async function generarCotizacionDesdeCosteo(){
   }, 200);
 }
 
+// Concepto de cotización a partir de un sistema del costeo: servicio del
+// catálogo (o el nombre del sistema), descripción, cantidad, unidad y precio
+// unitario calculado; deja al sistema "en sincronía" con él (precio,
+// cantidad y que ya está en la cotización).
+function _partidaDesdeSistema(s, i){
+  const t = _calcSistema(s);
+  const precioUnit = (s.cantidad||0) > 0 ? (t.precio / s.cantidad) : 0;
+  // Mapear sistema de costeo → servicio del catálogo de cotización
+  const servicioMapeado = _mapearSistemaAServicio(s.nombre);
+  const servicioFinal = servicioMapeado || s.nombre || "Sistema "+(i+1);
+  // Si hay match en catálogo, usar la descripción y proceso oficiales
+  let desc, proc;
+  if(servicioMapeado && CAT_SERVICIOS[servicioMapeado]){
+    desc = CAT_SERVICIOS[servicioMapeado].desc || "";
+    proc = CAT_SERVICIOS[servicioMapeado].proc || "";
+    // Enriquecer descripción con espesor si está disponible
+    const mats = (s.partidas||[]).filter(p=>p.tipo==="material");
+    const espesores = [...new Set(mats.map(m=>m.rendNota).filter(x=>x))];
+    if(espesores.length){
+      desc = desc.replace(/\.$/,"") + " a un espesor de "+espesores.join(", ")+".";
+    }
+  } else {
+    // Sin match: construir descripción genérica
+    desc = _construirDescripcionPartida(s);
+    proc = "";
+  }
+  const precioRedondeado = Math.round(precioUnit*100)/100;
+  const cantidad = s.cantidad || 0;
+  s.syncPrecioUnit = precioRedondeado;
+  s.syncPrecioCalcBase = precioRedondeado;
+  s.syncAjusteManual = false;
+  s.syncCantidadBase = cantidad;
+  s.syncEnCotizacion = true;
+  return {
+    servicio: servicioFinal,
+    desc: desc,
+    proc: proc,
+    qty: cantidad,
+    unit: s.unidad || "m²",
+    precio: precioRedondeado,
+    // Vínculo con el sistema de origen + líneas base de sincronización
+    // (ver _verificarSyncCosteoACotizacion / _verificarSyncCotizacionACosteo)
+    sistemaId: s.id,
+    syncPrecioUnit: precioRedondeado,
+    syncQty: cantidad
+  };
+}
+
 // Mapeo: nombre del sistema de costeo → tipo de trabajo de cotización
 const _COSTEO_A_COTIZACION_MAP = {
   "Epóxico con acabado de poliuretano": "Epóxico 100% Sólidos con Sello de Poliuretano",
@@ -20461,6 +20718,9 @@ const _COSTEO_A_COTIZACION_MAP = {
 
 function _mapearSistemaAServicio(nombreSistema){
   if(!nombreSistema) return "";
+  // Un concepto del catálogo con el mismo nombre (p. ej. uno dado de alta en
+  // la pestaña Conceptos o guardado desde un costeo) es el que manda.
+  if(CAT_SERVICIOS[nombreSistema]) return nombreSistema;
   // Match exacto
   if(_COSTEO_A_COTIZACION_MAP[nombreSistema] !== undefined){
     return _COSTEO_A_COTIZACION_MAP[nombreSistema];
@@ -20507,53 +20767,7 @@ function _llenarCotizacionDesdeCosteo(costeo, nueva){
     _asegurarIdsSistemas(costeo);
 
     // Limpiar partidas existentes y agregar una por sistema
-    _cotPartidas = [];
-    costeo.sistemas.forEach((s,i)=>{
-      const t = _calcSistema(s);
-      const precioUnit = (s.cantidad||0) > 0 ? (t.precio / s.cantidad) : 0;
-
-      // Mapear sistema de costeo → servicio del catálogo de cotización
-      const servicioMapeado = _mapearSistemaAServicio(s.nombre);
-      const servicioFinal = servicioMapeado || s.nombre || "Sistema "+(i+1);
-
-      // Si hay match en catálogo, usar la descripción y proceso oficiales
-      let desc, proc;
-      if(servicioMapeado && CAT_SERVICIOS[servicioMapeado]){
-        desc = CAT_SERVICIOS[servicioMapeado].desc || "";
-        proc = CAT_SERVICIOS[servicioMapeado].proc || "";
-        // Enriquecer descripción con espesor si está disponible
-        const mats = (s.partidas||[]).filter(p=>p.tipo==="material");
-        const espesores = [...new Set(mats.map(m=>m.rendNota).filter(x=>x))];
-        if(espesores.length){
-          desc = desc.replace(/\.$/,"") + " a un espesor de "+espesores.join(", ")+".";
-        }
-      } else {
-        // Sin match: construir descripción genérica
-        desc = _construirDescripcionPartida(s);
-        proc = "";
-      }
-
-      const precioRedondeado = Math.round(precioUnit*100)/100;
-
-      _cotPartidas.push({
-        id: i+1,
-        servicio: servicioFinal,
-        desc: desc,
-        proc: proc,
-        qty: s.cantidad || 0,
-        unit: s.unidad || "m²",
-        precio: precioRedondeado,
-        // Vínculo con el sistema de origen + línea base de sincronización
-        // (ver _verificarSyncCosteoACotizacion / _verificarSyncCotizacionACosteo)
-        sistemaId: s.id,
-        syncPrecioUnit: precioRedondeado
-      });
-
-      // El sistema arranca "en sincronía" con la partida recién generada.
-      s.syncPrecioUnit = precioRedondeado;
-      s.syncPrecioCalcBase = precioRedondeado;
-      s.syncAjusteManual = false;
-    });
+    _cotPartidas = costeo.sistemas.map((s,i)=>Object.assign({ id: i+1 }, _partidaDesdeSistema(s, i)));
 
     // Persistir de una vez los ids + línea base de sincronización en el
     // costeo (independiente de si esta cotización se guarda o no).
