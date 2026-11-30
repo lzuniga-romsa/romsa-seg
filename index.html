@@ -10179,6 +10179,67 @@ const COT_CLAUSULAS_STD = [
   {id:"cot-entrega",        titulo:"Entrega y recepción",       texto:"Al término de los trabajos, se realizará una entrega formal del área aplicada junto con la factura final. La recepción por parte del cliente confirmará la aceptación de los trabajos realizados."}
 ];
 
+// Condiciones generales de HOME: las mismas 7 cláusulas; cambian Forma de
+// pago y Tiempo de ejecución. Industrial y rackline usan COT_CLAUSULAS_STD.
+const COT_CLAUSULAS_HOME_TEXTO = {
+  "cot-pago":   "El esquema de pago será 60% anticipo y 40% contra entrega de área finalizada. Los pagos deberán realizarse en las fechas estipuladas. En caso de retraso en el pago por parte del cliente, se generará un cargo moratorio equivalente al 0.1% del saldo pendiente por cada día natural de atraso.",
+  "cot-tiempo": "El tiempo de ejecución está considerado para 1-2 días en área libre y continua. Sujeto a disponibilidad de inventario."
+};
+// Texto por default de una cláusula estándar según la modalidad
+function _cotTextoClausula(id, modalidad){
+  if(modalidad === "home" && COT_CLAUSULAS_HOME_TEXTO[id]) return COT_CLAUSULAS_HOME_TEXTO[id];
+  var c = COT_CLAUSULAS_STD.find(function(x){ return x.id === id; });
+  return c ? c.texto : "";
+}
+// "Forma de pago" armada con el anticipo de un costeo, según la modalidad
+function _cotTextoPagoAnticipo(pct, modalidad, nota){
+  var saldo = 100 - pct;
+  var t = modalidad === "home"
+    ? "El esquema de pago será "+pct+"% anticipo y "+saldo+"% contra entrega de área finalizada. Los pagos deberán realizarse en las fechas estipuladas. En caso de retraso en el pago por parte del cliente, se generará un cargo moratorio equivalente al 0.1% del saldo pendiente por cada día natural de atraso."
+    : "El esquema de pago será "+pct+"% anticipo y "+saldo+"% contra entrega de área finalizada y recepción de factura final. Los pagos deberán realizarse en las fechas estipuladas. En caso de retraso en el pago por parte del cliente, se generará un cargo moratorio equivalente al 0.03% del saldo pendiente por cada día natural de atraso.";
+  if(nota && String(nota).trim()) t += "\n\nNota adicional: " + String(nota).trim();
+  return t;
+}
+// Si el texto de una cláusula es un default (de cualquier modalidad, o la
+// Forma de pago armada desde un costeo), devuelve el equivalente para la
+// modalidad pedida. Un texto editado a mano devuelve null: no se toca.
+var _COT_RE_PAGO_ANTICIPO = /^El esquema de pago será (\d+(?:\.\d+)?)% anticipo y \d+(?:\.\d+)?% contra entrega de área finalizada(?: y recepción de factura final)?\. Los pagos deberán realizarse en las fechas estipuladas\. En caso de retraso en el pago por parte del cliente, se generará un cargo moratorio equivalente al (?:0\.03|0\.1)% del saldo pendiente por cada día natural de atraso\.(?:\n\nNota adicional: ([\s\S]*))?$/;
+function _cotClausulaEquivalente(id, texto, modalidad){
+  var t = String(texto || "").trim();
+  if(!t) return null;  // vacía a propósito: no se rellena
+  var esDefault = ["industrial","home"].some(function(m){ return _cotTextoClausula(id, m) === t; });
+  if(esDefault) return _cotTextoClausula(id, modalidad);
+  if(id === "cot-pago"){
+    var m = t.match(_COT_RE_PAGO_ANTICIPO);
+    if(m) return _cotTextoPagoAnticipo(parseFloat(m[1]), modalidad, m[2]);
+  }
+  return null;
+}
+// Pasa las cláusulas estándar del formulario a las de la modalidad (solo las
+// que siguen con un texto default). Devuelve cuántas cambió.
+function _cotAplicarCondicionesModalidad(modalidad){
+  var n = 0;
+  COT_CLAUSULAS_STD.forEach(function(c){
+    var el = document.getElementById(c.id);
+    if(!el) return;
+    var nuevo = _cotClausulaEquivalente(c.id, el.value, modalidad);
+    if(nuevo !== null && nuevo !== el.value){ el.value = nuevo; n++; }
+  });
+  return n;
+}
+// Cotización todavía abierta a cambios de condiciones: nueva, o guardada
+// como pendiente/vencida (las aceptadas, en obra o cerradas son lo pactado).
+function _cotCondicionesActualizables(estado){
+  return !estado || estado === "pendiente" || estado === "vencida";
+}
+// Para el PDF: una cotización HOME no aceptada todavía que conserva los
+// textos default de industrial sale con los de HOME.
+function _cotCondPdf(cot, id, valor){
+  if(!cot || _modalidadDe(cot) !== "home" || !_cotCondicionesActualizables(cot.estado)) return valor;
+  var eq = _cotClausulaEquivalente(id, valor, "home");
+  return (eq !== null && String(valor || "").trim()) ? eq : valor;
+}
+
 // Cláusulas eliminadas (set de IDs) y personalizadas (array dinámico)
 var _cotClausulasEliminadas = new Set();
 var _cotClausulasCustom = [];  // [{titulo, texto, saltoAntes}]
@@ -10227,10 +10288,10 @@ window._refrescarBotonesSaltoStd = _refrescarBotonesSaltoStd;
 
 function resetCondicionesCot(){
   if(typeof _cotSnapshotAhora === "function") _cotSnapshotAhora();   // estado previo para ↶ Deshacer
-  // Restaurar textos
+  // Restaurar textos (los de HOME en una cotización HOME)
   COT_CLAUSULAS_STD.forEach(function(c){
     var el = document.getElementById(c.id);
-    if(el) el.value = c.texto;
+    if(el) el.value = _cotTextoClausula(c.id, _cotModalidad);
   });
   // Mostrar todas (quitar eliminadas)
   _cotClausulasEliminadas = new Set();
@@ -12038,7 +12099,7 @@ function aplicarPlantillaACotizacion(plantillaId){
       var fg = document.getElementById("fg-"+c.id);
       if(fg) fg.style.display = "";
       var el = document.getElementById(c.id);
-      if(el) el.value = c.texto || "";
+      if(el) el.value = _cotTextoClausula(c.id, _cotModalidad) || "";
     });
     // Limpiar custom (Default no tiene custom)
     _cotClausulasCustom = [];
@@ -14673,6 +14734,15 @@ function cambiarModalidadCot(modalidad){
       folioBadge.textContent = "";
     }
   }
+  // HOME lleva sus propias condiciones generales (y al salir de HOME vuelven
+  // las estándar). Solo cambian las cláusulas con texto default: lo editado
+  // a mano se respeta. En una cotización guardada, solo si sigue pendiente
+  // o vencida (no se tocan condiciones ya pactadas).
+  var estCond = cotActivaId ? (document.getElementById("cot-estado")?.value || "pendiente") : "";
+  if(_cotCondicionesActualizables(estCond)){
+    var nCond = _cotAplicarCondicionesModalidad(modalidad);
+    if(nCond && cotActivaId && modalidad === "home") showToast("🏠 Condiciones generales de HOME aplicadas — guarda la cotización para conservarlas");
+  }
   // Si es RACKLINE, aplicar por default la plantilla de condiciones llamada "RACKLINE"
   if(modalidad === "rackline"){
     _aplicarPlantillaRacklinePorDefault();
@@ -15972,8 +16042,8 @@ function generarPdfCotEnVentana(cot, winRef){
 
   var condsRaw=[
     {id:'cot-precio-cond',     t:'Precio del Proyecto',           v:cot.condPrecioCond    },
-    {id:'cot-pago',            t:'Forma de Pago',                 v:cot.condPago          },
-    {id:'cot-tiempo',          t:'Tiempo de Ejecución',           v:cot.condTiempo        },
+    {id:'cot-pago',            t:'Forma de Pago',                 v:_cotCondPdf(cot,'cot-pago',cot.condPago)    },
+    {id:'cot-tiempo',          t:'Tiempo de Ejecución',           v:_cotCondPdf(cot,'cot-tiempo',cot.condTiempo)},
     {id:'cot-alcances',        t:'Alcances y Exclusiones',        v:cot.condAlcances      },
     {id:'cot-responsabilidad', t:'Limitación de Responsabilidad', v:cot.condResponsabilidad},
     {id:'cot-garantia',        t:'Garantía',                      v:cot.condGarantia      },
@@ -21498,10 +21568,7 @@ function _llenarCotizacionDesdeCosteo(costeo, nueva){
       var saldo = 100 - pct;
       var pagoEl = document.getElementById("cot-pago");
       if(pagoEl){
-        var nuevoTexto = "El esquema de pago será "+pct+"% anticipo y "+saldo+"% contra entrega de área finalizada y recepción de factura final. Los pagos deberán realizarse en las fechas estipuladas. En caso de retraso en el pago por parte del cliente, se generará un cargo moratorio equivalente al 0.03% del saldo pendiente por cada día natural de atraso.";
-        if(costeo.anticipo.nota && costeo.anticipo.nota.trim()){
-          nuevoTexto += "\n\nNota adicional: " + costeo.anticipo.nota.trim();
-        }
+        var nuevoTexto = _cotTextoPagoAnticipo(pct, _cotModalidad, costeo.anticipo.nota);
         pagoEl.value = nuevoTexto;
       }
     }
@@ -36895,8 +36962,8 @@ function generarPdfCotPremium(cot, winRef, fotoDataUrl){
   var eliminadas = (cot.clausulasEliminadas && Array.isArray(cot.clausulasEliminadas)) ? new Set(cot.clausulasEliminadas) : new Set();
   var condsRaw=[
     {id:'cot-precio-cond',     t:'Precio del Proyecto',           v:cot.condPrecioCond    },
-    {id:'cot-pago',            t:'Forma de Pago',                 v:cot.condPago          },
-    {id:'cot-tiempo',          t:'Tiempo de Ejecución',           v:cot.condTiempo        },
+    {id:'cot-pago',            t:'Forma de Pago',                 v:_cotCondPdf(cot,'cot-pago',cot.condPago)    },
+    {id:'cot-tiempo',          t:'Tiempo de Ejecución',           v:_cotCondPdf(cot,'cot-tiempo',cot.condTiempo)},
     {id:'cot-alcances',        t:'Alcances y Exclusiones',        v:cot.condAlcances      },
     {id:'cot-responsabilidad', t:'Limitación de Responsabilidad', v:cot.condResponsabilidad},
     {id:'cot-garantia',        t:'Garantía',                      v:cot.condGarantia      },
