@@ -18174,6 +18174,202 @@ function _indSisAplicar(s, nombreAnterior){
   return n;
 }
 
+// ═══════════════════════════════════════════════════════════════
+// ── SISTEMAS HOME PREDETERMINADOS CON RECETA ─────────────────
+// "Renovación de piso estampado - Brillo / - Color": al elegirlos en un
+// costeo HOME se cargan solos sus 5 elementos. Solo cambia el material:
+// Easy Clear (Brillo) o Easy Color (Color).
+//   · Mano de obra "Poliuretano 2 manos": cantidad = m², utilidad 100%.
+//   · Easy Clear / Easy Color: 1 galón por cada 25 m² (hacia arriba).
+//   · Diluyente estándar: siempre 1 galón.
+//   · Consumibles y supervisor: al costo (0% de utilidad).
+// Tramos por m² (el material y el diluyente comparten %):
+//   1–30 m²   → material 100% · consumibles $500 · supervisor 1 día
+//   31–60 m²  → material  80% · consumibles $800 · supervisor 2 días
+//   61–120 m² → material  80% · consumibles $800 · supervisor 2 días
+//   > 120 m²  → los valores de 61–120 + aviso de que está fuera de rango
+// Los costos unitarios salen del catálogo (mismo nombre, sin importar
+// mayúsculas ni acentos) y, si no está ahí, de los valores de referencia.
+// Mismo criterio que los indirectos por sistema: mientras no se editen, las
+// líneas siguen al tramo y a los m²; al cambiar de sistema se quitan las no
+// editadas; un costeo guardado no se toca al abrirlo (el recálculo usa el
+// costo guardado en la línea, nunca vuelve a leer el catálogo).
+// ═══════════════════════════════════════════════════════════════
+const RECETA_HOME_TRAMOS = [
+  { hasta: 30,  utilMO: 100, utilMat: 100, consumibles: 500, supervisorDias: 1 },
+  { hasta: 60,  utilMO: 100, utilMat: 80,  consumibles: 800, supervisorDias: 2 },
+  { hasta: 120, utilMO: 100, utilMat: 80,  consumibles: 800, supervisorDias: 2 }
+];
+const RECETA_HOME_M2_POR_GALON = 25;
+const RECETA_HOME_SUPERVISOR_DIA = 1000;
+const RECETA_HOME_REF = {
+  mo:        { nombre: "POLIURETANO 2 MANOS - PISO ESTAMPADO", costo: 135 },
+  diluyente: { nombre: "DILUYENTE ESTANDAR GALON", costo: 324 }
+};
+const RECETAS_HOME = {
+  "Renovación de piso estampado - Brillo": { easy: { nombre: "EASY CLEAR GALON", costo: 1204 } },
+  "Renovación de piso estampado - Color":  { easy: { nombre: "EASY COLOR GALON", costo: 1204 } }
+};
+const COSTEO_SISTEMAS_HOME = Object.keys(RECETAS_HOME);
+const RECETA_ROLES = ["mo", "easy", "diluyente", "consumibles", "supervisor"];
+
+function _recetaDe(nombre){
+  const k = _indSisClave(nombre);
+  const llave = COSTEO_SISTEMAS_HOME.find(n => _indSisClave(n) === k);
+  return llave ? { nombre: llave, easy: RECETAS_HOME[llave].easy } : null;
+}
+function _recetaTramo(m2){
+  const t = RECETA_HOME_TRAMOS.find(x => (m2 || 0) <= x.hasta);
+  return t ? Object.assign({ fuera: false }, t) : Object.assign({ fuera: true }, RECETA_HOME_TRAMOS[RECETA_HOME_TRAMOS.length - 1]);
+}
+function _recetaSinAcentos(n){ return String(n || "").normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase().replace(/\s+/g, " "); }
+// Elemento del catálogo de materiales o MO con ese nombre
+function _recetaCatalogo(tipo, nombre){
+  const lista = tipo === "mo" ? (_costeoMO || []) : (_costeoMateriales || []);
+  const k = _recetaSinAcentos(nombre);
+  return lista.find(x => _recetaSinAcentos(x.nombre) === k) || null;
+}
+function _recetaGalonesEasy(m2){ return Math.max(1, Math.ceil((m2 || 0) / RECETA_HOME_M2_POR_GALON)); }
+
+// Clave para no duplicar: el Easy es propio de cada sistema; los otros 4
+// elementos son comunes a Brillo y Color.
+function _recetaClaveLinea(p){
+  const r = p.autoReceta;
+  return r.rol === "easy" ? "easy|" + _indSisClave(r.sistema) : r.rol;
+}
+
+function _recetaFotoBase(p){ return { cantidad: p.cantidad, costoUnit: p.costoUnit, precioUnit: p.precioUnit, utilPct: p.utilPct, descripcion: p.descripcion }; }
+function _recetaDif(a, b){ return Math.abs((parseFloat(a) || 0) - (parseFloat(b) || 0)) > 0.005; }
+function _recetaCantEditada(p){ const b = p.autoRecetaBase || {}; return !!p.autoRecetaCantEditada || _recetaDif(p.cantidad, b.cantidad); }
+function _recetaPrecioEditado(p){
+  const b = p.autoRecetaBase || {};
+  return !!p.autoRecetaPrecioEditado || _recetaDif(p.costoUnit, b.costoUnit) || _recetaDif(p.precioUnit, b.precioUnit) || _recetaDif(p.utilPct, b.utilPct);
+}
+function _recetaEditada(p){
+  if(!p || !p.autoReceta) return false;
+  return _recetaCantEditada(p) || _recetaPrecioEditado(p) || String(p.descripcion || "") !== String((p.autoRecetaBase || {}).descripcion || "");
+}
+
+// Cantidad, % y costo que le tocan a una línea según los m² del sistema
+function _recetaObjetivo(rol, m2, costoActual){
+  const t = _recetaTramo(m2);
+  if(rol === "mo")          return { cantidad: m2 || 0, costoUnit: costoActual, utilPct: t.utilMO };
+  if(rol === "easy")        return { cantidad: _recetaGalonesEasy(m2), costoUnit: costoActual, utilPct: t.utilMat };
+  if(rol === "diluyente")   return { cantidad: 1, costoUnit: costoActual, utilPct: t.utilMat };
+  if(rol === "consumibles") return { cantidad: 1, costoUnit: t.consumibles, utilPct: 0 };
+  return { cantidad: t.supervisorDias, costoUnit: RECETA_HOME_SUPERVISOR_DIA, utilPct: 0 };
+}
+
+function _recetaLinea(rol, receta, s){
+  const m2 = s.cantidad || 0;
+  let p;
+  if(rol === "mo"){
+    const mo = _recetaCatalogo("mo", RECETA_HOME_REF.mo.nombre);
+    p = { tipo: "mo", moId: mo ? mo.id : undefined, descripcion: mo ? mo.nombre : RECETA_HOME_REF.mo.nombre,
+          costoUnit: mo ? (mo.costoPorUnidad || 0) : RECETA_HOME_REF.mo.costo, unidad: (mo && mo.unidad) || "m²", autoCalc: false };
+  } else if(rol === "easy" || rol === "diluyente"){
+    const ref = rol === "easy" ? receta.easy : RECETA_HOME_REF.diluyente;
+    const mat = _recetaCatalogo("material", ref.nombre);
+    p = { tipo: "material", matId: mat ? mat.id : "receta_" + rol + "_" + Date.now(), rendIdx: -1, rendNota: "",
+          descripcion: mat ? mat.nombre : ref.nombre, costoUnit: mat ? (mat.precio || 0) : ref.costo,
+          presentacion: (mat && mat.presentacion) || "galón", autoCalc: false };
+    if(!mat) p.custom = true;  // no está en el catálogo: se puede guardar con 💾
+  } else if(rol === "consumibles"){
+    p = { tipo: "indirecto", descripcion: "Consumibles" };
+  } else {
+    p = { tipo: "indirecto", descripcion: "Supervisor de obra" };
+  }
+  const o = _recetaObjetivo(rol, m2, p.costoUnit);
+  p.cantidad = o.cantidad;
+  p.costoUnit = o.costoUnit;
+  p.utilPct = o.utilPct;
+  p.precioUnit = Math.round(o.costoUnit * (1 + o.utilPct / 100) * 100) / 100;
+  p.autoReceta = { sistema: receta.nombre, rol: rol };
+  p.autoRecetaBase = _recetaFotoBase(p);
+  return p;
+}
+
+// Sigue el tramo y los m² en las líneas no editadas (cantidad por un lado;
+// costo, % y precio por otro: editar el precio no congela la cantidad).
+// Solo corre cuando cambian los m² del sistema (_recalcAutoPartidasSistema),
+// nunca al pintar ni al abrir un costeo guardado.
+function _recetaRecalc(s){
+  const cambiados = [];
+  (s && s.partidas || []).forEach((p, pIdx) => {
+    if(!p.autoReceta) return;
+    const cantEd = _recetaCantEditada(p), precioEd = _recetaPrecioEditado(p);
+    if(cantEd) p.autoRecetaCantEditada = true;
+    if(precioEd) p.autoRecetaPrecioEditado = true;
+    const o = _recetaObjetivo(p.autoReceta.rol, s.cantidad || 0, p.costoUnit);
+    let cambio = false;
+    if(!cantEd && o.cantidad !== p.cantidad){ p.cantidad = o.cantidad; cambio = true; }
+    if(!precioEd){
+      const precio = Math.round(o.costoUnit * (1 + o.utilPct / 100) * 100) / 100;
+      if(o.costoUnit !== p.costoUnit || o.utilPct !== p.utilPct || precio !== p.precioUnit){
+        p.costoUnit = o.costoUnit; p.utilPct = o.utilPct; p.precioUnit = precio; cambio = true;
+      }
+    }
+    if(cambio){
+      const b = p.autoRecetaBase || {};
+      p.autoRecetaBase = Object.assign({}, b, cantEd ? {} : { cantidad: p.cantidad },
+        precioEd ? {} : { costoUnit: p.costoUnit, precioUnit: p.precioUnit, utilPct: p.utilPct });
+      cambiados.push(pIdx);
+    }
+  });
+  return cambiados;
+}
+
+// Al elegir el sistema (costeo HOME). Quita las líneas de receta no
+// editadas del sistema anterior y agrega las que falten, sin duplicar.
+function _recetaAplicar(s, nombreAnterior){
+  if(!s || _ceModalidad !== "home") return 0;
+  s.partidas = s.partidas || [];
+  if(_indSisClave(nombreAnterior) !== _indSisClave(s.nombre)){
+    s.partidas = s.partidas.filter(p => !p.autoReceta || _recetaEditada(p));
+  }
+  const receta = _recetaDe(s.nombre);
+  if(!receta) return 0;
+  const presentes = {};
+  s.partidas.forEach(p => { if(p.autoReceta) presentes[_recetaClaveLinea(p)] = 1; });
+  let n = 0;
+  RECETA_ROLES.forEach(rol => {
+    const nueva = _recetaLinea(rol, receta, s);
+    if(presentes[_recetaClaveLinea(nueva)]) return;
+    s.partidas.push(nueva);
+    n++;
+  });
+  if(n) showToast("🏠 "+receta.nombre+": "+n+" elemento"+(n>1?"s":"")+" cargado"+(n>1?"s":"")+" solos — puedes editarlos");
+  if(_recetaTramo(s.cantidad).fuera) _recetaAvisoFueraDeRango(s);
+  return n;
+}
+
+function _recetaNotaFuera(s){
+  if(!s || !_recetaDe(s.nombre) || !s.partidas || !s.partidas.some(p => p.autoReceta) || !_recetaTramo(s.cantidad).fuera) return "";
+  return '<div style="font-size:9.5px;color:#FCD34D;line-height:1.4;margin-top:6px;padding-top:6px;border-top:1px dashed rgba(255,255,255,.15);">⚠️ Más de 120 m²: fuera de los rangos de la receta. Se usaron los valores de 61–120 m²; revisa cantidades y porcentajes.</div>';
+}
+function _recetaAvisoFueraDeRango(s){
+  showToast("⚠️ "+s.cantidad+" m²: fuera de los rangos de la receta (hasta 120 m²). Se usaron los valores de 61–120 — revísalos.");
+}
+
+// "⚡ Kit / plantilla" → volver a cargar los 5 elementos con los valores de
+// la receta (reemplaza las líneas de receta, también las editadas).
+function _recetaRecargar(sIdx){
+  const s = _ceCosteo && _ceCosteo.sistemas[sIdx];
+  if(!s || !_recetaDe(s.nombre)) return;
+  if(s.partidas.some(p => p.autoReceta && _recetaEditada(p))
+    && !confirm("Hay elementos de la receta que editaste. ¿Reemplazarlos con los valores de la receta?")) return;
+  _ceSnapshot(true);
+  s.partidas = s.partidas.filter(p => !p.autoReceta);
+  _recetaAplicar(s, s.nombre);
+  _renderSistemas();
+}
+window._recetaRecargar = _recetaRecargar;
+
+// Elegir un sistema: receta HOME + indirectos configurados por sistema
+function _sistemaElegido(s, nombreAnterior){
+  return _recetaAplicar(s, nombreAnterior) + _indSisAplicar(s, nombreAnterior);
+}
+
 // ── Pantalla "Indirectos por sistema" (Costeo → Catálogos, solo admin) ──
 function renderIndirectosPorSistema(forzar){
   const tab = document.getElementById("cos-cat-tab-indsis");
@@ -18676,7 +18872,8 @@ document.addEventListener("keydown", function(e){
 // activos del catálogo de conceptos (sin repetir).
 function _costeoNombresSistema(){
   const vistos = {}, out = [];
-  COSTEO_SISTEMAS_PREDEF.concat((typeof _cotCatalogo !== "undefined" ? _cotCatalogo : []).filter(c => c.activo !== false).map(c => c.nombre))
+  // En HOME, primero los sistemas HOME predeterminados (con receta)
+  ((typeof _ceModalidad !== "undefined" && _ceModalidad === "home") ? COSTEO_SISTEMAS_HOME : []).concat(COSTEO_SISTEMAS_PREDEF).concat((typeof _cotCatalogo !== "undefined" ? _cotCatalogo : []).filter(c => c.activo !== false).map(c => c.nombre))
     .forEach(n => { n = String(n || "").trim(); const k = n.toLocaleLowerCase("es-MX"); if(n && !vistos[k]){ vistos[k] = 1; out.push(n); } });
   return out;
 }
@@ -19325,11 +19522,16 @@ function _htmlSistema(s, idx){
           +'<span class="cos-margen-pill '+cls+'">'+margenPct.toFixed(1)+'%</span>'
         +'</span>'
       +'</div>'
-      +(s.cantidad>0?'<div class="cos-totales-row"><span class="cos-totales-label">Precio por '+(s.unidad||"m²")+'</span><strong>$'+_fmt(tot.precio/s.cantidad)+'</strong></div>':'')
+      +(s.cantidad>0?'<div class="cos-totales-row"><span class="cos-totales-label">Precio por '+(s.unidad||"m²")+'</span><strong>$'+_fmt(tot.precio/s.cantidad)+'</strong></div>':'')+_recetaNotaFuera(s)
       +(s.syncAjusteManual?'<div style="font-size:9px;color:#FCA5A5;line-height:1.4;margin-top:6px;padding-top:6px;border-top:1px dashed rgba(255,255,255,.15);">⚠️ Precio de venta ajustado manualmente desde la cotización vinculada: <strong>$'+_fmt(s.syncPrecioUnit||0)+'</strong>/'+(s.unidad||"m²")+' (no coincide con la suma de partidas de arriba)</div>':'')
     +'</div>'
   +'</div>';
 }
+
+// Número para mostrar en un input del costeo: a 2 decimales (antes salía
+// "2167.2000000000003" por la multiplicación del margen). Solo es lo que se
+// ve: el valor guardado no cambia.
+function _ceNum(v){ return String(Math.round((parseFloat(v) || 0) * 100) / 100); }
 
 function _htmlPartida(sIdx, pIdx, p){
   const tag = p.tipo==="mo"?'<span class="cos-partida-tag cos-tag-mo">MO</span>':
@@ -19343,6 +19545,9 @@ function _htmlPartida(sIdx, pIdx, p){
   let badgeAuto = (p.autoConsumibles && !p.cantManual && !p.costoManual)
     ? '<span title="Se recalcula solo: '+CA_CONSUMIBLES_PCT+'% del costo de materiales + MO. Si editas el costo o la cantidad, queda fijo a mano." style="display:inline-block;font-size:7.5px;font-weight:700;padding:1px 5px;border-radius:3px;letter-spacing:.4px;text-transform:uppercase;margin-left:4px;background:#DBEAFE;color:#1E40AF;">AUTO '+CA_CONSUMIBLES_PCT+'%</span>'
     : '';
+  if(p.autoReceta && !_recetaEditada(p)){
+    badgeAuto += '<span title="Elemento de la receta de '+escapeHtml(p.autoReceta.sistema)+': sigue el tramo de m² mientras no lo edites." style="display:inline-block;font-size:7.5px;font-weight:700;padding:1px 5px;border-radius:3px;letter-spacing:.4px;text-transform:uppercase;margin-left:4px;background:#E0F2FE;color:#075985;">RECETA</span>';
+  }
   if(p.autoIndSis && !_indSisEditada(p)){
     const t = p.autoIndSis;
     const det = t.tipo==="pct" ? t.valor+"% del costo directo" : (t.tipo==="m2" ? "$"+_fmt(t.valor)+" por m²" : "monto fijo");
@@ -19369,8 +19574,8 @@ function _htmlPartida(sIdx, pIdx, p){
       +'<span class="cos-partida-desc" onclick="_editarNombrePartida('+sIdx+','+pIdx+',this)" title="Click para editar" style="cursor:text;padding:2px 3px;border-radius:3px;transition:background .15s;">'+escapeHtml(p.descripcion||"")+'</span>'
       +rendBadge+badgeCustom+badgeAuto+saveBtn
     +'</div>'
-    +'<div class="cos-input-money"><span class="cos-input-money-sym">$</span><input type="text" inputmode="decimal" value="'+(p.costoUnit||0)+'" data-sidx="'+sIdx+'" data-pidx="'+pIdx+'" data-campo="costoUnit" class="cos-part-input" onchange="updPartida('+sIdx+','+pIdx+',\'costoUnit\',_parseFormulaOValor(this.value,this))" onfocus="_highlightFormula(this)"></div>'
-    +'<div class="cos-input-money" style="position:relative;"><span class="cos-input-money-sym">$</span><input type="text" inputmode="decimal" value="'+(p.precioUnit||0)+'" data-sidx="'+sIdx+'" data-pidx="'+pIdx+'" data-campo="precioUnit" class="cos-part-input" onchange="onPrecioUnitChange('+sIdx+','+pIdx+',_parseFormulaOValor(this.value,this))" onfocus="_highlightFormula(this)">'
+    +'<div class="cos-input-money"><span class="cos-input-money-sym">$</span><input type="text" inputmode="decimal" value="'+_ceNum(p.costoUnit)+'" data-sidx="'+sIdx+'" data-pidx="'+pIdx+'" data-campo="costoUnit" class="cos-part-input" onchange="updPartida('+sIdx+','+pIdx+',\'costoUnit\',_parseFormulaOValor(this.value,this))" onfocus="_highlightFormula(this)"></div>'
+    +'<div class="cos-input-money" style="position:relative;"><span class="cos-input-money-sym">$</span><input type="text" inputmode="decimal" value="'+_ceNum(p.precioUnit)+'" data-sidx="'+sIdx+'" data-pidx="'+pIdx+'" data-campo="precioUnit" class="cos-part-input" onchange="onPrecioUnitChange('+sIdx+','+pIdx+',_parseFormulaOValor(this.value,this))" onfocus="_highlightFormula(this)">'
       +'<div class="cos-margin-shortcuts"><button type="button" onclick="aplicarMargen('+sIdx+','+pIdx+',30)" title="+30% margen">+30</button><button type="button" onclick="aplicarMargen('+sIdx+','+pIdx+',50)" title="+50% margen">+50</button><button type="button" onclick="aplicarMargen('+sIdx+','+pIdx+',80)" title="+80% margen">+80</button><button type="button" onclick="aplicarMargen('+sIdx+','+pIdx+',100)" title="+100% margen">+100</button></div>'
     +'</div>'
     +'<div class="cos-ct" data-sidx="'+sIdx+'" data-pidx="'+pIdx+'" style="font-size:11px;color:var(--tx2);text-align:right;font-variant-numeric:tabular-nums;padding:0 4px;">$'+_fmt(cTot)+'</div>'
@@ -19683,7 +19888,7 @@ function agregarSistema(){
   };
   _ceCosteo.sistemas.push(s);
   _asegurarIdsSistemas(_ceCosteo);
-  _indSisAplicar(s, null);  // el sistema que queda elegido de entrada (HOME)
+  _sistemaElegido(s, null);  // el sistema que queda elegido de entrada (HOME)
   _renderSistemas();
 }
 
@@ -19701,6 +19906,8 @@ function updSistema(idx, campo, valor){
     _ceSnapshot(true);  // cambio estructural, snapshot inmediato
     _recalcAutoPartidas(idx);
     _renderSistemas();
+    const sc = _ceCosteo.sistemas[idx];
+    if(_ceModalidad === "home" && _recetaDe(sc.nombre) && _recetaTramo(valor).fuera) _recetaAvisoFueraDeRango(sc);
   }
   else if(campo==="unidad"){
     _ceSnapshot(true);
@@ -19714,7 +19921,7 @@ function updSistema(idx, campo, valor){
     const s = _ceCosteo.sistemas[idx];
     const tenia = (s.partidas||[]).length;
     const kPrev = s.id || ("i"+idx);
-    const agregados = _indSisAplicar(s, _ceSistemaNombrePrevio[kPrev] !== undefined ? _ceSistemaNombrePrevio[kPrev] : null);
+    const agregados = _sistemaElegido(s, _ceSistemaNombrePrevio[kPrev] !== undefined ? _ceSistemaNombrePrevio[kPrev] : null);
     _ceSistemaNombrePrevio[kPrev] = valor;
     if(agregados || (s.partidas||[]).length !== tenia) _renderSistemas();
     else _actualizarResumenGlobal();
@@ -19738,7 +19945,7 @@ function onSistemaNombreSelect(idx, valor){
   if(valor==="__custom__"){
     s.nombre = "";
     _ceSistemaNombrePrevio[s.id || ("i"+idx)] = anterior;
-    _indSisAplicar(s, anterior);   // quita los automáticos no editados del anterior
+    _sistemaElegido(s, anterior);   // quita los automáticos no editados del anterior
     _renderSistemas();
     return;
   }
@@ -19746,7 +19953,7 @@ function onSistemaNombreSelect(idx, valor){
   // Concepto del catálogo con su unidad (ej. "ml", "servicio"): el sistema la toma
   const conc = (typeof _cotCatalogo !== "undefined" ? _cotCatalogo : []).find(c => c.activo !== false && _indSisClave(c.nombre) === _indSisClave(valor));
   if(conc && conc.unidad) s.unidad = _costeoUnidadDesdeCatalogo(conc.unidad);
-  _indSisAplicar(s, anterior);
+  _sistemaElegido(s, anterior);
   _renderSistemas();
 }
 
@@ -19861,9 +20068,9 @@ function _actualizarTotalesSistema(sIdx){
   if(!s) return;
   _caRecalcConsumibles(s).forEach(pIdx=>{
     const p = s.partidas[pIdx];
-    ["cantidad","costoUnit","precioUnit"].forEach(campo=>{
+    ["cantidad","costoUnit","precioUnit","utilPct"].forEach(campo=>{
       const inp = document.querySelector('input[data-sidx="'+sIdx+'"][data-pidx="'+pIdx+'"][data-campo="'+campo+'"]');
-      if(inp && inp !== document.activeElement) inp.value = p[campo];
+      if(inp && inp !== document.activeElement) inp.value = campo === "cantidad" ? p[campo] : _ceNum(p[campo]);
     });
   });
   const tot = _calcSistema(s);
@@ -19899,7 +20106,7 @@ function _actualizarTotalesSistema(sIdx){
         +'<span class="cos-margen-pill '+cls+'">'+margenPct.toFixed(1)+'%</span>'
       +'</span>'
     +'</div>'
-    +(s.cantidad>0?'<div class="cos-totales-row"><span class="cos-totales-label">Precio por '+(s.unidad||"m²")+'</span><strong>$'+_fmt(tot.precio/s.cantidad)+'</strong></div>':'');
+    +(s.cantidad>0?'<div class="cos-totales-row"><span class="cos-totales-label">Precio por '+(s.unidad||"m²")+'</span><strong>$'+_fmt(tot.precio/s.cantidad)+'</strong></div>':'')+_recetaNotaFuera(s);
 }
 
 function eliminarPartida(sIdx, pIdx){
@@ -20368,6 +20575,7 @@ function _plantillaPartidasLimpias(partidas){
     .map(p => {
       const c = JSON.parse(JSON.stringify(p, (k, v) => /^sync/.test(k) ? undefined : v));
       delete c.autoIndSis; delete c.autoIndBase; delete c.autoIndEditado;
+      delete c.autoReceta; delete c.autoRecetaBase; delete c.autoRecetaCantEditada; delete c.autoRecetaPrecioEditado;
       return c;
     });
 }
@@ -20418,6 +20626,7 @@ function abrirKitsYPlantillas(sIdx){
     '<button title="Eliminar plantilla" onclick="event.stopPropagation();_eliminarPlantilla(\''+p.id+'\');this.closest(\'.cos-modal-ov\').remove();" style="background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2);color:#EF4444;border-radius:6px;cursor:pointer;width:28px;height:28px;">🗑</button>');
   const titulo = t => '<div style="font-size:9px;font-weight:700;color:var(--tx2);letter-spacing:1.2px;text-transform:uppercase;margin:10px 0 6px;">'+t+'</div>';
   let body = "";
+  if(_recetaDe(s.nombre) && _ceModalidad === "home") body += titulo("Receta HOME") + opt("_recetaRecargar("+sIdx+");this.closest('.cos-modal-ov').remove();", "🏠 Volver a cargar los 5 elementos", "Mano de obra, "+escapeHtml(_recetaDe(s.nombre).easy.nombre)+", diluyente, consumibles y supervisor con los valores del tramo de m²");
   if(COSTEO_KITS[s.nombre]) body += titulo("Kit predefinido") + opt("aplicarKit("+sIdx+");this.closest('.cos-modal-ov').remove();", "⚡ Kit de "+escapeHtml(s.nombre), COSTEO_KITS[s.nombre].materiales.length+" materiales + MO");
   if(propias.length) body += titulo("Plantillas de "+escapeHtml(s.nombre||"este sistema")) + propias.map(htmlPla).join("");
   if(otras.length) body += titulo("Otras plantillas") + otras.map(htmlPla).join("");
@@ -20608,6 +20817,7 @@ function _recalcAutoPartidasSistema(s){
       }
     }
   });
+  _recetaRecalc(s);  // receta HOME (piso estampado): tramo por m²
   _indSisRecalc(s);  // indirectos automáticos por m² / % que siguen sin editarse
 }
 
