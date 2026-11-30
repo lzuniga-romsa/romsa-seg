@@ -3469,6 +3469,7 @@ body.in-plantrabajo #app, body.in-leadshome #app{
         <div class="cos-cat-tab cos-cat-tab-active" data-cat-tab="materiales" onclick="switchCatTab('materiales')" style="flex:1;padding:8px 10px;text-align:center;font-size:10px;font-weight:700;color:var(--tx2);letter-spacing:.5px;text-transform:uppercase;cursor:pointer;border-radius:8px;transition:all .15s;">Materiales</div>
         <div class="cos-cat-tab" data-cat-tab="mo" onclick="switchCatTab('mo')" style="flex:1;padding:8px 10px;text-align:center;font-size:10px;font-weight:700;color:var(--tx2);letter-spacing:.5px;text-transform:uppercase;cursor:pointer;border-radius:8px;transition:all .15s;">Mano de Obra</div>
         <div class="cos-cat-tab" data-cat-tab="indirectos" onclick="switchCatTab('indirectos')" style="flex:1;padding:8px 10px;text-align:center;font-size:10px;font-weight:700;color:var(--tx2);letter-spacing:.5px;text-transform:uppercase;cursor:pointer;border-radius:8px;transition:all .15s;">Indirectos</div>
+        <div class="cos-cat-tab" id="cos-cat-tab-indsis" data-cat-tab="indsis" onclick="switchCatTab('indsis');renderIndirectosPorSistema();" style="display:none;flex:1;padding:8px 10px;text-align:center;font-size:10px;font-weight:700;color:var(--tx2);letter-spacing:.5px;text-transform:uppercase;cursor:pointer;border-radius:8px;transition:all .15s;">Indirectos por sistema</div>
       </div>
 
       <!-- Cat: Materiales -->
@@ -3495,6 +3496,12 @@ body.in-plantrabajo #app, body.in-leadshome #app{
       <div id="cat-panel-indirectos" class="cat-panel" style="display:none;">
         <div style="font-size:11px;color:var(--tx2);margin-bottom:10px;">Costos indirectos estándar del proyecto (editables).</div>
         <div id="lista-indirectos"></div>
+      </div>
+
+      <!-- Cat: Indirectos por sistema (HOME, solo admin) -->
+      <div id="cat-panel-indsis" class="cat-panel" style="display:none;">
+        <div style="font-size:11px;color:var(--tx2);margin-bottom:10px;line-height:1.5;">Indirectos que se cargan solos al elegir el sistema en un costeo <strong>HOME</strong> (nuevo o en edición). Quedan como líneas normales del costeo: se pueden editar o quitar. Un sistema sin indirectos no agrega nada.</div>
+        <div id="lista-indsis"></div>
       </div>
     </div>
 
@@ -11360,6 +11367,7 @@ async function cargarCatalogoConceptos(forzar){
     // fijos + los guardados. Antes esta carga solo pintaba la pestaña
     // Conceptos y el selector se quedaba con los 7 fijos tras recargar.
     _sincronizarCatServicios();
+    _cotCatalogoEscuchar();
     if(loading) loading.style.display = "none";
     if(lista) lista.style.display = "block";
     renderCatalogoConceptos();
@@ -11623,6 +11631,28 @@ function _sincronizarCatServicios(){
   });
   var wrap = document.getElementById("cot-partidas-wrap");
   if(wrap && typeof renderPartidasCot === "function" && typeof _cotPartidas !== "undefined" && wrap.offsetParent !== null) renderPartidasCot();
+  // Editor de costeo abierto: su selector de sistemas también usa el catálogo
+  // (sin repintar mientras se escribe en él, para no perder el foco).
+  var wce = document.getElementById("ce-sistemas-wrap");
+  if(wce && wce.offsetParent !== null && typeof _ceCosteo !== "undefined" && _ceCosteo && typeof _renderSistemas === "function"
+    && !wce.contains(document.activeElement)) _renderSistemas();
+}
+
+// Escucha el catálogo de conceptos en vivo: lo que se guarde desde otra
+// pestaña, otro equipo u otro usuario aparece en los selectores sin recargar.
+var _cotCatalogoUnsub = null;
+function _cotCatalogoEscuchar(){
+  if(_cotCatalogoUnsub || typeof db === "undefined" || !db) return;
+  _cotCatalogoUnsub = db.collection("cotizacion_catalogo_conceptos").onSnapshot(function(snap){
+    // Una lectura desde caché (puede venir incompleta) no reemplaza lo que ya
+    // se cargó del servidor: se espera la respuesta del servidor.
+    if(snap.metadata && snap.metadata.fromCache && (snap.empty || _cotCatalogoCargado)) return;
+    _cotCatalogo = snap.docs.map(function(d){ var data = d.data(); data.id = d.id; return data; })
+      .sort(function(a, b){ return String(a.nombre || "").localeCompare(String(b.nombre || ""), "es"); });
+    _sincronizarCatServicios();
+    if(document.getElementById("cot-cat-lista")) renderCatalogoConceptos();
+  }, function(err){ console.warn("[ROMSA] Catálogo de conceptos en vivo:", err); _cotCatalogoUnsub = null; });
+  if(typeof fevRegistrarUnsubFirestore === "function") fevRegistrarUnsubFirestore("cotCatalogoConceptos", function(){ var u = _cotCatalogoUnsub; _cotCatalogoUnsub = null; if(u) u(); });
 }
 
 // Opciones del selector "Tipo de trabajo": agrupadas por categoría. Si la
@@ -15379,7 +15409,10 @@ function renderPartidasCot(){
   var UNITS=["m²","m.l. (metro lineal)","lote","pieza","servicio","m³","kg","hr"];
   wrap.innerHTML=_cotPartidas.map(function(p){
     var subtP=_cotImporte(p, _cotIvaInclActivo());
-    var unitsOpts=UNITS.map(function(u){return '<option value="'+u+'"'+(u===(p.unit||"m²")?" selected":"")+'>'+u+'</option>';}).join("");
+    // La unidad que traiga la partida (p. ej. "m.l." desde un costeo) se
+    // muestra aunque no esté en la lista; antes el selector enseñaba "m²".
+    var unitsLista = (p.unit && UNITS.indexOf(p.unit) < 0) ? [p.unit].concat(UNITS) : UNITS;
+    var unitsOpts=unitsLista.map(function(u){return '<option value="'+escapeHtml(u)+'"'+(u===(p.unit||"m²")?" selected":"")+'>'+escapeHtml(u)+'</option>';}).join("");
     var servicOpts=_cotOpcionesServicio(p.servicio);
     // Mostrar el campo de título personalizado solo si el servicio es __PERSONALIZADO__ O si tiene un tituloCustom (editado manualmente)
     var esPersonalizado = p.servicio === "__PERSONALIZADO__";
@@ -17602,12 +17635,14 @@ const costeoMaterialesRef = db ? db.collection("costeo_catalogo_materiales") : n
 const costeoMoRef         = db ? db.collection("costeo_catalogo_mo") : null;
 const costeoIndirectosRef = db ? db.collection("costeo_catalogo_indirectos") : null;
 const costeoCosteosRef    = db ? db.collection("costeos") : null;
+const costeoPlantillasRef = db ? db.collection("costeo_plantillas") : null;
 
 // Estado local
 let _costeoMateriales = [];
 let _costeoMO = [];
 let _costeoIndirectos = null;
 let _costeoCosteos = [];
+let _costeoPlantillas = [];
 
 // ── Seed de datos iniciales (pre-cargados, editables) ────────
 const COSTEO_SEED_MATERIALES = [
@@ -17722,37 +17757,65 @@ function subscribeCosteo(){
     return;
   }
 
-  // Materiales
+  // Materiales. El id del documento manda (un material guardado sin campo
+  // "id" quedaba sin poder elegirse en el selector). La siembra inicial solo
+  // con respuesta real del servidor: una lectura vacía desde caché no debe
+  // reescribir los materiales base con los precios de fábrica.
   fevRegistrarUnsubFirestore("costeoMateriales", costeoMaterialesRef.onSnapshot(snap=>{
     if(snap.empty){
-      seedCosteoMateriales();
+      if(!(snap.metadata && snap.metadata.fromCache)) seedCosteoMateriales();
       return;
     }
-    _costeoMateriales = snap.docs.map(d=>d.data());
+    _costeoMateriales = snap.docs.map(d=>Object.assign({}, d.data(), {id: d.id}));
     renderMateriales();
     renderKPIsCosteo();
   }, err=>console.error("Costeo materiales:", err)));
 
-  // Mano de Obra
+  // Mano de Obra (mismo criterio)
   fevRegistrarUnsubFirestore("costeoMO", costeoMoRef.onSnapshot(snap=>{
     if(snap.empty){
-      seedCosteoMO();
+      if(!(snap.metadata && snap.metadata.fromCache)) seedCosteoMO();
       return;
     }
-    _costeoMO = snap.docs.map(d=>d.data());
+    _costeoMO = snap.docs.map(d=>Object.assign({}, d.data(), {id: d.id}));
     renderMO();
   }, err=>console.error("Costeo MO:", err)));
 
   // Indirectos (documento único)
   fevRegistrarUnsubFirestore("costeoIndirectos", costeoIndirectosRef.doc("default").onSnapshot(snap=>{
     if(!snap.exists){
-      costeoIndirectosRef.doc("default").set(COSTEO_SEED_INDIRECTOS);
+      if(!(snap.metadata && snap.metadata.fromCache)) costeoIndirectosRef.doc("default").set(COSTEO_SEED_INDIRECTOS, {merge:true});
       return;
     }
     _costeoIndirectos = snap.data();
     renderIndirectos();
     renderTarifasMOSistema();
   }, err=>console.error("Costeo indirectos:", err)));
+
+  // Plantillas de sistema guardadas (ver _guardarPlantillaSistema)
+  fevRegistrarUnsubFirestore("costeoPlantillas", costeoPlantillasRef.onSnapshot(snap=>{
+    _costeoPlantillas = snap.docs.map(d=>Object.assign({}, d.data(), {id: d.id}));
+  }, err=>console.error("Costeo plantillas:", err)));
+
+  // Indirectos por defecto de cada sistema HOME (crm_config)
+  const refIndSis = _indSisRef();
+  if(refIndSis){
+    fevRegistrarUnsubFirestore("costeoIndSistema", refIndSis.onSnapshot(snap=>{
+      if(!snap.exists){
+        _indSisConfig = { sistemas: {} };
+        // Primera vez: deja lista la entrada vacía de "Piso estampado" para
+        // capturar sus valores (vacía = no agrega nada a los costeos).
+        if(!(snap.metadata && snap.metadata.fromCache) && window.isAdmin){
+          refIndSis.set({ sistemas: { [IND_SIS_INICIAL]: { indirectos: [], ts: Date.now() } } }, {merge:true})
+            .catch(e=>console.warn("[Costeo] No se pudo crear la configuración de indirectos por sistema:", e));
+        }
+      } else {
+        const d = snap.data() || {};
+        _indSisConfig = { sistemas: (d.sistemas && typeof d.sistemas === "object") ? d.sistemas : {} };
+      }
+      renderIndirectosPorSistema();
+    }, err=>console.error("Costeo indirectos por sistema:", err)));
+  }
 
   // Costeos guardados (para el dashboard)
   fevRegistrarUnsubFirestore("costeoCosteos", costeoCosteosRef.orderBy("ts","desc").onSnapshot(snap=>{
@@ -17860,7 +17923,7 @@ async function updMaterial(id, campo, valor){
   const m = _costeoMateriales.find(x=>x.id===id);
   if(!m) return;
   m[campo] = valor;
-  try{ await costeoMaterialesRef.doc(id).set(m); }catch(e){ showToast("⚠️ "+e.message); }
+  try{ await costeoMaterialesRef.doc(id).set(m, {merge:true}); }catch(e){ showToast("⚠️ "+e.message); }
 }
 
 async function delMaterial(id){
@@ -17881,21 +17944,21 @@ async function addRend(matId){
   if(!m) return;
   m.rendimientos = m.rendimientos || [];
   m.rendimientos.push({espesor:"", m2PorGalon:0, unidad:"m²"});
-  try{ await costeoMaterialesRef.doc(matId).set(m); }catch(e){ showToast("⚠️ "+e.message); }
+  try{ await costeoMaterialesRef.doc(matId).set(m, {merge:true}); }catch(e){ showToast("⚠️ "+e.message); }
 }
 
 async function delRend(matId, idx){
   const m = _costeoMateriales.find(x=>x.id===matId);
   if(!m || !m.rendimientos) return;
   m.rendimientos.splice(idx,1);
-  try{ await costeoMaterialesRef.doc(matId).set(m); }catch(e){ showToast("⚠️ "+e.message); }
+  try{ await costeoMaterialesRef.doc(matId).set(m, {merge:true}); }catch(e){ showToast("⚠️ "+e.message); }
 }
 
 async function updRend(matId, idx, campo, valor){
   const m = _costeoMateriales.find(x=>x.id===matId);
   if(!m || !m.rendimientos || !m.rendimientos[idx]) return;
   m.rendimientos[idx][campo] = valor;
-  try{ await costeoMaterialesRef.doc(matId).set(m); }catch(e){ showToast("⚠️ "+e.message); }
+  try{ await costeoMaterialesRef.doc(matId).set(m, {merge:true}); }catch(e){ showToast("⚠️ "+e.message); }
 }
 
 // ── Render: MANO DE OBRA ─────────────────────────────────────
@@ -17927,7 +17990,7 @@ async function updMO(id, campo, valor){
   const m = _costeoMO.find(x=>x.id===id);
   if(!m) return;
   m[campo] = valor;
-  try{ await costeoMoRef.doc(id).set(m); }catch(e){ showToast("⚠️ "+e.message); }
+  try{ await costeoMoRef.doc(id).set(m, {merge:true}); }catch(e){ showToast("⚠️ "+e.message); }
 }
 
 async function delMO(id){
@@ -17966,7 +18029,7 @@ function renderIndirectos(){
 async function updIndirecto(campo, valor){
   if(!_costeoIndirectos) _costeoIndirectos = {};
   _costeoIndirectos[campo] = valor;
-  try{ await costeoIndirectosRef.doc("default").set(_costeoIndirectos); }catch(e){ showToast("⚠️ "+e.message); }
+  try{ await costeoIndirectosRef.doc("default").set(_costeoIndirectos, {merge:true}); }catch(e){ showToast("⚠️ "+e.message); }
 }
 
 // ── Render: TARIFA DE MANO DE OBRA POR SISTEMA (destajo $/m²) ─
@@ -17990,9 +18053,252 @@ function renderTarifasMOSistema(){
 async function updTarifaMOSistema(nombreSistema, valor){
   if(!_costeoIndirectos) return;  // aún no carga el documento: no sobreescribirlo con uno vacío
   _costeoIndirectos.tarifaMOSistema = Object.assign({}, _costeoIndirectos.tarifaMOSistema || {}, { [nombreSistema]: valor });
-  try{ await costeoIndirectosRef.doc("default").set(_costeoIndirectos); }catch(e){ showToast("⚠️ "+e.message); }
+  try{ await costeoIndirectosRef.doc("default").set(_costeoIndirectos, {merge:true}); }catch(e){ showToast("⚠️ "+e.message); }
 }
 window.updTarifaMOSistema = updTarifaMOSistema;
+
+// ═══════════════════════════════════════════════════════════════
+// ── INDIRECTOS POR SISTEMA (HOME) ────────────────────────────
+// Configuración en crm_config/costeo_indirectos_sistema:
+//   { sistemas: { "<nombre del sistema>": { indirectos: [
+//       { id, nombre, tipo: "fijo" | "pct" | "m2", valor } ], ts } } }
+//   fijo = monto fijo (1 × valor) · pct = % sobre el costo directo del
+//   sistema (materiales + mano de obra) · m2 = valor × cantidad del sistema.
+// Al elegir el sistema en un costeo HOME se agregan como líneas "indirecto"
+// normales (al costo, 0% de utilidad, igual que los indirectos manuales), con
+// la marca autoIndSis. Mientras el usuario no las toque se recalculan (pct y
+// m2) y se quitan si cambia de sistema; si las edita, se quedan como están.
+// Nunca se leen al abrir un costeo guardado: el cálculo usa el valor que
+// quedó guardado en la línea, no la configuración.
+// ═══════════════════════════════════════════════════════════════
+const IND_SIS_DOC = "costeo_indirectos_sistema";
+const IND_SIS_INICIAL = "Piso estampado";
+const IND_SIS_TIPOS = { fijo: "Monto fijo", pct: "% sobre costo directo", m2: "Por m²" };
+let _indSisConfig = null;
+
+function _indSisRef(){
+  return (typeof db !== "undefined" && db) ? db.collection("crm_config").doc(IND_SIS_DOC) : null;
+}
+function _indSisClave(n){ return String(n || "").trim().toLocaleLowerCase("es-MX"); }
+function _r2(n){ return Math.round((n || 0) * 100) / 100; }
+
+// Entrada de configuración de un sistema (mismo nombre sin importar mayúsculas)
+function _indSisEntrada(nombre){
+  const sis = (_indSisConfig && _indSisConfig.sistemas) || {};
+  const k = _indSisClave(nombre);
+  if(!k) return null;
+  const llave = Object.keys(sis).find(x => _indSisClave(x) === k);
+  return llave ? { nombre: llave, indirectos: Array.isArray(sis[llave].indirectos) ? sis[llave].indirectos : [] } : null;
+}
+
+// Cantidad y costo unitario de un indirecto configurado para el sistema s
+function _indSisCalc(def, s){
+  const valor = parseFloat(def.valor) || 0;
+  if(def.tipo === "pct") return { cantidad: 1, costoUnit: _r2(_caCostoMatMO(s) * valor / 100) };
+  if(def.tipo === "m2")  return { cantidad: s.cantidad || 0, costoUnit: valor };
+  return { cantidad: 1, costoUnit: valor };
+}
+
+function _indSisFotoBase(p){
+  return { cantidad: p.cantidad, costoUnit: p.costoUnit, precioUnit: p.precioUnit, descripcion: p.descripcion, utilPct: p.utilPct };
+}
+
+// ¿El usuario tocó esta línea automática? (cantidad, costos, % o texto)
+function _indSisEditada(p){
+  if(!p || !p.autoIndSis) return false;
+  if(p.autoIndEditado) return true;
+  const b = p.autoIndBase || {};
+  const dif = (a, c) => Math.abs((parseFloat(a) || 0) - (parseFloat(c) || 0)) > 0.005;
+  return dif(p.cantidad, b.cantidad) || dif(p.costoUnit, b.costoUnit) || dif(p.precioUnit, b.precioUnit)
+    || dif(p.utilPct, b.utilPct) || String(p.descripcion || "") !== String(b.descripcion || "");
+}
+
+function _indSisPartida(def, nombreSistema, s){
+  const c = _indSisCalc(def, s);
+  const p = {
+    tipo: "indirecto",
+    descripcion: String(def.nombre || "Indirecto").trim() || "Indirecto",
+    cantidad: c.cantidad,
+    costoUnit: c.costoUnit,
+    precioUnit: c.costoUnit,  // indirectos al costo, como los manuales
+    utilPct: 0,
+    autoIndSis: { sistema: nombreSistema, id: def.id || def.nombre || "", tipo: def.tipo || "fijo", valor: parseFloat(def.valor) || 0 }
+  };
+  p.autoIndBase = _indSisFotoBase(p);
+  return p;
+}
+
+// Recalcula las líneas automáticas no editadas (pct y m2). Devuelve los
+// índices que cambiaron. Las editadas quedan marcadas y ya no se tocan.
+function _indSisRecalc(s){
+  const cambiados = [];
+  (s && s.partidas || []).forEach((p, pIdx) => {
+    if(!p.autoIndSis) return;
+    if(_indSisEditada(p)){ p.autoIndEditado = true; return; }
+    if(p.autoIndSis.tipo !== "pct" && p.autoIndSis.tipo !== "m2") return;
+    const c = _indSisCalc(p.autoIndSis, s);
+    if(c.cantidad === p.cantidad && c.costoUnit === p.costoUnit && c.costoUnit === p.precioUnit) return;
+    p.cantidad = c.cantidad; p.costoUnit = c.costoUnit; p.precioUnit = c.costoUnit;
+    p.autoIndBase = _indSisFotoBase(p);
+    cambiados.push(pIdx);
+  });
+  return cambiados;
+}
+
+// Al elegir un sistema en un costeo HOME. nombreAnterior: el sistema que
+// tenía antes (si cambió, se quitan las líneas automáticas no editadas).
+// Sin duplicar: un indirecto que ya está (mismo sistema e id) no se agrega
+// otra vez. Devuelve cuántas líneas agregó.
+function _indSisAplicar(s, nombreAnterior){
+  if(!s || _ceModalidad !== "home") return 0;
+  s.partidas = s.partidas || [];
+  if(_indSisClave(nombreAnterior) !== _indSisClave(s.nombre)){
+    s.partidas = s.partidas.filter(p => {
+      if(!p.autoIndSis) return true;
+      if(_indSisEditada(p)){ p.autoIndEditado = true; return true; }
+      return false;
+    });
+  }
+  const ent = _indSisEntrada(s.nombre);
+  if(!ent || !ent.indirectos.length) return 0;
+  let n = 0;
+  ent.indirectos.forEach(def => {
+    if(!String(def.nombre || "").trim()) return;
+    const id = def.id || def.nombre;
+    const ya = s.partidas.some(p => p.autoIndSis && p.autoIndSis.id === id && _indSisClave(p.autoIndSis.sistema) === _indSisClave(s.nombre));
+    if(ya) return;
+    s.partidas.push(_indSisPartida(def, s.nombre, s));
+    n++;
+  });
+  if(n) showToast("📋 "+n+" indirecto"+(n>1?"s":"")+" de \""+s.nombre+"\" agregado"+(n>1?"s":"")+" — puedes editarlos o quitarlos");
+  return n;
+}
+
+// ── Pantalla "Indirectos por sistema" (Costeo → Catálogos, solo admin) ──
+function renderIndirectosPorSistema(forzar){
+  const tab = document.getElementById("cos-cat-tab-indsis");
+  if(tab) tab.style.display = window.isAdmin ? "" : "none";
+  const wrap = document.getElementById("lista-indsis");
+  if(!wrap) return;
+  if(!window.isAdmin){
+    wrap.innerHTML = '<div class="cos-card" style="font-size:11px;color:var(--tx2);">🔒 Solo administradores.</div>';
+    return;
+  }
+  // No repintar mientras se escribe en esta pantalla (perdería el foco)
+  if(!forzar && wrap.contains(document.activeElement) && document.activeElement.tagName !== "BUTTON") return;
+  if(!_indSisConfig){
+    wrap.innerHTML = '<div class="cos-card" style="font-size:11px;color:var(--tx2);">Cargando…</div>';
+    return;
+  }
+  const sis = _indSisConfig.sistemas || {};
+  const nombres = Object.keys(sis).sort((a, b) => a.localeCompare(b, "es"));
+  const opcionesSis = (typeof _costeoNombresSistema === "function" ? _costeoNombresSistema() : COSTEO_SISTEMAS_PREDEF)
+    .filter(n => !sis[n]).map(n => '<option value="'+escapeHtml(n)+'"></option>').join("");
+  const tipoOpts = sel => Object.keys(IND_SIS_TIPOS).map(t => '<option value="'+t+'"'+(t===sel?" selected":"")+'>'+IND_SIS_TIPOS[t]+'</option>').join("");
+  const tarjetas = nombres.map(nombre => {
+    const lista = Array.isArray(sis[nombre].indirectos) ? sis[nombre].indirectos : [];
+    const enc = encodeURIComponent(nombre);
+    const filas = lista.map((d, i) =>
+      '<div style="display:grid;grid-template-columns:2fr 1.6fr 1fr auto;gap:6px;align-items:end;margin-bottom:6px;">'
+        +'<div><div class="cos-label">Indirecto</div><input class="cos-input" data-indsis-nombre value="'+escapeHtml(d.nombre||"")+'" placeholder="Ej: Renta de cortadora" onchange="indSisUpd(\''+enc+'\','+i+',\'nombre\',this.value)"></div>'
+        +'<div><div class="cos-label">Tipo</div><select class="cos-input" onchange="indSisUpd(\''+enc+'\','+i+',\'tipo\',this.value)">'+tipoOpts(d.tipo||"fijo")+'</select></div>'
+        +'<div><div class="cos-label">'+(d.tipo==="pct"?"%":(d.tipo==="m2"?"$ por m²":"Monto $"))+'</div><input class="cos-input" type="number" step="0.01" min="0" value="'+(parseFloat(d.valor)||0)+'" onchange="indSisUpd(\''+enc+'\','+i+',\'valor\',parseFloat(this.value)||0)"></div>'
+        +'<button class="cos-btn-danger" title="Quitar indirecto" onclick="indSisQuitar(\''+enc+'\','+i+')">✕</button>'
+      +'</div>').join("");
+    return '<div class="cos-card" data-indsis-sistema="'+escapeHtml(nombre)+'">'
+      +'<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">'
+        +'<div style="font-size:12.5px;font-weight:800;color:var(--navy);">'+escapeHtml(nombre)+'</div>'
+        +'<div style="display:flex;gap:6px;">'
+          +'<button class="cos-btn-sm" onclick="indSisAgregar(\''+enc+'\')">+ Indirecto</button>'
+          +'<button class="cos-btn-danger" title="Quitar este sistema de la configuración" onclick="indSisQuitarSistema(\''+enc+'\')">🗑</button>'
+        +'</div>'
+      +'</div>'
+      +(filas || '<div style="font-size:10.5px;color:var(--tx3);padding:4px 0;">Sin indirectos — captura los valores con "+ Indirecto". Mientras esté vacío no se agrega nada a los costeos.</div>')
+    +'</div>';
+  }).join("");
+  wrap.innerHTML = tarjetas
+    + '<div class="cos-card" style="display:flex;gap:8px;align-items:end;">'
+      +'<div style="flex:1;"><div class="cos-label">Agregar sistema</div><input class="cos-input" id="indsis-nuevo" list="indsis-nuevo-lista" placeholder="Nombre del sistema (ej. '+escapeHtml(IND_SIS_INICIAL)+')"><datalist id="indsis-nuevo-lista">'+opcionesSis+'</datalist></div>'
+      +'<button class="cos-btn-sm" onclick="indSisNuevoSistema()">+ Agregar</button>'
+    +'</div>';
+}
+
+// Guarda SOLO la entrada de ese sistema (merge): no pisa las de los demás.
+async function _indSisGuardar(nombre){
+  const ref = _indSisRef();
+  if(!ref || !_indSisConfig) return;
+  const ent = _indSisConfig.sistemas[nombre] || { indirectos: [] };
+  const limpio = {
+    indirectos: (ent.indirectos || []).map(d => ({ id: d.id, nombre: String(d.nombre || "").trim(), tipo: IND_SIS_TIPOS[d.tipo] ? d.tipo : "fijo", valor: parseFloat(d.valor) || 0 })),
+    ts: Date.now(),
+    editadoPor: (currentUserProfile && currentUserProfile.nombre) || (currentUser && currentUser.email) || ""
+  };
+  try{
+    await ref.set({ sistemas: { [nombre]: limpio } }, {merge:true});
+  }catch(e){ showToast("⚠️ No se guardó: "+e.message); }
+}
+
+function indSisUpd(enc, i, campo, valor){
+  if(!window.isAdmin) return;
+  const nombre = decodeURIComponent(enc);
+  const ent = _indSisConfig && _indSisConfig.sistemas[nombre];
+  if(!ent || !ent.indirectos || !ent.indirectos[i]) return;
+  ent.indirectos[i][campo] = valor;
+  _indSisGuardar(nombre);
+  if(campo === "tipo") setTimeout(() => renderIndirectosPorSistema(true), 0);
+}
+function indSisAgregar(enc){
+  if(!window.isAdmin) return;
+  const nombre = decodeURIComponent(enc);
+  const ent = _indSisConfig && _indSisConfig.sistemas[nombre];
+  if(!ent) return;
+  ent.indirectos = ent.indirectos || [];
+  ent.indirectos.push({ id: "ind_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6), nombre: "", tipo: "fijo", valor: 0 });
+  renderIndirectosPorSistema(true);
+  _indSisGuardar(nombre);
+  setTimeout(() => {
+    const ins = document.querySelectorAll('[data-indsis-sistema="'+CSS.escape(nombre)+'"] [data-indsis-nombre]');
+    if(ins.length) ins[ins.length-1].focus();
+  }, 50);
+}
+function indSisQuitar(enc, i){
+  if(!window.isAdmin) return;
+  const nombre = decodeURIComponent(enc);
+  const ent = _indSisConfig && _indSisConfig.sistemas[nombre];
+  if(!ent || !ent.indirectos || !ent.indirectos[i]) return;
+  if(!confirm("¿Quitar \""+(ent.indirectos[i].nombre || "este indirecto")+"\" de "+nombre+"?\n\nLos costeos ya guardados no cambian.")) return;
+  ent.indirectos.splice(i, 1);
+  renderIndirectosPorSistema(true);
+  _indSisGuardar(nombre);
+}
+async function indSisQuitarSistema(enc){
+  if(!window.isAdmin) return;
+  const nombre = decodeURIComponent(enc);
+  if(!confirm("¿Quitar \""+nombre+"\" de los indirectos por sistema?\n\nLos costeos ya guardados no cambian.")) return;
+  const ref = _indSisRef();
+  try{
+    await ref.update(new firebase.firestore.FieldPath("sistemas", nombre), firebase.firestore.FieldValue.delete());
+    if(_indSisConfig) delete _indSisConfig.sistemas[nombre];
+    renderIndirectosPorSistema(true);
+  }catch(e){ showToast("⚠️ "+e.message); }
+}
+function indSisNuevoSistema(){
+  if(!window.isAdmin || !_indSisConfig) return;
+  const inp = document.getElementById("indsis-nuevo");
+  const nombre = String(inp && inp.value || "").trim();
+  if(!nombre){ showToast("⚠️ Escribe o elige el sistema"); return; }
+  if(_indSisEntrada(nombre)){ showToast("Ese sistema ya está en la lista"); return; }
+  _indSisConfig.sistemas[nombre] = { indirectos: [] };
+  if(inp) inp.value = "";
+  renderIndirectosPorSistema(true);
+  _indSisGuardar(nombre);
+}
+window.renderIndirectosPorSistema = renderIndirectosPorSistema;
+window.indSisUpd = indSisUpd;
+window.indSisAgregar = indSisAgregar;
+window.indSisQuitar = indSisQuitar;
+window.indSisQuitarSistema = indSisQuitarSistema;
+window.indSisNuevoSistema = indSisNuevoSistema;
 
 // ── Render: KPIs del dashboard ───────────────────────────────
 function renderKPIsCosteo(){
@@ -18622,6 +18928,8 @@ function _caRecalcConsumibles(s){
     p.precioUnit = Math.round(costo * (1 + (p.utilPct||0)/100) * 100) / 100;
     cambiados.push(pIdx);
   });
+  // Indirectos automáticos del sistema (HOME) que siguen sin editarse
+  _indSisRecalc(s).forEach(i => { if(cambiados.indexOf(i) < 0) cambiados.push(i); });
   return cambiados;
 }
 
@@ -18977,7 +19285,7 @@ function _htmlSistema(s, idx){
           +'</div>'
           +'<div><div style="font-size:8px;font-weight:700;color:rgba(255,255,255,.5);letter-spacing:1px;text-transform:uppercase;margin-bottom:2px;">Unidad</div>'
             +'<select class="cos-input" style="background-color:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);color:#fff;width:80px;" onchange="updSistema('+idx+',\'unidad\',this.value)">'
-              +['m²','m.l.','lote','pieza'].map(u=>'<option value="'+u+'"'+(s.unidad===u?" selected":"")+' style="color:#0B1F3A;">'+u+'</option>').join("")
+              +COSTEO_UNIDADES.concat(s.unidad && COSTEO_UNIDADES.indexOf(s.unidad) < 0 ? [s.unidad] : []).map(u=>'<option value="'+escapeHtml(u)+'"'+(s.unidad===u?" selected":"")+' style="color:#0B1F3A;">'+escapeHtml(u)+'</option>').join("")
             +'</select>'
           +'</div>'
         +'</div>'
@@ -18999,7 +19307,8 @@ function _htmlSistema(s, idx){
         +'<button onclick="agregarPartidaMat('+idx+')" class="cos-btn-sm" style="background:#DCFCE7;color:#166534;border-color:#BBF7D0;">+ Material</button>'
         +'<button onclick="agregarPartidaMO('+idx+')" class="cos-btn-sm" style="background:#DBEAFE;color:#1E40AF;border-color:#BFDBFE;">+ Mano de Obra</button>'
         +'<button onclick="agregarPartidaInd('+idx+')" class="cos-btn-sm" style="background:#FEF3C7;color:#78350F;border-color:#FDE68A;">+ Indirecto</button>'
-        +'<button onclick="aplicarKit('+idx+')" class="cos-btn-sm" style="background:#EDE9FE;color:#5B21B6;border-color:#DDD6FE;">⚡ Aplicar kit</button>'
+        +'<button onclick="abrirKitsYPlantillas('+idx+')" class="cos-btn-sm" style="background:#EDE9FE;color:#5B21B6;border-color:#DDD6FE;">⚡ Kit / plantilla</button>'
+        +'<button onclick="_guardarPlantillaSistema('+idx+')" class="cos-btn-sm" title="Guardar las líneas de este sistema como plantilla para otros costeos" style="background:#F5F3FF;color:#5B21B6;border-color:#DDD6FE;">💾 Guardar plantilla</button>'
       +'</div>'
     +'</div>'
 
@@ -19031,9 +19340,14 @@ function _htmlPartida(sIdx, pIdx, p){
 
   // Nombre editable inline + rendimiento clickable + badge custom
   const badgeCustom = p.custom ? '<span style="display:inline-block;font-size:7.5px;font-weight:700;padding:1px 5px;border-radius:3px;letter-spacing:.4px;text-transform:uppercase;margin-left:4px;background:#FEF3C7;color:#78350F;">CUSTOM</span>' : '';
-  const badgeAuto = (p.autoConsumibles && !p.cantManual && !p.costoManual)
+  let badgeAuto = (p.autoConsumibles && !p.cantManual && !p.costoManual)
     ? '<span title="Se recalcula solo: '+CA_CONSUMIBLES_PCT+'% del costo de materiales + MO. Si editas el costo o la cantidad, queda fijo a mano." style="display:inline-block;font-size:7.5px;font-weight:700;padding:1px 5px;border-radius:3px;letter-spacing:.4px;text-transform:uppercase;margin-left:4px;background:#DBEAFE;color:#1E40AF;">AUTO '+CA_CONSUMIBLES_PCT+'%</span>'
     : '';
+  if(p.autoIndSis && !_indSisEditada(p)){
+    const t = p.autoIndSis;
+    const det = t.tipo==="pct" ? t.valor+"% del costo directo" : (t.tipo==="m2" ? "$"+_fmt(t.valor)+" por m²" : "monto fijo");
+    badgeAuto += '<span title="Indirecto por defecto de '+escapeHtml(t.sistema)+' ('+det+'). Si lo editas se queda como lo dejes; si cambias de sistema sin editarlo, se quita." style="display:inline-block;font-size:7.5px;font-weight:700;padding:1px 5px;border-radius:3px;letter-spacing:.4px;text-transform:uppercase;margin-left:4px;background:#FCE7F3;color:#9D174D;">AUTO SISTEMA</span>';
+  }
   let rendBadge = '';
   if(p.rendNota){
     // Si es material con múltiples rendimientos en catálogo, hacer click-to-change
@@ -19361,13 +19675,15 @@ function _asegurarIdsSistemas(costeo){
 function agregarSistema(){
   if(!_ceCosteo) return;
   _ceSnapshot(true);  // snapshot antes del cambio
-  _ceCosteo.sistemas.push({
+  const s = {
     nombre: COSTEO_SISTEMAS_PREDEF[0],
     cantidad: 0,
     unidad: "m²",
     partidas: []
-  });
+  };
+  _ceCosteo.sistemas.push(s);
   _asegurarIdsSistemas(_ceCosteo);
+  _indSisAplicar(s, null);  // el sistema que queda elegido de entrada (HOME)
   _renderSistemas();
 }
 
@@ -19392,7 +19708,16 @@ function updSistema(idx, campo, valor){
   }
   else if(campo==="nombre"){
     _ceSnapshot();  // debounced
-    _actualizarResumenGlobal();
+    // Nombre escrito a mano (sistema personalizado): si tiene indirectos
+    // configurados se cargan; los automáticos del sistema anterior que no
+    // se editaron se quitan.
+    const s = _ceCosteo.sistemas[idx];
+    const tenia = (s.partidas||[]).length;
+    const kPrev = s.id || ("i"+idx);
+    const agregados = _indSisAplicar(s, _ceSistemaNombrePrevio[kPrev] !== undefined ? _ceSistemaNombrePrevio[kPrev] : null);
+    _ceSistemaNombrePrevio[kPrev] = valor;
+    if(agregados || (s.partidas||[]).length !== tenia) _renderSistemas();
+    else _actualizarResumenGlobal();
   }
   else {
     _ceSnapshot();
@@ -19401,15 +19726,37 @@ function updSistema(idx, campo, valor){
   }
 }
 
+// Nombre anterior de cada sistema mientras se escribe uno personalizado
+// (para saber qué indirectos automáticos quitar al cambiarlo).
+var _ceSistemaNombrePrevio = {};
+
 function onSistemaNombreSelect(idx, valor){
+  const s = _ceCosteo.sistemas[idx];
+  if(!s) return;
+  _ceSnapshot(true);
+  const anterior = s.nombre;
   if(valor==="__custom__"){
-    _ceCosteo.sistemas[idx].nombre = "";
+    s.nombre = "";
+    _ceSistemaNombrePrevio[s.id || ("i"+idx)] = anterior;
+    _indSisAplicar(s, anterior);   // quita los automáticos no editados del anterior
     _renderSistemas();
     return;
   }
-  _ceCosteo.sistemas[idx].nombre = valor;
+  s.nombre = valor;
+  // Concepto del catálogo con su unidad (ej. "ml", "servicio"): el sistema la toma
+  const conc = (typeof _cotCatalogo !== "undefined" ? _cotCatalogo : []).find(c => c.activo !== false && _indSisClave(c.nombre) === _indSisClave(valor));
+  if(conc && conc.unidad) s.unidad = _costeoUnidadDesdeCatalogo(conc.unidad);
+  _indSisAplicar(s, anterior);
   _renderSistemas();
 }
+
+// Unidades del catálogo de conceptos → las del costeo
+function _costeoUnidadDesdeCatalogo(u){
+  u = String(u || "").trim();
+  if(/^m\.?\s*l\.?$/i.test(u) || /lineal/i.test(u)) return "m.l.";
+  return u || "m²";
+}
+const COSTEO_UNIDADES = ["m²","m.l.","lote","pieza","servicio","m³","kg"];
 
 // ── Acciones: Partidas ────────────────────────────────────────
 function updPartida(sIdx, pIdx, campo, valor){
@@ -19514,7 +19861,7 @@ function _actualizarTotalesSistema(sIdx){
   if(!s) return;
   _caRecalcConsumibles(s).forEach(pIdx=>{
     const p = s.partidas[pIdx];
-    ["costoUnit","precioUnit"].forEach(campo=>{
+    ["cantidad","costoUnit","precioUnit"].forEach(campo=>{
       const inp = document.querySelector('input[data-sidx="'+sIdx+'"][data-pidx="'+pIdx+'"][data-campo="'+campo+'"]');
       if(inp && inp !== document.activeElement) inp.value = p[campo];
     });
@@ -19588,7 +19935,7 @@ function _abrirModalSelector(tipo, sIdx){
     }).join("") || '<div style="font-size:11px;color:var(--tx2);text-align:center;padding:20px;">Sin materiales en el catálogo</div>';
     const customBtn = '<div class="cos-modal-opt" onclick="_abrirFormMaterialCustom('+sIdx+');document.querySelector(\'.cos-modal-ov\').remove();" style="border-color:#1E6FD9;background:rgba(30,111,217,.05);margin-top:10px;">'
       +'<div class="cos-modal-opt-title" style="color:#1E6FD9;">✏️ Crear material personalizado</div>'
-      +'<div class="cos-modal-opt-meta" style="color:#1E6FD9;">Solo para este costeo (no se agrega al catálogo)</div>'
+      +'<div class="cos-modal-opt-meta" style="color:#1E6FD9;">Se agrega al costeo y, si quieres, al catálogo de materiales</div>'
     +'</div>';
     opciones = listado + customBtn;
   }
@@ -19602,7 +19949,7 @@ function _abrirModalSelector(tipo, sIdx){
     }).join("") || '<div style="font-size:11px;color:var(--tx2);text-align:center;padding:20px;">Sin tipos de MO en el catálogo</div>';
     const customBtn = '<div class="cos-modal-opt" onclick="_abrirFormMOCustom('+sIdx+');document.querySelector(\'.cos-modal-ov\').remove();" style="border-color:#1E6FD9;background:rgba(30,111,217,.05);margin-top:10px;">'
       +'<div class="cos-modal-opt-title" style="color:#1E6FD9;">✏️ Crear mano de obra personalizada</div>'
-      +'<div class="cos-modal-opt-meta" style="color:#1E6FD9;">Solo para este costeo (no se agrega al catálogo)</div>'
+      +'<div class="cos-modal-opt-meta" style="color:#1E6FD9;">Se agrega al costeo y, si quieres, al catálogo de mano de obra</div>'
     +'</div>';
     opciones = listado + customBtn;
   }
@@ -19792,7 +20139,7 @@ function _abrirFormMaterialCustom(sIdx){
     +'</div>'
     +'<div class="cos-modal-body">'
       +'<div style="font-size:10px;color:var(--tx2);margin-bottom:12px;padding:8px 10px;background:rgba(30,111,217,.05);border-left:3px solid #1E6FD9;border-radius:4px;">'
-        +'Este material se agrega <b>solo al costeo actual</b>. No afectará el catálogo global. La cantidad se calcula simple (cantidad × precio).'
+        +'La cantidad se calcula simple (cantidad × precio). Si dejas marcada la casilla de abajo, también queda en el catálogo de materiales para los siguientes costeos.'
       +'</div>'
       +'<div class="cos-label" style="margin-top:0;">Nombre del material *</div>'
       +'<input id="cm-nombre" class="cos-input" placeholder="Ej: Sellador acrílico especial" style="margin-bottom:10px;">'
@@ -19805,7 +20152,8 @@ function _abrirFormMaterialCustom(sIdx){
           +'</select></div>'
       +'</div>'
       +'<div class="cos-label">Cantidad inicial (editable después)</div>'
-      +'<input id="cm-cant" class="cos-input" type="number" min="0" step="any" value="1" style="margin-bottom:14px;">'
+      +'<input id="cm-cant" class="cos-input" type="number" min="0" step="any" value="1" style="margin-bottom:10px;">'
+      +'<label style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--navy);margin-bottom:14px;cursor:pointer;"><input type="checkbox" id="cm-catalogo" checked style="width:16px;height:16px;"> Guardar también en el catálogo de materiales</label>'
       +'<div style="display:flex;gap:8px;">'
         +'<button onclick="this.closest(\'.cos-modal-ov\').remove()" class="cos-btn-sm" style="flex:1;">Cancelar</button>'
         +'<button onclick="_agregarMaterialCustom('+sIdx+')" style="flex:2;background:#1E6FD9;border:none;color:#fff;padding:10px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:var(--font);">Agregar al costeo →</button>'
@@ -19821,6 +20169,7 @@ function _agregarMaterialCustom(sIdx){
   const precio = parseFloat(document.getElementById("cm-precio").value)||0;
   const present = document.getElementById("cm-present").value;
   const cant = parseFloat(document.getElementById("cm-cant").value)||1;
+  const alCatalogo = document.getElementById("cm-catalogo")?.checked !== false;
 
   if(!nombre){ showToast("⚠️ Falta el nombre del material"); return; }
   if(!precio){ showToast("⚠️ Falta el precio"); return; }
@@ -19829,7 +20178,7 @@ function _agregarMaterialCustom(sIdx){
   if(!s) return;
   _ceSnapshot(true);
 
-  s.partidas.push({
+  const partida = {
     tipo:"material",
     matId: "custom_"+Date.now(),
     rendIdx: -1,
@@ -19842,11 +20191,41 @@ function _agregarMaterialCustom(sIdx){
     autoCalc: false,  // custom no se recalcula
     custom: true,
     presentacion: present
-  });
+  };
+  s.partidas.push(partida);
 
   document.querySelector(".cos-modal-ov")?.remove();
   showToast("✓ "+nombre+" agregado al costeo");
   _renderSistemas();
+  if(alCatalogo) _catalogoCosteoGuardar("material", partida);
+}
+
+// Guarda en el catálogo de materiales / MO una línea capturada en el costeo
+// (documento nuevo; si ya hay uno con el mismo nombre, solo se vincula a él
+// y no se toca). La línea queda ligada al documento del catálogo.
+async function _catalogoCosteoGuardar(tipo, p){
+  const lista = tipo === "mo" ? _costeoMO : _costeoMateriales;
+  const ref = tipo === "mo" ? costeoMoRef : costeoMaterialesRef;
+  if(!ref) return;
+  const clave = n => String(n || "").trim().toLocaleLowerCase("es-MX");
+  const ya = lista.find(x => clave(x.nombre) === clave(p.descripcion));
+  try{
+    let id;
+    if(ya){
+      id = ya.id;
+    } else {
+      id = (tipo === "mo" ? "mo_" : "mat_")+Date.now();
+      const nuevo = tipo === "mo"
+        ? { id, nombre: p.descripcion, costoPorUnidad: p.costoUnit || 0, unidad: p.unidad || "m²", utilSug: p.utilPct || 80 }
+        : { id, nombre: p.descripcion, precio: p.costoUnit || 0, presentacion: p.presentacion || "pieza", notas: "", rendimientos: [] };
+      await ref.doc(id).set(nuevo, {merge:true});
+      if(!lista.some(x => x.id === id)) lista.push(nuevo);
+    }
+    if(tipo === "mo") p.moId = id; else p.matId = id;
+    p.custom = false;
+    if(_ceCosteo) _renderSistemas();
+    showToast(ya ? "✓ Ya estaba en el catálogo: "+ya.nombre : "📚 \""+p.descripcion+"\" guardado en el catálogo de "+(tipo === "mo" ? "mano de obra" : "materiales"));
+  }catch(e){ showToast("⚠️ Se agregó al costeo, pero no al catálogo: "+e.message); }
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -19868,7 +20247,7 @@ function _abrirFormMOCustom(sIdx){
     +'</div>'
     +'<div class="cos-modal-body">'
       +'<div style="font-size:10px;color:var(--tx2);margin-bottom:12px;padding:8px 10px;background:rgba(30,111,217,.05);border-left:3px solid #1E6FD9;border-radius:4px;">'
-        +'Esta MO se agrega <b>solo al costeo actual</b>. No afectará el catálogo global.'
+        +'Si dejas marcada la casilla de abajo, esta mano de obra también queda en el catálogo para los siguientes costeos.'
       +'</div>'
       +'<div class="cos-label" style="margin-top:0;">Nombre del servicio *</div>'
       +'<input id="cmo-nombre" class="cos-input" placeholder="Ej: Curado especial nocturno" style="margin-bottom:10px;">'
@@ -19882,6 +20261,7 @@ function _abrirFormMOCustom(sIdx){
         +'<div><div class="cos-label">% Util sug.</div>'
           +'<input id="cmo-util" class="cos-input" type="number" min="0" max="300" step="1" value="80"></div>'
       +'</div>'
+      +'<label style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--navy);margin-bottom:14px;cursor:pointer;"><input type="checkbox" id="cmo-catalogo" checked style="width:16px;height:16px;"> Guardar también en el catálogo de mano de obra</label>'
       +'<div style="display:flex;gap:8px;">'
         +'<button onclick="this.closest(\'.cos-modal-ov\').remove()" class="cos-btn-sm" style="flex:1;">Cancelar</button>'
         +'<button onclick="_agregarMOCustom('+sIdx+')" style="flex:2;background:#1E6FD9;border:none;color:#fff;padding:10px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:var(--font);">Agregar al costeo →</button>'
@@ -19897,6 +20277,7 @@ function _agregarMOCustom(sIdx){
   const costo = parseFloat(document.getElementById("cmo-costo").value)||0;
   const unidad = document.getElementById("cmo-unidad").value;
   const util = parseFloat(document.getElementById("cmo-util").value)||80;
+  const alCatalogo = document.getElementById("cmo-catalogo")?.checked !== false;
 
   if(!nombre){ showToast("⚠️ Falta el nombre"); return; }
   if(!costo){ showToast("⚠️ Falta el costo"); return; }
@@ -19905,7 +20286,7 @@ function _agregarMOCustom(sIdx){
   if(!s) return;
   _ceSnapshot(true);
 
-  s.partidas.push({
+  const partida = {
     tipo:"mo",
     moId: "custom_"+Date.now(),
     descripcion: nombre,
@@ -19916,11 +20297,13 @@ function _agregarMOCustom(sIdx){
     autoCalc: true,
     custom: true,
     unidad: unidad
-  });
+  };
+  s.partidas.push(partida);
 
   document.querySelector(".cos-modal-ov")?.remove();
   showToast("✓ "+nombre+" agregado al costeo");
   _renderSistemas();
+  if(alCatalogo) _catalogoCosteoGuardar("mo", partida);
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -19970,6 +20353,117 @@ async function _guardarPartidaAlCatalogo(sIdx, pIdx){
     showToast("⚠️ Error: "+e.message);
   }
 }
+
+// ── PLANTILLAS DE SISTEMA (guardadas en costeo_plantillas) ───
+// Antes los únicos "kits" eran los de COSTEO_KITS, fijos en el código y solo
+// para 5 sistemas industriales: un sistema HOME (p. ej. Piso estampado) no
+// tenía kit y no había forma de guardar uno. Ahora cualquier sistema se
+// guarda como plantilla (sus líneas de material, MO e indirectos) y se aplica
+// desde "⚡ Kit / plantilla" en cualquier costeo.
+function _plantillaPartidasLimpias(partidas){
+  return (partidas || [])
+    // Los indirectos automáticos sin editar vienen de la configuración por
+    // sistema: no se copian (se vuelven a cargar al aplicar).
+    .filter(p => !(p.autoIndSis && !_indSisEditada(p)))
+    .map(p => {
+      const c = JSON.parse(JSON.stringify(p, (k, v) => /^sync/.test(k) ? undefined : v));
+      delete c.autoIndSis; delete c.autoIndBase; delete c.autoIndEditado;
+      return c;
+    });
+}
+
+async function _guardarPlantillaSistema(sIdx){
+  const s = _ceCosteo && _ceCosteo.sistemas[sIdx];
+  if(!s) return;
+  const partidas = _plantillaPartidasLimpias(s.partidas);
+  if(!partidas.length){ showToast("⚠️ El sistema no tiene líneas para guardar"); return; }
+  const nombre = (prompt("Nombre de la plantilla:", s.nombre || "") || "").trim();
+  if(!nombre) return;
+  const existente = _costeoPlantillas.find(x => _indSisClave(x.nombre) === _indSisClave(nombre));
+  if(existente && !confirm("Ya hay una plantilla \""+existente.nombre+"\". ¿Reemplazar sus líneas con las de este sistema?")) return;
+  const id = existente ? existente.id : "pla_"+Date.now();
+  const doc = {
+    id, nombre,
+    sistema: s.nombre || "",
+    unidad: s.unidad || "m²",
+    cantidadBase: s.cantidad || 0,
+    modalidad: _ceModalidad || "industrial",
+    partidas,
+    ts: Date.now(),
+    editadoPor: (currentUserProfile && currentUserProfile.nombre) || (currentUser && currentUser.email) || ""
+  };
+  if(!existente) doc.creadoPor = doc.editadoPor;
+  try{
+    await costeoPlantillasRef.doc(id).set(_sanitizarParaFirestore(doc), {merge:true});
+    const i = _costeoPlantillas.findIndex(x => x.id === id);
+    if(i >= 0) _costeoPlantillas[i] = Object.assign({}, _costeoPlantillas[i], doc); else _costeoPlantillas.push(doc);
+    showToast("💾 Plantilla \""+nombre+"\" guardada ("+partidas.length+" líneas)");
+  }catch(e){ showToast("⚠️ No se guardó la plantilla: "+e.message); }
+}
+
+function abrirKitsYPlantillas(sIdx){
+  const s = _ceCosteo && _ceCosteo.sistemas[sIdx];
+  if(!s) return;
+  const ov = document.createElement("div");
+  ov.className = "cos-modal-ov";
+  ov.onclick = (e)=>{ if(e.target===ov) ov.remove(); };
+  const opt = (onclick, titulo, meta, extra) => '<div class="cos-modal-opt" style="display:flex;align-items:center;gap:8px;" onclick="'+onclick+'">'
+    +'<div style="flex:1;min-width:0;"><div class="cos-modal-opt-title">'+titulo+'</div><div class="cos-modal-opt-meta">'+meta+'</div></div>'+(extra||'')+'</div>';
+  const propias = _costeoPlantillas.filter(p => _indSisClave(p.sistema) === _indSisClave(s.nombre));
+  const otras = _costeoPlantillas.filter(p => _indSisClave(p.sistema) !== _indSisClave(s.nombre))
+    .sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), "es"));
+  const htmlPla = p => opt("_aplicarPlantilla('"+p.id+"',"+sIdx+");this.closest('.cos-modal-ov').remove();",
+    "📋 "+escapeHtml(p.nombre),
+    escapeHtml(p.sistema || "")+" · "+(p.partidas||[]).length+" líneas"+(p.cantidadBase ? " · guardada con "+p.cantidadBase+" "+escapeHtml(p.unidad||"m²") : ""),
+    '<button title="Eliminar plantilla" onclick="event.stopPropagation();_eliminarPlantilla(\''+p.id+'\');this.closest(\'.cos-modal-ov\').remove();" style="background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2);color:#EF4444;border-radius:6px;cursor:pointer;width:28px;height:28px;">🗑</button>');
+  const titulo = t => '<div style="font-size:9px;font-weight:700;color:var(--tx2);letter-spacing:1.2px;text-transform:uppercase;margin:10px 0 6px;">'+t+'</div>';
+  let body = "";
+  if(COSTEO_KITS[s.nombre]) body += titulo("Kit predefinido") + opt("aplicarKit("+sIdx+");this.closest('.cos-modal-ov').remove();", "⚡ Kit de "+escapeHtml(s.nombre), COSTEO_KITS[s.nombre].materiales.length+" materiales + MO");
+  if(propias.length) body += titulo("Plantillas de "+escapeHtml(s.nombre||"este sistema")) + propias.map(htmlPla).join("");
+  if(otras.length) body += titulo("Otras plantillas") + otras.map(htmlPla).join("");
+  if(!body) body = '<div style="font-size:11px;color:var(--tx2);text-align:center;padding:20px;line-height:1.5;">No hay kit para este sistema ni plantillas guardadas.<br>Arma las líneas y usa <strong>💾 Guardar plantilla</strong>.</div>';
+  ov.innerHTML = '<div class="cos-modal" onclick="event.stopPropagation();">'
+    +'<div class="cos-modal-hdr">'
+      +'<div style="font-size:13px;font-weight:700;color:var(--navy);">Kit o plantilla para '+escapeHtml(s.nombre||"el sistema")+'</div>'
+      +'<button onclick="this.closest(\'.cos-modal-ov\').remove()" style="background:none;border:none;font-size:18px;color:var(--tx2);cursor:pointer;">✕</button>'
+    +'</div>'
+    +'<div class="cos-modal-body">'+body+'</div>'
+  +'</div>';
+  document.body.appendChild(ov);
+}
+
+// Aplica una plantilla: reemplaza las líneas del sistema (con confirmación).
+// Las líneas que dependen de la cantidad del sistema (materiales con
+// rendimiento y mano de obra) se recalculan; las demás quedan como se
+// guardaron. Después se cargan los indirectos por defecto del sistema (HOME).
+function _aplicarPlantilla(id, sIdx){
+  const pla = _costeoPlantillas.find(x => x.id === id);
+  const s = _ceCosteo && _ceCosteo.sistemas[sIdx];
+  if(!pla || !s) return;
+  if((s.partidas||[]).length && !confirm("Ya hay líneas en este sistema. ¿Reemplazarlas con la plantilla \""+pla.nombre+"\"?")) return;
+  _ceSnapshot(true);
+  s.partidas = JSON.parse(JSON.stringify(pla.partidas || []));
+  if(!s.unidad && pla.unidad) s.unidad = pla.unidad;
+  _recalcAutoPartidasSistema(s);
+  _indSisAplicar(s, s.nombre);
+  _renderSistemas();
+  showToast("📋 Plantilla \""+pla.nombre+"\" aplicada — revisa las cantidades fijas");
+}
+
+async function _eliminarPlantilla(id){
+  const pla = _costeoPlantillas.find(x => x.id === id);
+  if(!pla) return;
+  if(!confirm("¿Eliminar la plantilla \""+pla.nombre+"\"?\n\nLos costeos que ya la usaron no cambian.")) return;
+  try{
+    await costeoPlantillasRef.doc(id).delete();
+    _costeoPlantillas = _costeoPlantillas.filter(x => x.id !== id);
+    showToast("Plantilla eliminada");
+  }catch(e){ showToast("⚠️ "+e.message); }
+}
+window.abrirKitsYPlantillas = abrirKitsYPlantillas;
+window._guardarPlantillaSistema = _guardarPlantillaSistema;
+window._aplicarPlantilla = _aplicarPlantilla;
+window._eliminarPlantilla = _eliminarPlantilla;
 
 // ── Aplicar kit (auto-agrega materiales + MO) ────────────────
 // espesorOverride (opcional): espesor real del proyecto (ej. "20 mils") para
@@ -20051,6 +20545,7 @@ function aplicarKit(sIdx, espesorOverride){
     }
   }
 
+  _indSisAplicar(s, s.nombre);  // los indirectos por defecto del sistema (HOME) vuelven a cargarse
   showToast("⚡ Kit aplicado — "+kit.materiales.length+" materiales + MO");
   _renderSistemas();
 }
@@ -20113,6 +20608,7 @@ function _recalcAutoPartidasSistema(s){
       }
     }
   });
+  _indSisRecalc(s);  // indirectos automáticos por m² / % que siguen sin editarse
 }
 
 // Totales globales y anticipo de un costeo (los mismos que guardarCosteoActual)
@@ -20632,6 +21128,13 @@ async function generarCotizacionDesdeCosteo(){
     if(!confirm("El costeo no está guardado. ¿Guardar primero?")) return;
     await guardarCosteoActual();
     if(!_ceCosteo.folio){ showToast("⚠️ No se pudo guardar"); return; }
+  } else if(_ceHayCambios()){
+    // Con cambios sin guardar, la cotización saldría con datos que el costeo
+    // guardado no tiene (y la línea base de sincronización se escribía
+    // encima de los sistemas guardados). Se guarda primero.
+    if(!confirm("Tienes cambios sin guardar en este costeo. Se guardarán antes de generar la cotización. ¿Continuar?")) return;
+    await guardarCosteoActual();
+    if(_ceHayCambios()){ showToast("⚠️ No se pudo guardar el costeo — la cotización no se generó"); return; }
   }
 
   // Si ya hay cotización vinculada, preguntar si sobreescribir
@@ -20669,7 +21172,7 @@ function _partidaDesdeSistema(s, i){
   const servicioFinal = servicioMapeado || s.nombre || "Sistema "+(i+1);
   // Si hay match en catálogo, usar la descripción y proceso oficiales
   let desc, proc;
-  if(servicioMapeado && CAT_SERVICIOS[servicioMapeado]){
+  if(servicioMapeado && CAT_SERVICIOS[servicioMapeado] && String(CAT_SERVICIOS[servicioMapeado].desc || "").trim()){
     desc = CAT_SERVICIOS[servicioMapeado].desc || "";
     proc = CAT_SERVICIOS[servicioMapeado].proc || "";
     // Enriquecer descripción con espesor si está disponible
@@ -20679,9 +21182,9 @@ function _partidaDesdeSistema(s, i){
       desc = desc.replace(/\.$/,"") + " a un espesor de "+espesores.join(", ")+".";
     }
   } else {
-    // Sin match: construir descripción genérica
+    // Sin match (o concepto guardado sin descripción): descripción genérica
     desc = _construirDescripcionPartida(s);
-    proc = "";
+    proc = (servicioMapeado && CAT_SERVICIOS[servicioMapeado] && CAT_SERVICIOS[servicioMapeado].proc) || "";
   }
   const precioRedondeado = Math.round(precioUnit*100)/100;
   const cantidad = s.cantidad || 0;
@@ -34651,6 +35154,7 @@ function fevPausarFirestoreParaExport(){
     obras: !!FEV_FIRESTORE_UNSUBS.obras,
     cotizaciones: !!FEV_FIRESTORE_UNSUBS.cotizaciones,
     costeo: !!(FEV_FIRESTORE_UNSUBS.costeoMateriales || FEV_FIRESTORE_UNSUBS.costeoMO || FEV_FIRESTORE_UNSUBS.costeoIndirectos || FEV_FIRESTORE_UNSUBS.costeoCosteos),
+    catalogo: !!FEV_FIRESTORE_UNSUBS.cotCatalogoConceptos,
   };
   fevDesuscribirTodoFirestore();
 }
@@ -34661,6 +35165,7 @@ function fevReanudarFirestoreTrasExport(){
   if (estado.obras && typeof subscribeObras === "function") subscribeObras();
   if (estado.cotizaciones && typeof subscribeCotizaciones === "function") subscribeCotizaciones();
   if (estado.costeo && typeof subscribeCosteo === "function") subscribeCosteo();
+  if (estado.catalogo && typeof _cotCatalogoEscuchar === "function") _cotCatalogoEscuchar();
 }
 
 async function fevExportar(){

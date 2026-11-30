@@ -72,8 +72,14 @@ service cloud.firestore {
     // publicaciones compartido por ROMSA/RACKLINE/HOME dentro de Editor
     // de Fotos) — abierto a cualquier cuenta autenticada, "editor_fotos"
     // incluido, porque es justo lo que ese rol necesita usar.
+    //
+    // Excepción: crm_config/costeo_indirectos_sistema (indirectos por
+    // defecto de cada sistema HOME en Costeo) — cualquiera con sesión la
+    // lee (la usa el editor de costeos), pero solo admin la modifica.
     match /crm_config/{docId} {
-      allow read, write: if request.auth != null;
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && docId != "costeo_indirectos_sistema";
+      allow write: if docId == "costeo_indirectos_sistema" && esAdmin();
     }
 
     // ── Estado de conversión de video a MP4 (Generador de Video) ─────
@@ -130,13 +136,16 @@ service cloud.firestore {
     // para esas dos colecciones (se comprobó exactamente este hueco con
     // el emulador antes de este ajuste). Por eso aquí se captura el
     // nombre de la colección de nivel superior como variable y se
-    // excluyen esas colecciones por nombre (usuarios, checkins_login y
-    // home_leads, que es solo para admin).
+    // excluyen esas colecciones por nombre (usuarios, checkins_login,
+    // home_leads, que es solo para admin, y crm_config, que tiene su bloque).
     match /{coleccion}/{document=**} {
       allow read, write: if request.auth != null && !esSoloFotos()
         && coleccion != "usuarios"
         && coleccion != "checkins_login"
-        && coleccion != "home_leads";
+        && coleccion != "home_leads"
+        // crm_config tiene su propio bloque arriba (más abierto, salvo el
+        // documento de indirectos por sistema, que es solo para admin).
+        && coleccion != "crm_config";
     }
   }
 }
