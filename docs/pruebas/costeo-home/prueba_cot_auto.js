@@ -131,6 +131,24 @@ async function entrar(p, email){
 
   const html = await p.evaluate(async id => (await _cotHtmlPdf(cotizaciones.find(c => c.id === id) || _cotAutoUltimo.cot)).html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), res.u.cot);
   ok(html.includes('Calle Sauce 123, Col. Jardines') && html.includes('Renovación de Piso Estampado - Color de elección') && html.includes('poliuretano alifático pigmentado') && !/\bSubtotal\b/.test(html) && !/\bIVA\b/.test(html.replace(/IVA\s+incluido/gi, '')), 'PDF: dirección del cliente, título y descripción; sin Subtotal ni IVA desglosado');
+  ok(html.includes('Precio Cerrado — sin cambios') && html.includes('Supervisión profesional durante la obra') && !html.includes('sin sorpresas') && !html.includes('Reporte de Avance de Obra en tiempo real'), 'Leyenda HOME: "Precio Cerrado — sin cambios · Supervisión profesional durante la obra"');
+  const a4 = await p.evaluate(() => _pdfDocA4('<html><head></head><body><div id="doc"></div></body></html>'));
+  ok(/text-size-adjust:100%/.test(a4) && /format-detection" content="telephone=no/.test(a4) && /max-height:999999px/.test(a4), 'PDF del celular: sin agrandado automático de letra ni teléfonos como enlace');
+  // Cortes de una hoja más alta que A4: siempre al final de una cláusula completa
+  const cortes = await p.evaluate(() => {
+    const h = document.createElement('div'); h.style.cssText = 'position:absolute;left:-9999px;top:0;width:794px;';
+    for (let i = 0; i < 9; i++) h.innerHTML += '<div class="cot-clausula" style="padding:10px 0"><div class="cot-clausula-titulo" style="height:20px">' + (i + 1) + '. TITULO</div><div class="cot-clausula-texto"><div class="cot-renglon" style="height:150px">texto</div></div></div>';
+    document.body.appendChild(h);
+    const alto = Math.ceil(h.getBoundingClientRect().height);
+    const top = h.getBoundingClientRect().top;
+    const finales = [...h.querySelectorAll('.cot-clausula')].map(c => Math.round(c.getBoundingClientRect().bottom - top));
+    const titulos = [...h.querySelectorAll('.cot-clausula-titulo')].map(c => Math.round(c.getBoundingClientRect().bottom - top));
+    const cs = _pdfCortes(h, alto); h.remove();
+    return { cs, finales, titulos, alto };
+  });
+  ok(cortes.cs.length >= 2 && cortes.cs.slice(0, -1).every(([, y1]) => cortes.finales.includes(y1) && !cortes.titulos.includes(y1)), 'Una hoja de cláusulas más alta que A4 se corta solo al final de una cláusula, nunca entre su título y su texto (' + JSON.stringify(cortes.cs) + ')');
+  const share = await p.evaluate(async () => { let args = null; const nav = navigator; const o1 = nav.share, o2 = nav.canShare; nav.share = async a => { args = a; }; nav.canShare = () => true; try { await cotAutoCompartir(); } finally { nav.share = o1; nav.canShare = o2; } return args && { files: args.files.length, text: 'text' in args, url: 'url' in args, name: args.files[0].name }; });
+  ok(share && share.files === 1 && !share.text && !share.url, '"Compartir PDF" manda solo el archivo (sin texto ni enlace "blob:")');
   // ═══ Flujo manual desde costeo: mismo título y descripción ═══
   await p.evaluate(async () => { selectModule('costeo'); nuevoCosteo(); await new Promise(r => setTimeout(r, 300)); cambiarModalidadCosteo('home');
     const set = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input')); };
