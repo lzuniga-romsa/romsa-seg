@@ -16473,7 +16473,7 @@ function generarPdfCotEnVentana(cot, winRef){
           '<div style="margin-top:14px;">'
             + _cotOpcionesPagoHtml(total)
             + '<div style="margin-top:8px;font-size:8px;color:#8A9AB8;">'
-              + '📋 Reporte de Avance de Obra en tiempo real &nbsp;·&nbsp; 🔒 Precio Cerrado — sin sorpresas'
+              + '🔒 Precio Cerrado — sin cambios &nbsp;·&nbsp; 👷 Supervisión profesional durante la obra'
             + '</div>'
           +'</div>'
         ))
@@ -16712,13 +16712,20 @@ function _pdfEsIOS(){
 function _pdfDocA4(html){
   let h = String(html || "");
   h = h.replace(/<meta[^>]+name=["']viewport["'][^>]*>/ig, "");
-  h = h.replace(/<head>/i, '<head><meta name="viewport" content="width=' + PDF_A4_ANCHO + '">');
+  h = h.replace(/<head>/i, '<head><meta name="viewport" content="width=' + PDF_A4_ANCHO + '"><meta name="format-detection" content="telephone=no,email=no,address=no,date=no">');
   // Barra "Imprimir / Guardar PDF · Cerrar" del PDF Premium: aquí no va.
   h = h.replace(/<div class="toolbar">[\s\S]*?<\/div>(?=<div id="doc">)/, "");
   const css = '<style id="pdf-a4">'
     + 'html,body{width:' + PDF_A4_ANCHO + 'px!important;min-width:' + PDF_A4_ANCHO + 'px!important;max-width:' + PDF_A4_ANCHO + 'px!important;margin:0!important;}'
     + '.doc,#doc{width:' + PDF_A4_ANCHO + 'px!important;max-width:' + PDF_A4_ANCHO + 'px!important;margin:0!important;padding-top:0!important;}'
     + '.toolbar,.no-print,button{display:none!important;}'
+    // iPhone y Android agrandan por su cuenta el texto de los párrafos ("text
+    // autosizing"): en el PDF hecho desde el celular la letra salía más grande,
+    // las cláusulas pasaban a otra hoja y el pie quedaba a media página. El
+    // max-height enorme es lo que apaga el "font boosting" de Chrome Android.
+    + 'html,body,*{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important;}'
+    + 'div,p,span,td,li{max-height:999999px;}'
+    + 'a[href^="tel"],a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important;pointer-events:none;}'
     + 'tr{break-inside:avoid;page-break-inside:avoid;}thead{display:table-header-group;}'
     + '@page{size:A4;margin:0;}'
     + '@media print{html,body{background:#fff!important;}.toolbar,.no-print,button{display:none!important;}}'
@@ -16874,7 +16881,10 @@ async function _pdfGenerarArchivo(docA4, nombre){
 function _pdfCortes(hoja, alto){
   if(alto <= PDF_A4_ALTO + 2) return [[0, Math.min(alto, PDF_A4_ALTO)]];
   const top = hoja.getBoundingClientRect().top;
-  const candidatos = Array.from(hoja.querySelectorAll("tr, div")).map(el => {
+  // Si la hoja tiene cláusulas o bloques, solo se corta al final de uno
+  // completo (antes podía cortar entre "6. GARANTÍA" y su texto).
+  const bloques = hoja.querySelectorAll("tr, .cot-clausula, .fp-item");
+  const candidatos = Array.from(bloques.length ? bloques : hoja.querySelectorAll("tr, div")).map(el => {
     const r = el.getBoundingClientRect();
     return r.height > 0 ? Math.round(r.bottom - top) : 0;
   }).filter(y => y > 0 && y < alto).sort((a, b) => a - b);
@@ -18784,7 +18794,9 @@ async function cotAutoCompartir(){
   const u = _cotAutoUltimo;
   if(!u || !u.archivo) return;
   if(navigator.share && navigator.canShare && navigator.canShare({ files: [u.archivo] })){
-    try{ await navigator.share({ files: [u.archivo], title: "Cotización " + u.cot.folio, text: _cotAutoMensajeWa().split("\n\n")[0] }); return; }
+    // Solo el archivo: si también va texto, WhatsApp en iPhone puede quedarse
+    // solo con el texto y no adjuntar el PDF.
+    try{ await navigator.share({ files: [u.archivo], title: u.archivo.name }); return; }
     catch(e){ if(e && e.name === "AbortError") return; }
   }
   cotAutoDescargar();
