@@ -33,7 +33,8 @@ async function entrar(p, email){
 
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
-  const ctx = await contexto(b, true);
+  const ESC = process.env.ESCRITORIO === '1';
+  const ctx = await contexto(b, !ESC);
   const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(String(e))); p.dialogos = []; p.on('dialog', d => { p.dialogos.push(d.message()); d.accept(); });
   await p.goto('file://' + HTML); await p.waitForTimeout(700); await entrar(p, 'lzuniga@romsaindustrial.com');
   await p.evaluate(async () => {
@@ -49,7 +50,7 @@ async function entrar(p, email){
   await p.evaluate(() => selectModule('cotizaciones')); await p.waitForTimeout(500);
   ok(await p.isVisible('#cot-subtab-btn-auto'), 'Admin: aparece la pestaña "🏠 Cotización automática" en Cotizaciones');
   await p.click('#cot-subtab-btn-auto'); await p.waitForTimeout(300);
-  ok(await p.isVisible('#cot-subtab-auto') && await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Se abre el formulario, sin desplazamiento horizontal en el celular (390 px)');
+  ok(await p.isVisible('#cot-subtab-auto') && await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Se abre el formulario, sin desplazamiento horizontal (' + (ESC ? 'computadora 1280 px' : 'celular 390 px') + ')');
 
   const llenar = async (sis, m2, rep, prep, nombre, extra) => {
     await p.evaluate(() => cotAutoNueva());
@@ -69,7 +70,7 @@ async function entrar(p, email){
   ok(n.costo === 15916 && n.precio === 28244.8 && n.util === 12328.8 && n.m2 === 415.36 && n.n === 5, 'Brillo 68 m², sin reparaciones, preparación baja: igual a tu costeo (costo $15,916 · precio $28,244.80 · $415.36/m² sin IVA)');
   const prev = await p.evaluate(() => document.getElementById('ca-preview').textContent);
   ok(n.m2Cli === 448.59 && Math.abs(n.total - 30504.12) < 0.01 && /448\.59/.test(prev) && /30,504\.12/.test(prev) && /12,328\.80/.test(prev), 'Vista previa: $448.59/m² con IVA, total cliente $30,504.12, utilidad $12,328.80');
-  await p.screenshot({ path: path.join(OUT, 'cot-auto-formulario.png'), fullPage: true });
+  await p.screenshot({ path: path.join(OUT, (ESC ? 'esc-' : '') + 'cot-auto-formulario.png'), fullPage: true });
   await p.click('#ca-prep .ca-op[data-v="moderada"]'); n = await nums();
   ok(n.costo === 15916 && n.precio === 28244.8, 'Preparación moderada: sin cambios');
   await p.click('#ca-rep .ca-op[data-v="1"]'); n = await nums();
@@ -115,7 +116,7 @@ async function entrar(p, email){
   ok((await p.evaluate(() => document.getElementById('ca-res-wa').href)).startsWith('https://wa.me/526869998877?'), 'Cambiar el número en el resultado actualiza el botón de WhatsApp');
   await p.screenshot({ path: path.join(OUT, 'cot-auto-resultado.png'), fullPage: false });
   await p.evaluate(() => document.getElementById('ca-resultado').scrollIntoView({ block: 'start' }));
-  await p.screenshot({ path: path.join(OUT, 'cot-auto-resultado.png') });
+  await p.screenshot({ path: path.join(OUT, (ESC ? 'esc-' : '') + 'cot-auto-resultado.png') });
   // PDF: descargar y revisar
   const dlInfo = await p.evaluate(() => { let hit = null; const orig = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function(){ hit = { download: this.download, blob: this.href.startsWith('blob:') }; }; try { cotAutoDescargar(); } finally { HTMLAnchorElement.prototype.click = orig; } return hit; });
   const b64 = await p.evaluate(async () => { const buf = new Uint8Array(await _cotAutoUltimo.archivo.arrayBuffer()); let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000)); return btoa(s); });
