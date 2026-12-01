@@ -142,7 +142,7 @@ const BRILLO = 'Renovación de piso estampado - Brillo', COLOR = 'Renovación de
   await p.evaluate(id => abrirCosteo(id), cid); await p.waitForTimeout(1500);
   await p.evaluate(() => generarCotizacionDesdeCosteo()); await p.waitForTimeout(2000);
   const cot = await p.evaluate(() => ({ s: _cotPartidas[0].servicio, q: _cotPartidas[0].qty, u: _cotPartidas[0].unit, pr: _cotPartidas[0].precio, mostrado: _cotPrecioMostrado(_cotPartidas[0], _cotIvaInclActivo()), mod: _cotModalidad, sub: getComputedStyle(document.getElementById('cot-fila-subtotal')).display }));
-  ok(cot.s === COLOR && cot.q === 68 && cot.u === 'm²' && cot.pr === 415.36 && cot.mod === 'home', 'Cotización: "' + cot.s + '", 68 m², $415.36 sin IVA');
+  ok(cot.s === 'Renovación de Piso Estampado - Color de elección' && cot.q === 68 && cot.u === 'm²' && cot.pr === 415.36 && cot.mod === 'home', 'Cotización: "' + cot.s + '", 68 m², $415.36 sin IVA');
   ok(cot.mostrado === Math.round(415.36 * 1.08 * 100) / 100 && cot.sub === 'none', 'HOME: precio mostrado $' + cot.mostrado + ' (8% incluido), solo Gran Total');
 
   const errs = p.errs.filter(e => !/ResizeObserver/.test(e));

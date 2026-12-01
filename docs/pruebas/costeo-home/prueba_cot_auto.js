@@ -1,0 +1,162 @@
+// Cotización automática HOME (Cotizaciones → 🏠 Cotización automática).
+// Emuladores de Auth, Firestore y Storage; nunca producción. Vista de celular.
+// Uso: firebase emulators:exec --project romsa-industrial "node prueba_cot_auto.js <index.html>"
+const { chromium } = require('/opt/node22/lib/node_modules/playwright');
+const path = require('path'), fs = require('fs'), { execSync } = require('child_process');
+const HTML = process.argv[2] || '/home/user/romsa-seg/index.html';
+const SDK = path.join(__dirname, 'node_modules/firebase');
+const LIBS = { 'html2canvas.min.js': 'node_modules/html2canvas/dist/html2canvas.min.js', 'jspdf.umd.min.js': 'node_modules/jspdf/dist/jspdf.umd.min.js' };
+const OUT = path.join(__dirname, 'capturas'); fs.mkdirSync(OUT, { recursive: true });
+const R = []; const ok = (c, l) => { R.push((c ? 'PASS' : 'FAIL') + ' - ' + l); if (!c) console.error('FAIL:', l); };
+const BRILLO = 'Renovación de piso estampado - Brillo', COLOR = 'Renovación de piso estampado - Color';
+const DESC_COLOR = 'Renovación de piso estampado - Aplicación de 2 capas de poliuretano alifático pigmentado, resistente a rayos UV y exteriores.\n\n* Incluye preparación de superficie, limpieza y todo lo necesario para su correcta ejecución.';
+const DESC_BRILLO = DESC_COLOR.replace('pigmentado', 'transparente');
+
+async function contexto(b, movil){
+  const ctx = await b.newContext(movil ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, acceptDownloads: true } : { viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+  await ctx.route('**/*', r => { const u = r.request().url(); const m = u.match(/gstatic\.com\/firebasejs\/[\d.]+\/(firebase-[\w-]+\.js)/);
+    if (m) return r.fulfill({ path: path.join(SDK, m[1]), contentType: 'application/javascript' });
+    const lib = Object.keys(LIBS).find(k => u.includes('cdnjs.cloudflare.com') && u.endsWith(k));
+    if (lib) return r.fulfill({ path: path.join(__dirname, LIBS[lib]), contentType: 'application/javascript' });
+    if (/^(file|data|blob):/.test(u) || /^http:\/\/(127\.0\.0\.1|localhost):(9099|8085|9199)\//.test(u)) return r.continue(); return r.abort(); });
+  await ctx.addInitScript(() => {
+    let real; Object.defineProperty(window, 'firebase', { configurable: true, get(){ return real; }, set(v){ real = v; const init = v.initializeApp.bind(v);
+      v.initializeApp = (...a) => { const app = init(...a); try{ v.auth().useEmulator('http://127.0.0.1:9099', { disableWarnings: true }); }catch(e){} try{ v.firestore().useEmulator('127.0.0.1', 8085); }catch(e){} try{ v.storage().useEmulator('127.0.0.1', 9199); }catch(e){} return app; }; } });
+  });
+  return ctx;
+}
+async function entrar(p, email){
+  await p.evaluate(async email => { await firebase.auth().createUserWithEmailAndPassword(email, 'secreta123').catch(() => {}); await firebase.auth().signInWithEmailAndPassword(email, 'secreta123'); }, email);
+  await p.waitForFunction(() => typeof window._costeoAcceso === 'boolean' && getComputedStyle(document.getElementById('login-screen')).display === 'none', null, { timeout: 25000 }).catch(() => {});
+  await p.waitForTimeout(1500);
+}
+
+(async () => {
+  const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+  const ctx = await contexto(b, true);
+  const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(String(e))); p.dialogos = []; p.on('dialog', d => { p.dialogos.push(d.message()); d.accept(); });
+  await p.goto('file://' + HTML); await p.waitForTimeout(700); await entrar(p, 'lzuniga@romsaindustrial.com');
+  await p.evaluate(async () => {
+    selectModule('costeo'); await new Promise(r => setTimeout(r, 800));
+    if (!_costeoMateriales.length) await seedCosteoMateriales(); if (!_costeoMO.length) await seedCosteoMO();
+    await costeoMoRef.doc('mo_pol2').set({ id: 'mo_pol2', nombre: 'POLIURETANO 2 MANOS - PISO ESTAMPADO', costoPorUnidad: 135, unidad: 'm²', utilSug: 100 });
+    await costeoMaterialesRef.doc('mat_easy_clear').set({ id: 'mat_easy_clear', nombre: 'EASY CLEAR GALON', precio: 1204, presentacion: 'galón', rendimientos: [] });
+    await costeoMaterialesRef.doc('mat_easy_color').set({ id: 'mat_easy_color', nombre: 'EASY COLOR GALON', precio: 1204, presentacion: 'galón', rendimientos: [] });
+  });
+  await p.waitForFunction(() => _costeoMO.some(m => m.id === 'mo_pol2') && _costeoMateriales.some(m => m.id === 'mat_easy_color') && _cotCatalogoCargado, null, { timeout: 15000 }).catch(() => {});
+
+  // ═══ Pestaña ═══
+  await p.evaluate(() => selectModule('cotizaciones')); await p.waitForTimeout(500);
+  ok(await p.isVisible('#cot-subtab-btn-auto'), 'Admin: aparece la pestaña "🏠 Cotización automática" en Cotizaciones');
+  await p.click('#cot-subtab-btn-auto'); await p.waitForTimeout(300);
+  ok(await p.isVisible('#cot-subtab-auto') && await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Se abre el formulario, sin desplazamiento horizontal en el celular (390 px)');
+
+  const llenar = async (sis, m2, rep, prep, nombre, extra) => {
+    await p.evaluate(() => cotAutoNueva());
+    await p.click('#ca-sistema .ca-op[data-v="' + sis + '"]');
+    await p.fill('#ca-m2', String(m2)); await p.fill('#ca-nombre', nombre || 'Cliente Prueba');
+    if (extra && extra.dir) await p.fill('#ca-direccion', extra.dir);
+    if (extra && extra.tel) await p.fill('#ca-tel', extra.tel);
+    if (rep) await p.click('#ca-rep .ca-op[data-v="' + rep + '"]');
+    if (prep) await p.click('#ca-prep .ca-op[data-v="' + prep + '"]');
+    await p.waitForTimeout(150);
+  };
+  const nums = () => p.evaluate(() => { const n = _cotAutoNumeros(_cotAutoDatos()); const r2 = x => Math.round(x * 100) / 100; return { costo: r2(n.t.costo), precio: r2(n.t.precio), util: r2(n.t.utilidad), m2: n.precioM2, m2Cli: n.precioM2Cliente, total: n.total, mo: n.s.partidas.find(x => x.autoReceta && x.autoReceta.rol === 'mo'), rs: n.s.partidas.find(x => x.cotAuto && x.cotAuto.rol === 'rapidset'), n: n.s.partidas.length }; });
+
+  // ═══ Cálculo ═══
+  await llenar(BRILLO, 68, 'no', 'baja');
+  let n = await nums();
+  ok(n.costo === 15916 && n.precio === 28244.8 && n.util === 12328.8 && n.m2 === 415.36 && n.n === 5, 'Brillo 68 m², sin reparaciones, preparación baja: igual a tu costeo (costo $15,916 · precio $28,244.80 · $415.36/m² sin IVA)');
+  const prev = await p.evaluate(() => document.getElementById('ca-preview').textContent);
+  ok(n.m2Cli === 448.59 && Math.abs(n.total - 30504.12) < 0.01 && /448\.59/.test(prev) && /30,504\.12/.test(prev) && /12,328\.80/.test(prev), 'Vista previa: $448.59/m² con IVA, total cliente $30,504.12, utilidad $12,328.80');
+  await p.screenshot({ path: path.join(OUT, 'cot-auto-formulario.png'), fullPage: true });
+  await p.click('#ca-prep .ca-op[data-v="moderada"]'); n = await nums();
+  ok(n.costo === 15916 && n.precio === 28244.8, 'Preparación moderada: sin cambios');
+  await p.click('#ca-rep .ca-op[data-v="1"]'); n = await nums();
+  ok(n.costo === 16516 && n.precio === 28844.8 && n.rs.cantidad === 1 && n.rs.costoUnit === 600 && n.rs.precioUnit === 600 && n.mo.costoUnit === 135 && n.mo.precioUnit === 270, '1 saco de Rapid Set: +$600 al costo y al precio; MO sigue $135 / $270');
+  await p.click('#ca-rep .ca-op[data-v="2"]'); n = await nums();
+  ok(n.rs.cantidad === 2 && n.mo.costoUnit === 150 && n.mo.precioUnit === 285 && n.costo === 15916 + 1200 + 68 * 15 && n.precio === 28244.8 + 1200 + 68 * 15, '2 sacos: +$1,200 y MO $150 / $285 por m² (costo $' + n.costo + ', precio $' + n.precio + ')');
+  await p.click('#ca-prep .ca-op[data-v="detallada"]'); const n2 = await nums();
+  ok(n2.costo === n.costo && n2.precio === n.precio && n2.mo.costoUnit === 150, '2 sacos + preparación muy detallada: la MO se queda en $150 / $285 (no se suma)');
+  await p.click('#ca-rep .ca-op[data-v="no"]'); n = await nums();
+  ok(n.mo.costoUnit === 150 && n.mo.precioUnit === 285 && !n.rs && n.costo === 15916 + 68 * 15, 'Solo preparación muy detallada: MO $150 / $285, sin Rapid Set');
+  await llenar(BRILLO, 150, 'no', 'baja');
+  ok(/fuera de los rangos/.test(await p.evaluate(() => document.getElementById('ca-preview').textContent)), '150 m²: aviso de fuera de rango');
+
+  // ═══ Validación ═══
+  const nCot0 = await p.evaluate(async () => (await db.collection('cotizaciones').get()).size);
+  await llenar(COLOR, 45, null, 'baja');
+  await p.click('#ca-btn-generar'); await p.waitForTimeout(800);
+  ok(await p.evaluate(async () => (await db.collection('cotizaciones').get()).size) === nCot0, 'Sin contestar la pregunta 1 no genera nada');
+
+  // ═══ Generar ═══
+  await llenar(COLOR, 45, '1', 'detallada', 'Ana Ruiz', { dir: 'Calle Sauce 123, Col. Jardines', tel: '686 123 4567' });
+  const esperado = await nums();
+  await p.click('#ca-btn-generar');
+  await p.waitForFunction(() => /Cotización HOME-|No se completó/.test(document.getElementById('ca-resultado').textContent), null, { timeout: 60000 }).catch(() => {});
+  const res = await p.evaluate(() => ({ txt: document.getElementById('ca-resultado').textContent, wa: document.getElementById('ca-res-wa')?.href || '', u: _cotAutoUltimo && { cot: _cotAutoUltimo.cot.id, costeo: _cotAutoUltimo.costeo.id, url: _cotAutoUltimo.url, err: _cotAutoUltimo.errorSubida, size: _cotAutoUltimo.archivo && _cotAutoUltimo.archivo.size } }));
+  ok(res.u && res.u.cot && !/No se completó/.test(res.txt), 'Generar: termina y muestra el resultado (' + res.txt.slice(0, 90) + ')');
+  const leer = (col, id) => p.evaluate(async ([c, i]) => (await db.collection(c).doc(i).get({ source: 'server' })).data(), [col, id]);
+  const cot = await leer('cotizaciones', res.u.cot), cos = await leer('costeos', res.u.costeo);
+  ok(cos && cos.modalidad === 'home' && cos.sistemas[0].nombre === COLOR && cos.sistemas[0].cantidad === 45 && cos.sistemas[0].partidas.length === 6 && Math.abs(cos.costoTotal - esperado.costo) < 0.01 && Math.abs(cos.precioTotal - esperado.precio) < 0.01,
+    'Costeo HOME guardado: Color, 45 m², 5 elementos + Rapid Set, costo $' + cos.costoTotal + ', precio $' + cos.precioTotal);
+  ok(cos.cotAuto && cos.cotAuto.reparacion === '1' && cos.cotAuto.preparacion === 'detallada' && cos.cotAuto.cotizacionId === res.u.cot && cos.folioCotizacionGenerada === cot.folio, 'El costeo guarda las respuestas y queda vinculado a la cotización');
+  const pt = cot.partidas[0];
+  ok(cot.modalidad === 'home' && /^HOME-/.test(cot.folio) && cot.folio !== cos.folio && cot.estado === 'pendiente' && cot.ivaIncluido === true && cot.costeoIdOrigen === res.u.costeo, 'Cotización HOME pendiente, folio ' + cot.folio + ' (costeo ' + cos.folio + '), IVA incluido, vinculada al costeo');
+  ok(cot.partidas.length === 1 && pt.servicio === 'Renovación de Piso Estampado - Color de elección' && pt.desc === DESC_COLOR && pt.qty === 45 && pt.unit === 'm²' && pt.precio === esperado.m2, 'Concepto: título "' + pt.servicio + '", tu descripción, 45 m², $' + pt.precio + '/m² sin IVA');
+  ok(cot.atencion === 'Ana Ruiz' && cot.empresa === 'Ana Ruiz' && cot.tel === '686 123 4567' && /Calle Sauce 123/.test(cot.proyecto) && /1-2 días en área libre/.test(cot.condTiempo) && /0\.1%/.test(cot.condPago), 'Cliente, teléfono, dirección en el proyecto y condiciones generales HOME');
+  ok(Math.abs(cot.granTotal - esperado.total) < 0.01, 'Gran total $' + cot.granTotal + ' = vista previa');
+  ok(res.u.url && /cotizaciones_pdf/.test(res.u.url) && cot.pdfUrl === res.u.url, 'PDF subido a Storage (cotizaciones_pdf/…) y enlace guardado en la cotización');
+  const descarga = await p.evaluate(async u => { const r = await fetch(u); const bl = await r.blob(); return { st: r.status, tipo: bl.type, size: bl.size }; }, res.u.url);
+  ok(descarga.st === 200 && descarga.size === res.u.size && descarga.size > 20000, 'El enlace descarga el PDF (' + descarga.size + ' bytes)');
+  const wa = decodeURIComponent(res.wa);
+  ok(res.wa.startsWith('https://wa.me/526861234567?text=') && wa.includes(cot.folio) && wa.includes('Ana Ruiz') && wa.includes(res.u.url) && /IVA incluido/.test(wa), 'Botón WhatsApp: número 52 686 123 4567 con mensaje, folio, total y enlace');
+  await p.fill('#ca-res-tel', '6869998877'); await p.waitForTimeout(100);
+  ok((await p.evaluate(() => document.getElementById('ca-res-wa').href)).startsWith('https://wa.me/526869998877?'), 'Cambiar el número en el resultado actualiza el botón de WhatsApp');
+  await p.screenshot({ path: path.join(OUT, 'cot-auto-resultado.png'), fullPage: false });
+  await p.evaluate(() => document.getElementById('ca-resultado').scrollIntoView({ block: 'start' }));
+  await p.screenshot({ path: path.join(OUT, 'cot-auto-resultado.png') });
+  // PDF: descargar y revisar
+  const dlInfo = await p.evaluate(() => { let hit = null; const orig = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function(){ hit = { download: this.download, blob: this.href.startsWith('blob:') }; }; try { cotAutoDescargar(); } finally { HTMLAnchorElement.prototype.click = orig; } return hit; });
+  const b64 = await p.evaluate(async () => { const buf = new Uint8Array(await _cotAutoUltimo.archivo.arrayBuffer()); let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000)); return btoa(s); });
+  const pdfPath = path.join(OUT, 'cot-auto.pdf'); fs.writeFileSync(pdfPath, Buffer.from(b64, 'base64'));
+  const dl = { suggestedFilename: () => dlInfo && dlInfo.download };
+  ok(dlInfo && dlInfo.blob && /^Cotización HOME-\d{8}-\d{3} - Ana Ruiz\.pdf$/.test(dlInfo.download), '"Descargar" entrega el archivo "' + (dlInfo && dlInfo.download) + '"');
+  const info = execSync('pdfinfo "' + pdfPath + '"').toString();
+  const paginas = parseInt((info.match(/Pages:\s+(\d+)/) || [])[1] || '0', 10);
+  ok(/A4|595\.\d* x 841/.test(info) && paginas >= 1, 'PDF descargado: ' + paginas + ' página(s) A4 (' + dl.suggestedFilename() + ')');
+  const txt = execSync('pdftotext "' + pdfPath + '" - 2>/dev/null || true').toString();
+  execSync('pdftoppm -r 70 -png "' + pdfPath + '" "' + path.join(OUT, 'cot-auto-pag') + '"');
+
+  const html = await p.evaluate(async id => (await _cotHtmlPdf(cotizaciones.find(c => c.id === id) || _cotAutoUltimo.cot)).html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), res.u.cot);
+  ok(html.includes('Calle Sauce 123, Col. Jardines') && html.includes('Renovación de Piso Estampado - Color de elección') && html.includes('poliuretano alifático pigmentado') && !/\bSubtotal\b/.test(html) && !/\bIVA\b/.test(html.replace(/IVA\s+incluido/gi, '')), 'PDF: dirección del cliente, título y descripción; sin Subtotal ni IVA desglosado');
+  // ═══ Flujo manual desde costeo: mismo título y descripción ═══
+  await p.evaluate(async () => { selectModule('costeo'); nuevoCosteo(); await new Promise(r => setTimeout(r, 300)); cambiarModalidadCosteo('home');
+    const set = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input')); };
+    set('ce-proyecto', 'Patio Mora'); set('ce-cliente', 'Familia Mora'); set('ce-atencion', 'Sra. Mora');
+    agregarSistema(); updSistema(0, 'cantidad', 30); onSistemaNombreSelect(0, 'Renovación de piso estampado - Brillo'); await guardarCosteoActual(); });
+  await p.waitForTimeout(1500);
+  await p.evaluate(() => generarCotizacionDesdeCosteo()); await p.waitForTimeout(1500);
+  const man = await p.evaluate(() => ({ s: _cotPartidas[0].servicio, d: _cotPartidas[0].desc, ops: [...document.querySelectorAll('#cot-partidas-wrap optgroup')].map(g => g.label + ':' + [...g.children].map(o => o.value).join('|')).join(' / ') }));
+  ok(man.s === 'Renovación de Piso Estampado - Brillo' && man.d === DESC_BRILLO, 'Desde un costeo manual con Brillo: la cotización trae el mismo título y descripción');
+  ok(/Piso estampado:[^/]*Renovación de Piso Estampado - Brillo/.test(man.ops) && !/ya no está en el catálogo/.test(await p.evaluate(() => document.getElementById('cot-partidas-wrap').textContent)), 'El selector de la cotización tiene los dos conceptos en "Piso estampado"');
+  const cat = await p.evaluate(async () => (await db.collection('cotizacion_catalogo_conceptos').get({ source: 'server' })).docs.map(d => d.data().nombre));
+  ok(!cat.some(x => /renovaci[oó]n de piso estampado/i.test(x)), 'Guardar costeos con estos sistemas ya no los copia al catálogo de Conceptos');
+
+  // ═══ Usuario sin acceso a Costeo ═══
+  const ctx2 = await contexto(b, true);
+  const p2 = await ctx2.newPage(); p2.on('dialog', d => d.accept());
+  await p2.goto('file://' + HTML); await p2.waitForTimeout(700);
+  const uid2 = await p2.evaluate(async () => { const c = await firebase.auth().createUserWithEmailAndPassword('tec.prueba@example.com', 'secreta123'); const u = c.user.uid; await firebase.auth().signOut(); return u; });
+  await p.evaluate(async uid => { await db.collection('usuarios').doc(uid).set({ uid, nombre: 'Técnico', email: 'tec.prueba@example.com', rol: 'tecnico', activo: true, creadoEn: Date.now() }); }, uid2);
+  await entrar(p2, 'tec.prueba@example.com');
+  await p2.evaluate(() => selectModule('cotizaciones')); await p2.waitForTimeout(500);
+  ok(await p2.evaluate(() => window._costeoAcceso === false && getComputedStyle(document.getElementById('cot-subtab-btn-auto')).display === 'none'), 'Usuario sin acceso a Costeo: la pestaña no aparece');
+  await ctx2.close();
+
+  const errs = p.errs.filter(e => !/ResizeObserver/.test(e));
+  ok(errs.length === 0, 'Sin errores de JavaScript (' + errs.join(' | ') + ')');
+  await b.close();
+  console.log(R.join('\n')); console.log('\n' + R.filter(x => x.startsWith('PASS')).length + '/' + R.length + ' PASS');
+  process.exit(R.some(x => x.startsWith('FAIL')) ? 1 : 0);
+})().catch(e => { console.error(e); console.log(R.join('\n')); process.exit(1); });
