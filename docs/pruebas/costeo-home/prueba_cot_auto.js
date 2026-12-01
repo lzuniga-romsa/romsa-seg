@@ -7,6 +7,7 @@ const HTML = process.argv[2] || '/home/user/romsa-seg/index.html';
 const SDK = path.join(__dirname, 'node_modules/firebase');
 const LIBS = { 'html2canvas.min.js': 'node_modules/html2canvas/dist/html2canvas.min.js', 'jspdf.umd.min.js': 'node_modules/jspdf/dist/jspdf.umd.min.js' };
 const OUT = path.join(__dirname, 'capturas'); fs.mkdirSync(OUT, { recursive: true });
+const SIN_REGLA = process.env.SIN_REGLA === '1';
 const R = []; const ok = (c, l) => { R.push((c ? 'PASS' : 'FAIL') + ' - ' + l); if (!c) console.error('FAIL:', l); };
 const BRILLO = 'Renovación de piso estampado - Brillo', COLOR = 'Renovación de piso estampado - Color';
 const DESC_COLOR = 'Renovación de piso estampado - Aplicación de 2 capas de poliuretano alifático pigmentado, resistente a rayos UV y exteriores.\n\n* Incluye preparación de superficie, limpieza y todo lo necesario para su correcta ejecución.';
@@ -18,10 +19,10 @@ async function contexto(b, movil){
     if (m) return r.fulfill({ path: path.join(SDK, m[1]), contentType: 'application/javascript' });
     const lib = Object.keys(LIBS).find(k => u.includes('cdnjs.cloudflare.com') && u.endsWith(k));
     if (lib) return r.fulfill({ path: path.join(__dirname, LIBS[lib]), contentType: 'application/javascript' });
-    if (/^(file|data|blob):/.test(u) || /^http:\/\/(127\.0\.0\.1|localhost):(9099|8085|9199)\//.test(u)) return r.continue(); return r.abort(); });
+    if (/^(file|data|blob):/.test(u) || /^http:\/\/(127\.0\.0\.1|localhost):(9099|8085|9199|8765)\//.test(u)) return r.continue(); return r.abort(); });
   await ctx.addInitScript(() => {
     let real; Object.defineProperty(window, 'firebase', { configurable: true, get(){ return real; }, set(v){ real = v; const init = v.initializeApp.bind(v);
-      v.initializeApp = (...a) => { const app = init(...a); try{ v.auth().useEmulator('http://127.0.0.1:9099', { disableWarnings: true }); }catch(e){} try{ v.firestore().useEmulator('127.0.0.1', 8085); }catch(e){} try{ v.storage().useEmulator('127.0.0.1', 9199); }catch(e){} return app; }; } });
+      v.initializeApp = (...a) => { const app = init(...a); try{ if(v.auth) app.auth().useEmulator('http://127.0.0.1:9099', { disableWarnings: true }); }catch(e){} try{ app.firestore().useEmulator('127.0.0.1', 8085); }catch(e){} try{ if(v.storage) app.storage().useEmulator('127.0.0.1', 9199); }catch(e){} return app; }; } });
   });
   return ctx;
 }
@@ -111,7 +112,7 @@ async function entrar(p, email){
   const descarga = await p.evaluate(async u => { const r = await fetch(u); const bl = await r.blob(); return { st: r.status, tipo: bl.type, size: bl.size }; }, res.u.url);
   ok(descarga.st === 200 && descarga.size === res.u.size && descarga.size > 20000, 'El enlace descarga el PDF (' + descarga.size + ' bytes)');
   const wa = decodeURIComponent(res.wa);
-  ok(res.wa.startsWith('https://wa.me/526861234567?text=') && wa.includes(cot.folio) && wa.includes('Ana Ruiz') && wa.includes(res.u.url) && /IVA incluido/.test(wa), 'Botón WhatsApp: número 52 686 123 4567 con mensaje, folio, total y enlace');
+  ok(res.wa.startsWith('https://wa.me/526861234567?text=') && wa.includes(cot.folio) && wa.includes('Ana Ruiz') && wa.includes(await p.evaluate(() => _cotAutoUltimo.enlace || _cotAutoUltimo.url)) && /IVA incluido/.test(wa), 'Botón WhatsApp: número 52 686 123 4567 con mensaje, folio, total y enlace');
   await p.fill('#ca-res-tel', '6869998877'); await p.waitForTimeout(100);
   ok((await p.evaluate(() => document.getElementById('ca-res-wa').href)).startsWith('https://wa.me/526869998877?'), 'Cambiar el número en el resultado actualiza el botón de WhatsApp');
   await p.screenshot({ path: path.join(OUT, 'cot-auto-resultado.png'), fullPage: false });
@@ -149,6 +150,39 @@ async function entrar(p, email){
   ok(cortes.cs.length >= 2 && cortes.cs.slice(0, -1).every(([, y1]) => cortes.finales.includes(y1) && !cortes.titulos.includes(y1)), 'Una hoja de cláusulas más alta que A4 se corta solo al final de una cláusula, nunca entre su título y su texto (' + JSON.stringify(cortes.cs) + ')');
   const share = await p.evaluate(async () => { let args = null; const nav = navigator; const o1 = nav.share, o2 = nav.canShare; nav.share = async a => { args = a; }; nav.canShare = () => true; try { await cotAutoCompartir(); } finally { nav.share = o1; nav.canShare = o2; } return args && { files: args.files.length, text: 'text' in args, url: 'url' in args, name: args.files[0].name }; });
   ok(share && share.files === 1 && !share.text && !share.url, '"Compartir PDF" manda solo el archivo (sin texto ni enlace "blob:")');
+  // ═══ Enlace corto (romsaindustrial-obras.com/c/#CÓDIGO) ═══
+  const enl = await p.evaluate(() => ({ enlace: _cotAutoUltimo.enlace, aviso: _cotAutoUltimo.avisoEnlace || '', msg: _cotAutoMensajeWa(), txt: document.getElementById('ca-resultado').textContent }));
+  const meta = await p.evaluate(async () => { const r = storage.ref().child((await db.collection('cotizaciones').doc(_cotAutoUltimo.cot.id).get({ source: 'server' })).data().pdfRuta); const m = await r.getMetadata(); return { ruta: m.fullPath, disp: m.contentDisposition }; });
+  ok(/^cotizaciones_pdf\/[\w-]+\/cotizacion-HOME-\d{8}-\d{3}\.pdf$/.test(meta.ruta) && decodeURIComponent(meta.disp.split("''")[1] || '') === 'Cotización ' + cot.folio + ' - Ana Ruiz.pdf', 'PDF en Storage: ruta sin acentos y nombre de descarga con acentos ("' + decodeURIComponent(meta.disp.split("''")[1] || '') + '")');
+  if (SIN_REGLA) {
+    ok(!enl.enlace && /enlace largo/.test(enl.aviso) && enl.msg.includes(res.u.url) && /enlace largo/.test(enl.txt), 'Sin la regla publicada: se manda el enlace largo y se avisa (nunca un enlace roto)');
+  } else {
+    const m = enl.enlace.match(/^https:\/\/romsaindustrial-obras\.com\/c\/#([2-9A-HJ-NP-Z]{8})$/);
+    ok(!!m, 'Enlace corto creado: ' + enl.enlace);
+    ok(enl.msg.includes(enl.enlace) && !enl.msg.includes('firebasestorage'), 'El mensaje de WhatsApp lleva el enlace corto (no el de firebasestorage)');
+    const ed = await leer('enlaces_cotizacion', m[1]);
+    ok(ed && ed.url === res.u.url && ed.folio === cot.folio && ed.cliente === 'Ana Ruiz' && Math.abs(ed.total - cot.granTotal) < 0.01 && ed.m2 === 45 && (await leer('cotizaciones', res.u.cot)).enlaceCliente === enl.enlace, 'Documento del enlace con PDF, folio, cliente, m² y total; la cotización guarda su enlace');
+    // Página del cliente: sin sesión, en un contexto aparte, servida como en el dominio
+    const srv = require('child_process').spawn('python3', ['-m', 'http.server', '8765', '--bind', '127.0.0.1'], { cwd: path.dirname(HTML), stdio: 'ignore' });
+    await new Promise(r => setTimeout(r, 1200));
+    try {
+      const cctx = await contexto(b, true);
+      const cp = await cctx.newPage(); const cerr = []; cp.on('pageerror', e => cerr.push(String(e)));
+      await cp.goto('http://127.0.0.1:8765/c/#' + m[1].toLowerCase()); await cp.waitForSelector('#ok:not(.oculto), #error:not(.oculto)', { timeout: 15000 }).catch(() => {});
+      const pag = await cp.evaluate(() => ({ ok: !document.getElementById('ok').classList.contains('oculto'), folio: document.getElementById('folio').textContent, titulo: document.getElementById('titulo').textContent, total: document.getElementById('total').textContent, m2: document.getElementById('m2').textContent, pdf: document.getElementById('pdf').href, wa: document.querySelector('.js-wa').href, logo: document.querySelector('.hero img').naturalWidth, sesion: typeof firebase.auth === 'function' ? 'auth' : 'sin auth', ancho: document.documentElement.scrollWidth <= innerWidth + 1 }));
+      ok(pag.ok && pag.folio === cot.folio && pag.titulo === 'Renovación de Piso Estampado - Color de elección' && pag.total === '$' + Number(cot.granTotal).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) && pag.m2 === '45 m²', 'Página /c/ sin sesión: folio, concepto, 45 m² y total ' + pag.total);
+      ok(pag.pdf === res.u.url && pag.wa.startsWith('https://wa.me/526861754812?text=') && pag.logo > 0 && pag.ancho && cerr.length === 0, 'Botón "Ver y descargar" abre el PDF, "Tengo una pregunta" va al WhatsApp de HOME, logo visible, sin desplazamiento lateral');
+      await cp.screenshot({ path: path.join(OUT, 'enlace-cliente.png'), fullPage: true });
+      const pdfDesdePagina = await cp.evaluate(async u => { const r = await fetch(u); return { st: r.status, cd: r.headers.get('content-disposition') || '' }; }, pag.pdf);
+      ok(pdfDesdePagina.st === 200, 'El PDF se descarga desde la página del cliente (' + pdfDesdePagina.st + ')');
+      await cp.goto('http://127.0.0.1:8765/c/#NOEXISTE'); await cp.waitForSelector('#error:not(.oculto)', { timeout: 15000 }).catch(() => {});
+      ok(await cp.evaluate(() => !document.getElementById('error').classList.contains('oculto')), 'Código que no existe: "No encontramos esta cotización" con botón a WhatsApp de HOME');
+      const lista = await cp.evaluate(async () => { try { await firebase.firestore().collection('enlaces_cotizacion').get(); return 'listó'; } catch (e) { return e.code; } });
+      ok(lista === 'permission-denied', 'Sin sesión no se puede listar la colección de enlaces (' + lista + ')');
+      await cctx.close();
+    } finally { srv.kill(); }
+  }
+
   // ═══ Flujo manual desde costeo: mismo título y descripción ═══
   await p.evaluate(async () => { selectModule('costeo'); nuevoCosteo(); await new Promise(r => setTimeout(r, 300)); cambiarModalidadCosteo('home');
     const set = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input')); };
