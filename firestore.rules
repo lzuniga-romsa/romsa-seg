@@ -102,6 +102,17 @@ service cloud.firestore {
       allow read, write: if esAdmin();
     }
 
+    // ── Enlaces cortos de cotizaciones HOME (romsaindustrial-obras.com/c/#CÓDIGO)
+    // La página pública /c/ lee UN documento por su código, sin sesión: el
+    // cliente abre su cotización desde WhatsApp. Solo "get" (con el código
+    // exacto); nadie sin sesión puede listar la colección. Cada documento
+    // trae solo lo que muestra esa página (PDF, folio, concepto, m², total y
+    // nombre). Crear, cambiar o borrar: el CRM, con sesión.
+    match /enlaces_cotizacion/{codigo} {
+      allow get: if true;
+      allow create, update, delete: if request.auth != null && !esSoloFotos();
+    }
+
     // ── EXCEPCIÓN: Vista pública de obras (link para clientes) ───────
     // La lectura pública (sin login) NO SE TOCA — sigue funcionando
     // exactamente igual. La escritura ya requería sesión iniciada; se le

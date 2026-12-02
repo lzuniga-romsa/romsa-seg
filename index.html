@@ -18740,13 +18740,25 @@ async function cotAutoGenerar(){
     _cotAutoProgreso("Subiendo el PDF para el enlace…");
     try{
       if(!storage) throw new Error("Storage no disponible");
-      const ruta = "cotizaciones_pdf/" + cot.id + "/" + nombreArchivo.replace(/[^\w.\-]+/g, "_");
-      const snap = await storage.ref().child(ruta).put(_cotAutoUltimo.archivo, { contentType: "application/pdf" });
+      // Ruta sin acentos; el nombre con acentos y Ñ va en la descarga
+      // (antes el archivo bajaba como "Cotizaci_n_…_Z_IGA.pdf").
+      const ruta = "cotizaciones_pdf/" + cot.id + "/cotizacion-" + String(cot.folio || cot.id).replace(/[^\w\-]+/g, "_") + ".pdf";
+      const snap = await storage.ref().child(ruta).put(_cotAutoUltimo.archivo, {
+        contentType: "application/pdf",
+        contentDisposition: "inline; filename*=UTF-8''" + encodeURIComponent(nombreArchivo)
+      });
       _cotAutoUltimo.url = await snap.ref.getDownloadURL();
       await cotRef.doc(cot.id).set({ pdfUrl: _cotAutoUltimo.url, pdfRuta: ruta, pdfTs: Date.now() }, { merge: true });
     }catch(e){
       console.warn("[Cotización automática] No se pudo subir el PDF:", e);
       _cotAutoUltimo.errorSubida = (e && (e.code || e.message)) || "error";
+    }
+
+    // 5) Enlace corto con el dominio (romsaindustrial-obras.com/c/#CÓDIGO)
+    if(_cotAutoUltimo.url){
+      _cotAutoProgreso("Creando el enlace para el cliente…");
+      try{ _cotAutoUltimo.enlace = await _cotAutoCrearEnlace(cot, d, _cotAutoUltimo.url); }
+      catch(e){ console.warn("[Cotización automática] Enlace corto:", e); _cotAutoUltimo.enlace = ""; }
     }
     _cotAutoRenderResultado();
   }catch(e){
@@ -18762,10 +18774,52 @@ function _cotAutoMensajeWa(){
   const u = _cotAutoUltimo;
   if(!u) return "";
   const total = _cotTotalesDe(u.cot.partidas, true).total;
+  const enlace = u.enlace || u.url;
   return "Hola " + u.d.nombre + ", le compartimos su cotización " + u.cot.folio + " de HOME by ROMSA:\n"
     + _recetaDe(u.d.sistema).cot.titulo + " · " + u.d.m2 + " m²\n"
     + "Total: $" + fmtPeso(total) + " (IVA incluido)"
-    + (u.url ? "\n\nDescárguela aquí: " + u.url : "");
+    + (enlace ? "\n\nVéala y descárguela aquí: " + enlace : "");
+}
+
+// ── Enlace corto para el cliente ──
+// Documento enlaces_cotizacion/{código} (solo lo necesario para la página
+// pública /c/: PDF, folio, concepto, m², total y nombre). Los clientes lo leen
+// sin sesión por la regla de Firestore; si esa regla todavía no está
+// publicada, se manda el enlace largo de Storage (nunca un enlace roto).
+const COT_ENLACE_DOMINIO = "https://romsaindustrial-obras.com";
+function _cotAutoCodigo(){
+  const abc = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";   // sin 0/O ni 1/I/L
+  const r = new Uint32Array(8);
+  (window.crypto || window.msCrypto).getRandomValues(r);
+  return Array.from(r, n => abc[n % abc.length]).join("");
+}
+function _cotEnlaceBase(){
+  return /^https?:/.test(location.protocol) && !/localhost|127\.0\.0\.1/.test(location.hostname) ? location.origin : COT_ENLACE_DOMINIO;
+}
+// Lee el enlace como lo leería el cliente: otra instancia de Firebase, sin sesión
+async function _cotEnlacePublicoOk(codigo){
+  try{
+    let app = firebase.apps.find(a => a.name === "enlace-publico");
+    if(!app) app = firebase.initializeApp(_fbCfg, "enlace-publico");
+    const snap = await app.firestore().collection("enlaces_cotizacion").doc(codigo).get({ source: "server" });
+    return snap.exists;
+  }catch(e){ console.warn("[Enlace corto] Lectura pública:", e && (e.code || e.message)); return false; }
+}
+async function _cotAutoCrearEnlace(cot, d, url){
+  const codigo = _cotAutoCodigo();
+  await db.collection("enlaces_cotizacion").doc(codigo).set({
+    url, folio: cot.folio || "", titulo: (_recetaDe(d.sistema) || {}).cot ? _recetaDe(d.sistema).cot.titulo : "",
+    m2: d.m2, total: _cotTotalesDe(cot.partidas, true).total, cliente: d.nombre,
+    cotizacionId: cot.id, ts: Date.now(),
+    creadoPor: (currentUserProfile && currentUserProfile.email) || (currentUser && currentUser.email) || ""
+  });
+  if(!(await _cotEnlacePublicoOk(codigo))){
+    _cotAutoUltimo.avisoEnlace = "El enlace corto todavía no se puede abrir sin sesión (falta publicar las reglas de Firestore); se manda el enlace largo.";
+    return "";
+  }
+  const enlace = _cotEnlaceBase() + "/c/#" + codigo;
+  try{ await cotRef.doc(cot.id).set({ enlaceCliente: enlace, enlaceCodigo: codigo }, { merge: true }); }catch(e){}
+  return enlace;
 }
 
 function _cotAutoRenderResultado(){
@@ -18781,6 +18835,8 @@ function _cotAutoRenderResultado(){
     + '<label class="ca-campo" style="margin-top:12px;"><span class="ca-label">WhatsApp del cliente</span><input id="ca-res-tel" class="ca-input" type="tel" inputmode="tel" value="' + escapeHtml(u.d.tel) + '" placeholder="686 123 4567" oninput="_cotAutoActualizarWa()"></label>'
     + '<a id="ca-res-wa" class="ca-res-btn ca-res-wa' + (wa ? '' : ' ca-off') + '" href="' + (wa || '#') + '" target="_blank" rel="noopener">📲 Enviar por WhatsApp' + (u.url ? '' : ' (sin enlace)') + '</a>'
     + (u.url ? '' : '<div class="ca-aviso">No se pudo subir el PDF para mandarlo como enlace (' + escapeHtml(String(u.errorSubida || "")) + '). Usa <strong>Compartir PDF</strong> para mandarlo como archivo.</div>')
+    + (u.enlace ? '<div class="ca-nota">Enlace para el cliente: <a href="' + escapeHtml(u.enlace) + '" target="_blank" rel="noopener">' + escapeHtml(u.enlace.replace(/^https?:\/\//, "")) + '</a></div>' : '')
+    + (u.url && !u.enlace && u.avisoEnlace ? '<div class="ca-aviso">' + escapeHtml(u.avisoEnlace) + '</div>' : '')
     + '<button type="button" class="ca-res-btn ca-res-share" onclick="cotAutoCompartir()">📤 Compartir PDF</button>'
     + '<div class="ca-res-fila">'
       + '<button type="button" class="ca-res-btn ca-res-sec" onclick="cotAutoDescargar()">⬇️ Descargar</button>'
