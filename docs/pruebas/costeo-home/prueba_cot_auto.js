@@ -106,13 +106,13 @@ async function entrar(p, email){
   const pt = cot.partidas[0];
   ok(cot.modalidad === 'home' && /^HOME-/.test(cot.folio) && cot.folio !== cos.folio && cot.estado === 'pendiente' && cot.ivaIncluido === true && cot.costeoIdOrigen === res.u.costeo, 'Cotización HOME pendiente, folio ' + cot.folio + ' (costeo ' + cos.folio + '), IVA incluido, vinculada al costeo');
   ok(cot.partidas.length === 1 && pt.servicio === 'Renovación de Piso Estampado - Color de elección' && pt.desc === DESC_COLOR && pt.qty === 45 && pt.unit === 'm²' && pt.precio === esperado.m2, 'Concepto: título "' + pt.servicio + '", tu descripción, 45 m², $' + pt.precio + '/m² sin IVA');
-  ok(cot.atencion === 'Ana Ruiz' && cot.empresa === 'Ana Ruiz' && cot.tel === '686 123 4567' && /Calle Sauce 123/.test(cot.proyecto) && /1-2 días en área libre/.test(cot.condTiempo) && /0\.1%/.test(cot.condPago), 'Cliente, teléfono, dirección en el proyecto y condiciones generales HOME');
+  ok(cot.atencion === 'Ana Ruiz' && cot.empresa === 'Ana Ruiz' && cot.tel === '686 123 4567' && /Calle Sauce 123/.test(cot.proyecto) && /2-3 días en área libre/.test(cot.condTiempo) && /0\.1%/.test(cot.condPago), 'Cliente, teléfono, dirección en el proyecto y condiciones generales HOME');
   ok(Math.abs(cot.granTotal - esperado.total) < 0.01, 'Gran total $' + cot.granTotal + ' = vista previa');
   ok(res.u.url && /cotizaciones_pdf/.test(res.u.url) && cot.pdfUrl === res.u.url, 'PDF subido a Storage (cotizaciones_pdf/…) y enlace guardado en la cotización');
   const descarga = await p.evaluate(async u => { const r = await fetch(u); const bl = await r.blob(); return { st: r.status, tipo: bl.type, size: bl.size }; }, res.u.url);
   ok(descarga.st === 200 && descarga.size === res.u.size && descarga.size > 20000, 'El enlace descarga el PDF (' + descarga.size + ' bytes)');
   const wa = decodeURIComponent(res.wa);
-  ok(res.wa.startsWith('https://wa.me/526861234567?text=') && wa.includes(cot.folio) && wa.includes('Ana Ruiz') && wa.includes(await p.evaluate(() => _cotAutoUltimo.enlace || _cotAutoUltimo.url)) && /IVA incluido/.test(wa), 'Botón WhatsApp: número 52 686 123 4567 con mensaje, folio, total y enlace');
+  ok(res.wa.startsWith('https://wa.me/526861234567?text=') && wa.includes(cot.folio) && wa.includes('Ana Ruiz') && wa.includes(await p.evaluate(() => _cotAutoUltimo.enlace || _cotAutoUltimo.url)) && !/IVA incluido|Total:/.test(wa), 'Botón WhatsApp: número 52 686 123 4567 con mensaje, folio, total y enlace');
   await p.fill('#ca-res-tel', '6869998877'); await p.waitForTimeout(100);
   ok((await p.evaluate(() => document.getElementById('ca-res-wa').href)).startsWith('https://wa.me/526869998877?'), 'Cambiar el número en el resultado actualiza el botón de WhatsApp');
   await p.screenshot({ path: path.join(OUT, 'cot-auto-resultado.png'), fullPage: false });
@@ -157,11 +157,12 @@ async function entrar(p, email){
   if (SIN_REGLA) {
     ok(!enl.enlace && /enlace largo/.test(enl.aviso) && enl.msg.includes(res.u.url) && /enlace largo/.test(enl.txt), 'Sin la regla publicada: se manda el enlace largo y se avisa (nunca un enlace roto)');
   } else {
-    const m = enl.enlace.match(/^https:\/\/romsaindustrial-obras\.com\/c\/#([2-9A-HJ-NP-Z]{8})$/);
-    ok(!!m, 'Enlace corto creado: ' + enl.enlace);
+    const m = enl.enlace.match(/^https:\/\/romsaindustrial-obras\.com\/c\/#((HOME-\d{8}-\d{3})-[2-9A-HJ-NP-Z]{4})$/);
+    ok(!!m && m[2] === cot.folio, 'Enlace con el folio + 4 caracteres al azar: ' + enl.enlace);
+    ok(enl.msg === 'Hola Ana Ruiz, te compartimos tu cotización ' + cot.folio + ' de HOME by ROMSA:\nRenovación de Piso Estampado - Color de elección · 45 m²\n\nVéala y descárguela aquí: ' + enl.enlace, 'Mensaje de WhatsApp con el texto de HOME, sin total ni IVA');
     ok(enl.msg.includes(enl.enlace) && !enl.msg.includes('firebasestorage'), 'El mensaje de WhatsApp lleva el enlace corto (no el de firebasestorage)');
     const ed = await leer('enlaces_cotizacion', m[1]);
-    ok(ed && ed.url === res.u.url && ed.folio === cot.folio && ed.cliente === 'Ana Ruiz' && Math.abs(ed.total - cot.granTotal) < 0.01 && ed.m2 === 45 && (await leer('cotizaciones', res.u.cot)).enlaceCliente === enl.enlace, 'Documento del enlace con PDF, folio, cliente, m² y total; la cotización guarda su enlace');
+    ok(ed && ed.url === res.u.url && ed.folio === cot.folio && ed.cliente === 'Ana Ruiz' && ed.direccion === 'Calle Sauce 123, Col. Jardines' && Math.abs(ed.total - cot.granTotal) < 0.01 && ed.m2 === 45 && (await leer('cotizaciones', res.u.cot)).enlaceCliente === enl.enlace, 'Documento del enlace con PDF, folio, cliente, m² y total; la cotización guarda su enlace');
     // Página del cliente: sin sesión, en un contexto aparte, servida como en el dominio
     const srv = require('child_process').spawn('python3', ['-m', 'http.server', '8765', '--bind', '127.0.0.1'], { cwd: path.dirname(HTML), stdio: 'ignore' });
     await new Promise(r => setTimeout(r, 1200));
@@ -169,12 +170,16 @@ async function entrar(p, email){
       const cctx = await contexto(b, true);
       const cp = await cctx.newPage(); const cerr = []; cp.on('pageerror', e => cerr.push(String(e)));
       await cp.goto('http://127.0.0.1:8765/c/#' + m[1].toLowerCase()); await cp.waitForSelector('#ok:not(.oculto), #error:not(.oculto)', { timeout: 15000 }).catch(() => {});
+      const datosPag = await cp.evaluate(() => ({ at: document.getElementById('atencion').textContent, dir: document.getElementById('direccion').textContent, dirVis: !document.getElementById('fila-direccion').classList.contains('oculto'), txt: document.body.innerText }));
+      ok(datosPag.at === 'Ana Ruiz' && datosPag.dir === 'Calle Sauce 123, Col. Jardines' && datosPag.dirVis && /Atención:/.test(datosPag.txt) && /Dirección:/.test(datosPag.txt) && !/IVA/i.test(datosPag.txt) && !/Para Ana/.test(datosPag.txt), 'Página: Atención y Dirección, sin "IVA incluido"');
       const pag = await cp.evaluate(() => ({ ok: !document.getElementById('ok').classList.contains('oculto'), folio: document.getElementById('folio').textContent, titulo: document.getElementById('titulo').textContent, total: document.getElementById('total').textContent, m2: document.getElementById('m2').textContent, pdf: document.getElementById('pdf').href, wa: document.querySelector('.js-wa').href, logo: document.querySelector('.hero img').naturalWidth, sesion: typeof firebase.auth === 'function' ? 'auth' : 'sin auth', ancho: document.documentElement.scrollWidth <= innerWidth + 1 }));
       ok(pag.ok && pag.folio === cot.folio && pag.titulo === 'Renovación de Piso Estampado - Color de elección' && pag.total === '$' + Number(cot.granTotal).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) && pag.m2 === '45 m²', 'Página /c/ sin sesión: folio, concepto, 45 m² y total ' + pag.total);
       ok(pag.pdf === res.u.url && pag.wa.startsWith('https://wa.me/526861754812?text=') && pag.logo > 0 && pag.ancho && cerr.length === 0, 'Botón "Ver y descargar" abre el PDF, "Tengo una pregunta" va al WhatsApp de HOME, logo visible, sin desplazamiento lateral');
       await cp.screenshot({ path: path.join(OUT, 'enlace-cliente.png'), fullPage: true });
       const pdfDesdePagina = await cp.evaluate(async u => { const r = await fetch(u); return { st: r.status, cd: r.headers.get('content-disposition') || '' }; }, pag.pdf);
       ok(pdfDesdePagina.st === 200, 'El PDF se descarga desde la página del cliente (' + pdfDesdePagina.st + ')');
+      await cp.goto('http://127.0.0.1:8765/c/#' + cot.folio); await cp.waitForSelector('#ok:not(.oculto), #error:not(.oculto)', { timeout: 15000 }).catch(() => {});
+      ok(await cp.evaluate(() => !document.getElementById('error').classList.contains('oculto')), 'Solo el folio (sin las 4 letras) no abre la cotización');
       await cp.goto('http://127.0.0.1:8765/c/#NOEXISTE'); await cp.waitForSelector('#error:not(.oculto)', { timeout: 15000 }).catch(() => {});
       ok(await cp.evaluate(() => !document.getElementById('error').classList.contains('oculto')), 'Código que no existe: "No encontramos esta cotización" con botón a WhatsApp de HOME');
       const lista = await cp.evaluate(async () => { try { await firebase.firestore().collection('enlaces_cotizacion').get(); return 'listó'; } catch (e) { return e.code; } });

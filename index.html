@@ -18775,9 +18775,9 @@ function _cotAutoMensajeWa(){
   if(!u) return "";
   const total = _cotTotalesDe(u.cot.partidas, true).total;
   const enlace = u.enlace || u.url;
-  return "Hola " + u.d.nombre + ", le compartimos su cotización " + u.cot.folio + " de HOME by ROMSA:\n"
-    + _recetaDe(u.d.sistema).cot.titulo + " · " + u.d.m2 + " m²\n"
-    + "Total: $" + fmtPeso(total) + " (IVA incluido)"
+  // Texto definido por HOME (sin total ni IVA en el mensaje)
+  return "Hola " + u.d.nombre + ", te compartimos tu cotización " + u.cot.folio + " de HOME by ROMSA:\n"
+    + _recetaDe(u.d.sistema).cot.titulo + " · " + u.d.m2 + " m²"
     + (enlace ? "\n\nVéala y descárguela aquí: " + enlace : "");
 }
 
@@ -18806,10 +18806,14 @@ async function _cotEnlacePublicoOk(codigo){
   }catch(e){ console.warn("[Enlace corto] Lectura pública:", e && (e.code || e.message)); return false; }
 }
 async function _cotAutoCrearEnlace(cot, d, url){
-  const codigo = _cotAutoCodigo();
+  // El código es el folio + 4 caracteres al azar (…/c/#HOME-20261201-013-K7P2):
+  // se lee el folio, pero no se pueden adivinar los de otros clientes
+  // cambiando el número (los folios son consecutivos).
+  const folio = String(cot.folio || "").toUpperCase().replace(/[^A-Z0-9-]/g, "");
+  const codigo = folio ? folio + "-" + _cotAutoCodigo().slice(0, 4) : _cotAutoCodigo();
   await db.collection("enlaces_cotizacion").doc(codigo).set({
     url, folio: cot.folio || "", titulo: (_recetaDe(d.sistema) || {}).cot ? _recetaDe(d.sistema).cot.titulo : "",
-    m2: d.m2, total: _cotTotalesDe(cot.partidas, true).total, cliente: d.nombre,
+    m2: d.m2, total: _cotTotalesDe(cot.partidas, true).total, cliente: d.nombre, direccion: d.direccion || "",
     cotizacionId: cot.id, ts: Date.now(),
     creadoPor: (currentUserProfile && currentUserProfile.email) || (currentUser && currentUser.email) || ""
   });
