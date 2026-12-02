@@ -16844,7 +16844,9 @@ function _pdfCargarScript(win, url){
 // (794 px de ancho, en un iframe oculto) se pasa a imagen con html2canvas y
 // va en su propia página A4 con jsPDF. Una hoja más alta que A4 (página 1
 // con muchos conceptos) se corta entre filas, nunca a media fila.
-async function _pdfGenerarArchivo(docA4, nombre){
+// opciones.paginas (arreglo): si se pasa, recibe cada hoja como canvas
+// reducido a 1000 px de ancho (para mostrarlas en la página del cliente).
+async function _pdfGenerarArchivo(docA4, nombre, opciones){
   if(!window.jspdf) await _pdfCargarScript(window, PDF_LIB_JSPDF);
   const fr = document.createElement("iframe");
   fr.setAttribute("aria-hidden", "true");
@@ -16873,6 +16875,14 @@ async function _pdfGenerarArchivo(docA4, nombre){
         cx.drawImage(canvas, 0, Math.round(y0 * k), canvas.width, Math.round((y1 - y0) * k), 0, 0, canvas.width, Math.round((y1 - y0) * k));
         if(!primera) pdf.addPage();
         pdf.addImage(pag.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 210, 297);
+        if(opciones && Array.isArray(opciones.paginas)){
+          const ch = document.createElement("canvas");
+          ch.width = 1000; ch.height = Math.round(pag.height * 1000 / pag.width);
+          const cc = ch.getContext("2d");
+          cc.imageSmoothingQuality = "high";
+          cc.drawImage(pag, 0, 0, ch.width, ch.height);
+          opciones.paginas.push(ch);
+        }
         primera = false;
       }
     }
@@ -18734,7 +18744,8 @@ async function cotAutoGenerar(){
     _cotAutoUltimo = { cot, costeo, d, archivo: null, url: "" };
     const { html, title } = await _cotHtmlPdf(cot);
     const nombreArchivo = _pdfNombreArchivo("Cotización " + cot.folio + " - " + d.nombre);
-    _cotAutoUltimo.archivo = await _pdfGenerarArchivo(_pdfDocA4(html), nombreArchivo);
+    _cotAutoUltimo.paginas = [];
+    _cotAutoUltimo.archivo = await _pdfGenerarArchivo(_pdfDocA4(html), nombreArchivo, { paginas: _cotAutoUltimo.paginas });
 
     // 4) Enlace para WhatsApp (Firebase Storage)
     _cotAutoProgreso("Subiendo el PDF para el enlace…");
@@ -18745,7 +18756,9 @@ async function cotAutoGenerar(){
       const ruta = "cotizaciones_pdf/" + cot.id + "/cotizacion-" + String(cot.folio || cot.id).replace(/[^\w\-]+/g, "_") + ".pdf";
       const snap = await storage.ref().child(ruta).put(_cotAutoUltimo.archivo, {
         contentType: "application/pdf",
-        contentDisposition: "inline; filename*=UTF-8''" + encodeURIComponent(nombreArchivo)
+        // "attachment": el botón "Descargar PDF" de la página del cliente baja
+        // el archivo sin abrir una pestaña con la dirección de Firebase.
+        contentDisposition: "attachment; filename*=UTF-8''" + encodeURIComponent(nombreArchivo)
       });
       _cotAutoUltimo.url = await snap.ref.getDownloadURL();
       await cotRef.doc(cot.id).set({ pdfUrl: _cotAutoUltimo.url, pdfRuta: ruta, pdfTs: Date.now() }, { merge: true });
@@ -18796,6 +18809,20 @@ function _cotAutoCodigo(){
 function _cotEnlaceBase(){
   return /^https?:/.test(location.protocol) && !/localhost|127\.0\.0\.1/.test(location.hostname) ? location.origin : COT_ENLACE_DOMINIO;
 }
+// Hojas de la cotización como JPEG para verlas dentro de la página /c/ (sin
+// abrir la dirección de Firebase). Van dentro del mismo documento del
+// enlace: se baja la calidad hasta que quepan (Firestore admite 1 MB por
+// documento); si aun así no caben, no se incluyen y la página solo muestra
+// el botón de descarga.
+const COT_ENLACE_MAX_IMG = 850000;
+function _cotAutoPaginasJpg(canvases){
+  if(!Array.isArray(canvases) || !canvases.length) return [];
+  for(const q of [0.78, 0.65, 0.5, 0.38]){
+    const urls = canvases.map(c => c.toDataURL("image/jpeg", q));
+    if(urls.reduce((t, u) => t + u.length, 0) <= COT_ENLACE_MAX_IMG) return urls;
+  }
+  return [];
+}
 // Lee el enlace como lo leería el cliente: otra instancia de Firebase, sin sesión
 async function _cotEnlacePublicoOk(codigo){
   try{
@@ -18814,6 +18841,7 @@ async function _cotAutoCrearEnlace(cot, d, url){
   await db.collection("enlaces_cotizacion").doc(codigo).set({
     url, folio: cot.folio || "", titulo: (_recetaDe(d.sistema) || {}).cot ? _recetaDe(d.sistema).cot.titulo : "",
     m2: d.m2, total: _cotTotalesDe(cot.partidas, true).total, cliente: d.nombre, direccion: d.direccion || "",
+    paginas: _cotAutoPaginasJpg(_cotAutoUltimo && _cotAutoUltimo.paginas),
     cotizacionId: cot.id, ts: Date.now(),
     creadoPor: (currentUserProfile && currentUserProfile.email) || (currentUser && currentUser.email) || ""
   });
