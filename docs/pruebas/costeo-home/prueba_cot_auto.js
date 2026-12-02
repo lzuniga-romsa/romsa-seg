@@ -157,8 +157,8 @@ async function entrar(p, email){
   if (SIN_REGLA) {
     ok(!enl.enlace && /enlace largo/.test(enl.aviso) && enl.msg.includes(res.u.url) && /enlace largo/.test(enl.txt), 'Sin la regla publicada: se manda el enlace largo y se avisa (nunca un enlace roto)');
   } else {
-    const m = enl.enlace.match(/^https:\/\/romsaindustrial-obras\.com\/c\/#(HOME-\d{8}-\d{3})$/);
-    ok(!!m && m[1] === cot.folio, 'Enlace con el folio de la cotización: ' + enl.enlace);
+    const m = enl.enlace.match(/^https:\/\/romsaindustrial-obras\.com\/c\/#((HOME-\d{8}-\d{3})-[2-9A-HJ-NP-Z]{4})$/);
+    ok(!!m && m[2] === cot.folio, 'Enlace con el folio + 4 caracteres al azar: ' + enl.enlace);
     ok(enl.msg === 'Hola Ana Ruiz, te compartimos tu cotización ' + cot.folio + ' de HOME by ROMSA:\nRenovación de Piso Estampado - Color de elección · 45 m²\n\nVéala y descárguela aquí: ' + enl.enlace, 'Mensaje de WhatsApp con el texto de HOME, sin total ni IVA');
     ok(enl.msg.includes(enl.enlace) && !enl.msg.includes('firebasestorage'), 'El mensaje de WhatsApp lleva el enlace corto (no el de firebasestorage)');
     const ed = await leer('enlaces_cotizacion', m[1]);
@@ -178,6 +178,8 @@ async function entrar(p, email){
       await cp.screenshot({ path: path.join(OUT, 'enlace-cliente.png'), fullPage: true });
       const pdfDesdePagina = await cp.evaluate(async u => { const r = await fetch(u); return { st: r.status, cd: r.headers.get('content-disposition') || '' }; }, pag.pdf);
       ok(pdfDesdePagina.st === 200, 'El PDF se descarga desde la página del cliente (' + pdfDesdePagina.st + ')');
+      await cp.goto('http://127.0.0.1:8765/c/#' + cot.folio); await cp.waitForSelector('#ok:not(.oculto), #error:not(.oculto)', { timeout: 15000 }).catch(() => {});
+      ok(await cp.evaluate(() => !document.getElementById('error').classList.contains('oculto')), 'Solo el folio (sin las 4 letras) no abre la cotización');
       await cp.goto('http://127.0.0.1:8765/c/#NOEXISTE'); await cp.waitForSelector('#error:not(.oculto)', { timeout: 15000 }).catch(() => {});
       ok(await cp.evaluate(() => !document.getElementById('error').classList.contains('oculto')), 'Código que no existe: "No encontramos esta cotización" con botón a WhatsApp de HOME');
       const lista = await cp.evaluate(async () => { try { await firebase.firestore().collection('enlaces_cotizacion').get(); return 'listó'; } catch (e) { return e.code; } });

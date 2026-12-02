@@ -18806,10 +18806,11 @@ async function _cotEnlacePublicoOk(codigo){
   }catch(e){ console.warn("[Enlace corto] Lectura pública:", e && (e.code || e.message)); return false; }
 }
 async function _cotAutoCrearEnlace(cot, d, url){
-  // El código es el folio de la cotización (romsaindustrial-obras.com/c/#HOME-…).
-  // Decisión de HOME: los folios son consecutivos, así que quien tenga uno
-  // puede probar otros; si se quiere evitar, volver a un sufijo al azar.
-  const codigo = String(cot.folio || "").toUpperCase().replace(/[^A-Z0-9-]/g, "") || _cotAutoCodigo();
+  // El código es el folio + 4 caracteres al azar (…/c/#HOME-20261201-013-K7P2):
+  // se lee el folio, pero no se pueden adivinar los de otros clientes
+  // cambiando el número (los folios son consecutivos).
+  const folio = String(cot.folio || "").toUpperCase().replace(/[^A-Z0-9-]/g, "");
+  const codigo = folio ? folio + "-" + _cotAutoCodigo().slice(0, 4) : _cotAutoCodigo();
   await db.collection("enlaces_cotizacion").doc(codigo).set({
     url, folio: cot.folio || "", titulo: (_recetaDe(d.sistema) || {}).cot ? _recetaDe(d.sistema).cot.titulo : "",
     m2: d.m2, total: _cotTotalesDe(cot.partidas, true).total, cliente: d.nombre, direccion: d.direccion || "",
