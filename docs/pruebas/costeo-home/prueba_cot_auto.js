@@ -192,6 +192,27 @@ async function entrar(p, email){
     } finally { srv.kill(); }
   }
 
+  // ═══ Conceptos nuevos: Grind and Seal y Renovación de brillo ═══
+  const DESC_POLI = 'Aplicación de poliuretano transparente a 2 capas; resistente a rayos UV y exterior.\n\n- Incluye preparación de superficie, limpieza y todo lo necesario para su correcta ejecución.';
+  await p.evaluate(() => { selectModule('cotizaciones'); showCotSubtab('auto', document.getElementById('cot-subtab-btn-auto')); });
+  await p.waitForTimeout(300);
+  ok(await p.evaluate(() => [...document.querySelectorAll('#ca-sistema .ca-op')].map(b => b.getAttribute('data-v')).join('|')) === [BRILLO, COLOR, 'Sistema Grind and Seal - Brillo', 'Renovación de brillo - Poliuretano clear'].join('|'), 'Formulario: 4 sistemas (Piso estampado Brillo y Color, Grind and Seal, Renovación de brillo)');
+  for (const sis of ['Sistema Grind and Seal - Brillo', 'Renovación de brillo - Poliuretano clear']) {
+    await llenar(sis, 68, 'no', 'baja');
+    const nn = await nums();
+    const easyN = nn.s ? null : null;
+    const lin = await p.evaluate(() => _cotAutoNumeros(_cotAutoDatos()).s.partidas.map(x => x.descripcion + '|' + x.cantidad + '|' + x.costoUnit + '|' + x.precioUnit));
+    ok(nn.costo === 15916 && nn.precio === 28244.8 && nn.m2 === 415.36 && lin.some(l => l.startsWith('EASY CLEAR GALON|3|1204|2167.2')) && lin.some(l => /POLIURETANO 2 MANOS - PISO ESTAMPADO\|68\|135\|270/.test(l)), sis + ': misma receta que piso estampado con Easy Clear (68 m² → costo $15,916, precio $28,244.80)');
+    await p.click('#ca-rep .ca-op[data-v="2"]'); await p.click('#ca-prep .ca-op[data-v="detallada"]');
+    const n3 = await nums();
+    ok(n3.rs && n3.rs.cantidad === 2 && n3.mo.costoUnit === 150 && n3.mo.precioUnit === 285, sis + ': las 2 preguntas aplican igual (Rapid Set y MO $150 / $285)');
+  }
+  await llenar('Sistema Grind and Seal - Brillo', 30, 'no', 'baja', 'Cliente Grind', { tel: '6861112233' });
+  await p.click('#ca-btn-generar');
+  await p.waitForFunction(() => /Cotización HOME-|No se completó/.test(document.getElementById('ca-resultado').textContent), null, { timeout: 60000 }).catch(() => {});
+  const gs = await p.evaluate(async () => { const c = (await db.collection('cotizaciones').doc(_cotAutoUltimo.cot.id).get({ source: 'server' })).data(); return { s: c.partidas[0].servicio, d: c.partidas[0].desc, q: c.partidas[0].qty, msg: _cotAutoMensajeWa() }; });
+  ok(gs.s === 'Sistema Grind and Seal - Brillo' && gs.d === DESC_POLI && gs.q === 30 && gs.msg.includes('Sistema Grind and Seal - Brillo · 30 m²'), 'Generar Grind and Seal: cotización con su título y descripción, y el mensaje de WhatsApp lo nombra');
+
   // ═══ Flujo manual desde costeo: mismo título y descripción ═══
   await p.evaluate(async () => { selectModule('costeo'); nuevoCosteo(); await new Promise(r => setTimeout(r, 300)); cambiarModalidadCosteo('home');
     const set = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input')); };
