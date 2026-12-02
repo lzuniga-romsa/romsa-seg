@@ -33,6 +33,8 @@
   .eyebrow{ font-size:11px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:var(--azul); }
   h1{ font-size:21px; line-height:1.25; margin:6px 0 4px; color:var(--navy); font-weight:800; }
   .cliente{ font-size:14px; color:var(--tx2); margin:0 0 16px; }
+  .datos{ font-size:14px; color:var(--tx2); line-height:1.55; margin:2px 0 16px; }
+  .datos strong{ color:var(--navy); font-weight:600; }
   .fila{ display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:10px 0; border-top:1px solid var(--linea); font-size:14px; color:var(--tx2); }
   .fila strong{ color:var(--navy); font-weight:700; text-align:right; }
   .total{ border-top:2px solid var(--navy); margin-top:4px; padding-top:14px; }
@@ -59,9 +61,12 @@
     <section id="ok" class="oculto">
       <div class="eyebrow">Cotización <span id="folio"></span></div>
       <h1 id="titulo"></h1>
-      <p class="cliente" id="cliente"></p>
+      <div class="datos">
+        <div><span>Atención:</span> <strong id="atencion"></strong></div>
+        <div id="fila-direccion" class="oculto"><span>Dirección:</span> <strong id="direccion"></strong></div>
+      </div>
       <div class="fila"><span>Superficie</span><strong id="m2"></strong></div>
-      <div class="fila total"><span>Total</span><strong><span id="total"></span><small>IVA incluido · MXN</small></strong></div>
+      <div class="fila total"><span>Total</span><strong><span id="total"></span></strong></div>
       <a id="pdf" class="btn btn-pdf" href="#" target="_blank" rel="noopener">📄 Ver y descargar cotización (PDF)</a>
       <a class="btn btn-wa js-wa" href="#" target="_blank" rel="noopener">💬 Tengo una pregunta</a>
       <p class="nota">Precio cerrado — sin cambios · Supervisión profesional durante la obra</p>
@@ -94,7 +99,7 @@
   var $ = function(id){ return document.getElementById(id); };
   // Otro código en la misma pestaña: cargar de nuevo
   window.addEventListener("hashchange", function(){ location.reload(); });
-  var codigo = (location.hash || "").replace(/^#/, "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  var codigo = (location.hash || "").replace(/^#/, "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");   // folio (HOME-AAAAMMDD-NNN) o código
   var peso = function(n){ return "$" + Number(n || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   function wa(texto){
     Array.prototype.forEach.call(document.querySelectorAll(".js-wa"), function(a){
@@ -114,7 +119,8 @@
       if(!d.url){ error(); return; }
       $("folio").textContent = d.folio || "";
       $("titulo").textContent = d.titulo || "Cotización";
-      $("cliente").textContent = d.cliente ? "Para " + d.cliente : "";
+      $("atencion").textContent = d.cliente || "—";
+      if(d.direccion){ $("direccion").textContent = d.direccion; $("fila-direccion").classList.remove("oculto"); }
       $("m2").textContent = d.m2 ? (Number(d.m2).toLocaleString("es-MX") + " m²") : "—";
       $("total").textContent = peso(d.total);
       $("pdf").href = d.url;

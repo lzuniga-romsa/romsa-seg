@@ -18775,9 +18775,9 @@ function _cotAutoMensajeWa(){
   if(!u) return "";
   const total = _cotTotalesDe(u.cot.partidas, true).total;
   const enlace = u.enlace || u.url;
-  return "Hola " + u.d.nombre + ", le compartimos su cotización " + u.cot.folio + " de HOME by ROMSA:\n"
-    + _recetaDe(u.d.sistema).cot.titulo + " · " + u.d.m2 + " m²\n"
-    + "Total: $" + fmtPeso(total) + " (IVA incluido)"
+  // Texto definido por HOME (sin total ni IVA en el mensaje)
+  return "Hola " + u.d.nombre + ", te compartimos tu cotización " + u.cot.folio + " de HOME by ROMSA:\n"
+    + _recetaDe(u.d.sistema).cot.titulo + " · " + u.d.m2 + " m²"
     + (enlace ? "\n\nVéala y descárguela aquí: " + enlace : "");
 }
 
@@ -18806,10 +18806,13 @@ async function _cotEnlacePublicoOk(codigo){
   }catch(e){ console.warn("[Enlace corto] Lectura pública:", e && (e.code || e.message)); return false; }
 }
 async function _cotAutoCrearEnlace(cot, d, url){
-  const codigo = _cotAutoCodigo();
+  // El código es el folio de la cotización (romsaindustrial-obras.com/c/#HOME-…).
+  // Decisión de HOME: los folios son consecutivos, así que quien tenga uno
+  // puede probar otros; si se quiere evitar, volver a un sufijo al azar.
+  const codigo = String(cot.folio || "").toUpperCase().replace(/[^A-Z0-9-]/g, "") || _cotAutoCodigo();
   await db.collection("enlaces_cotizacion").doc(codigo).set({
     url, folio: cot.folio || "", titulo: (_recetaDe(d.sistema) || {}).cot ? _recetaDe(d.sistema).cot.titulo : "",
-    m2: d.m2, total: _cotTotalesDe(cot.partidas, true).total, cliente: d.nombre,
+    m2: d.m2, total: _cotTotalesDe(cot.partidas, true).total, cliente: d.nombre, direccion: d.direccion || "",
     cotizacionId: cot.id, ts: Date.now(),
     creadoPor: (currentUserProfile && currentUserProfile.email) || (currentUser && currentUser.email) || ""
   });
