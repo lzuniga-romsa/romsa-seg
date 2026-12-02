@@ -1830,6 +1830,23 @@ body.in-plantrabajo #app, body.in-leadshome #app{
 .ca-res-fila{display:flex;gap:8px;}
 .ca-res-fila>*{flex:1;}
 .ca-nota{font-size:11px;color:var(--tx2);line-height:1.45;margin-top:8px;}
+.ca-bloq{opacity:.45;pointer-events:none;}
+.ca-cos{background:#fff;border:1px solid var(--g1);border-radius:16px;padding:14px;margin-top:14px;}
+.ca-cos-tit{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px;font-weight:800;color:var(--navy);margin-bottom:10px;}
+.ca-cos-tit span{font-size:11px;font-weight:600;color:var(--tx2);}
+.ca-cos-linea{border:1px solid var(--g1);border-radius:12px;padding:10px;margin-bottom:9px;background:#FAFBFD;}
+.ca-cos-fila1{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;}
+.ca-cos-tipo{font-size:11px;font-weight:700;color:var(--navy);border:1px solid var(--g1);border-radius:8px;padding:5px 6px;background:#fff;font-family:var(--font);}
+.ca-cos-x{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.25);color:#EF4444;border-radius:8px;width:32px;height:30px;cursor:pointer;font-size:13px;}
+.ca-cos-desc{font-size:14px!important;padding:9px 11px!important;margin-bottom:6px;}
+.ca-cos-nums{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;}
+.ca-cos-nums label{display:flex;flex-direction:column;gap:3px;font-size:10px;font-weight:700;color:var(--tx2);min-width:0;}
+.ca-cos-nums .ca-input{font-size:15px;padding:9px 8px;text-align:right;}
+.ca-cos-calc{font-size:11px;color:var(--tx2);margin-top:6px;line-height:1.4;}
+.ca-cos-calc strong{color:var(--navy);}
+.ca-cos-tot{background:#F5F8FD;border:1px solid #D6E2F3;border-radius:12px;padding:10px 12px;margin-top:10px;}
+.ca-cos-aplicar{background:#059669;color:#fff;}
+.ca-cos-aplicar:disabled{background:#A7F3D0;color:#065F46;cursor:default;}
 </style>
 </head>
 <body>
@@ -18754,6 +18771,7 @@ async function cotAutoGenerar(){
     const nombreArchivo = _pdfNombreArchivo("Cotización " + cot.folio + " - " + d.nombre);
     _cotAutoUltimo.paginas = [];
     _cotAutoUltimo.archivo = await _pdfGenerarArchivo(_pdfDocA4(html), nombreArchivo, { paginas: _cotAutoUltimo.paginas });
+    _cotAutoUltimo.nombreArchivo = nombreArchivo;
 
     // 4) Enlace para WhatsApp (Firebase Storage)
     _cotAutoProgreso("Subiendo el PDF para el enlace…");
@@ -18769,6 +18787,7 @@ async function cotAutoGenerar(){
         contentDisposition: "attachment; filename*=UTF-8''" + encodeURIComponent(nombreArchivo)
       });
       _cotAutoUltimo.url = await snap.ref.getDownloadURL();
+      _cotAutoUltimo.ruta = ruta;
       await cotRef.doc(cot.id).set({ pdfUrl: _cotAutoUltimo.url, pdfRuta: ruta, pdfTs: Date.now() }, { merge: true });
     }catch(e){
       console.warn("[Cotización automática] No se pudo subir el PDF:", e);
@@ -18858,6 +18877,7 @@ async function _cotAutoCrearEnlace(cot, d, url){
     return "";
   }
   const enlace = _cotEnlaceBase() + "/c/#" + codigo;
+  if(_cotAutoUltimo) _cotAutoUltimo.codigo = codigo;
   try{ await cotRef.doc(cot.id).set({ enlaceCliente: enlace, enlaceCodigo: codigo }, { merge: true }); }catch(e){}
   return enlace;
 }
@@ -18883,8 +18903,177 @@ function _cotAutoRenderResultado(){
       + '<button type="button" class="ca-res-btn ca-res-sec" onclick="cotAutoAbrir()">✏️ Abrir cotización</button>'
     + '</div>'
     + '<button type="button" class="ca-res-btn ca-res-sec" onclick="cotAutoNueva()">＋ Nueva cotización automática</button>'
-  + '</div>';
+  + '</div>'
+  + '<div id="ca-cos" class="ca-cos"></div>';
+  if(!u.sis) u.sis = JSON.parse(JSON.stringify(u.costeo.sistemas[0]));
+  _cotAutoRenderCosteo();
+  _cotAutoMarcarPendiente(!!u.pendiente);
 }
+
+// ── Costeo editable debajo del resultado ─────────────────────
+// Antes de enviar: ajustar materiales, cantidades, costos y % de utilidad.
+// "Aplicar cambios" guarda el costeo, actualiza el precio de la cotización,
+// rehace el PDF y la página del enlace (mismo enlace). Mientras haya cambios
+// sin aplicar no se puede enviar (para no mandar una cotización vieja).
+function _cotAutoNum(v){ const n = parseFloat(String(v == null ? "" : v).replace(/,/g, "")); return isFinite(n) ? n : 0; }
+function _cotAutoTag(t){ return t === "mo" ? "MO" : (t === "material" ? "MAT" : "IND"); }
+function _cotAutoRenderCosteo(){
+  const u = _cotAutoUltimo, el = document.getElementById("ca-cos");
+  if(!u || !el || !u.sis) return;
+  const opsCat = (_costeoMateriales || []).map(m => '<option value="' + escapeHtml(m.nombre) + '"></option>').join("")
+    + (_costeoMO || []).map(m => '<option value="' + escapeHtml(m.nombre) + '"></option>').join("");
+  const tipos = [["material","Material"],["mo","Mano de obra"],["indirecto","Indirecto"]];
+  el.innerHTML = '<div class="ca-cos-tit">🧮 Costeo ' + escapeHtml(u.costeo.folio) + '<span>Ajusta antes de enviar</span></div>'
+    + u.sis.partidas.map((p, i) => '<div class="ca-cos-linea" data-i="' + i + '">'
+      + '<div class="ca-cos-fila1">'
+        + '<select class="ca-cos-tipo" onchange="cotAutoCosteoCampo(' + i + ',\'tipo\',this.value)">' + tipos.map(([v, t]) => '<option value="' + v + '"' + (p.tipo === v ? ' selected' : '') + '>' + _cotAutoTag(v) + ' · ' + t + '</option>').join("") + '</select>'
+        + '<button type="button" class="ca-cos-x" title="Quitar línea" onclick="cotAutoCosteoQuitar(' + i + ')">✕</button>'
+      + '</div>'
+      + '<input class="ca-input ca-cos-desc" list="ca-cos-cat" value="' + escapeHtml(p.descripcion || "") + '" placeholder="Material o concepto" onchange="cotAutoCosteoCampo(' + i + ',\'descripcion\',this.value)">'
+      + '<div class="ca-cos-nums">'
+        + '<label><span>Cant.</span><input class="ca-input" inputmode="decimal" value="' + _ceNum(p.cantidad) + '" oninput="cotAutoCosteoCampo(' + i + ',\'cantidad\',this.value)"></label>'
+        + '<label><span>Costo $</span><input class="ca-input" inputmode="decimal" value="' + _ceNum(p.costoUnit) + '" oninput="cotAutoCosteoCampo(' + i + ',\'costoUnit\',this.value)"></label>'
+        + '<label><span>% Util.</span><input class="ca-input" inputmode="decimal" value="' + _ceNum(p.utilPct) + '" oninput="cotAutoCosteoCampo(' + i + ',\'utilPct\',this.value)"></label>'
+      + '</div>'
+      + '<div class="ca-cos-calc" data-calc="' + i + '"></div>'
+    + '</div>').join("")
+    + '<datalist id="ca-cos-cat">' + opsCat + '</datalist>'
+    + '<button type="button" class="ca-res-btn ca-res-sec" onclick="cotAutoCosteoAgregar()">＋ Agregar línea</button>'
+    + '<div class="ca-cos-tot" id="ca-cos-tot"></div>'
+    + '<button type="button" id="ca-cos-aplicar" class="ca-res-btn ca-cos-aplicar" onclick="cotAutoAplicarCosteo()">✅ Aplicar cambios a la cotización</button>'
+    + '<div id="ca-cos-estado" class="ca-nota"></div>';
+  _cotAutoCosteoCalc();
+}
+// Recalcula importes y totales sin repintar los campos (no se pierde el foco)
+function _cotAutoCosteoCalc(){
+  const u = _cotAutoUltimo;
+  if(!u || !u.sis) return;
+  u.sis.partidas.forEach((p, i) => {
+    const c = document.querySelector('#ca-cos [data-calc="' + i + '"]');
+    if(c) c.innerHTML = 'Precio $' + fmtPeso(p.precioUnit || 0) + ' · Costo total $' + fmtPeso((p.cantidad || 0) * (p.costoUnit || 0)) + ' · <strong>Precio total $' + fmtPeso((p.cantidad || 0) * (p.precioUnit || 0)) + '</strong>';
+  });
+  const t = _calcSistema(u.sis), m2 = u.d.m2 || 0;
+  const precioM2 = m2 > 0 ? Math.round(t.precio / m2 * 100) / 100 : 0;
+  const partida = { qty: m2, precio: precioM2 };
+  const margen = t.precio > 0 ? t.utilidad / t.precio * 100 : 0;
+  const el = document.getElementById("ca-cos-tot");
+  if(el) el.innerHTML = '<div class="ca-prev-fila"><span>Costo</span><strong>$' + fmtPeso(t.costo) + '</strong></div>'
+    + '<div class="ca-prev-fila"><span>Precio (sin IVA)</span><strong>$' + fmtPeso(t.precio) + '</strong></div>'
+    + '<div class="ca-prev-fila"><span>Utilidad</span><strong>$' + fmtPeso(t.utilidad) + ' · ' + margen.toFixed(1) + '%</strong></div>'
+    + '<div class="ca-prev-fila"><span>Precio por m² al cliente</span><strong>$' + fmtPeso(_cotPrecioMostrado(partida, true)) + '</strong></div>'
+    + '<div class="ca-prev-fila" style="align-items:baseline;"><span>Total al cliente</span><span class="ca-prev-total">$' + fmtPeso(_cotTotalesDe([partida], true).total) + '</span></div>';
+}
+function cotAutoCosteoCampo(i, campo, valor){
+  const u = _cotAutoUltimo, p = u && u.sis && u.sis.partidas[i];
+  if(!p) return;
+  if(campo === "descripcion"){
+    p.descripcion = String(valor || "").trim();
+    // Elegido del catálogo: trae su costo, tipo y % sugerido
+    const k = _recetaSinAcentos(p.descripcion);
+    const mat = (_costeoMateriales || []).find(m => _recetaSinAcentos(m.nombre) === k);
+    const mo = !mat && (_costeoMO || []).find(m => _recetaSinAcentos(m.nombre) === k);
+    if(mat){ p.tipo = "material"; p.matId = mat.id; p.costoUnit = mat.precio || 0; delete p.custom; }
+    else if(mo){ p.tipo = "mo"; p.moId = mo.id; p.costoUnit = mo.costoPorUnidad || 0; if(mo.utilSug) p.utilPct = mo.utilSug; }
+    if(mat || mo){ p.precioUnit = Math.round(p.costoUnit * (1 + (p.utilPct || 0) / 100) * 100) / 100; _cotAutoRenderCosteo(); }
+  } else if(campo === "tipo"){
+    p.tipo = valor;
+  } else {
+    p[campo] = _cotAutoNum(valor);
+    if(campo === "costoUnit" || campo === "utilPct") p.precioUnit = Math.round((p.costoUnit || 0) * (1 + (p.utilPct || 0) / 100) * 100) / 100;
+  }
+  _cotAutoCosteoCalc();
+  _cotAutoMarcarPendiente(true);
+}
+function cotAutoCosteoQuitar(i){
+  const u = _cotAutoUltimo;
+  if(!u || !u.sis || !u.sis.partidas[i]) return;
+  if(!confirm("¿Quitar \"" + (u.sis.partidas[i].descripcion || "esta línea") + "\" del costeo?")) return;
+  u.sis.partidas.splice(i, 1);
+  _cotAutoRenderCosteo();
+  _cotAutoMarcarPendiente(true);
+}
+function cotAutoCosteoAgregar(){
+  const u = _cotAutoUltimo;
+  if(!u || !u.sis) return;
+  u.sis.partidas.push({ tipo: "material", matId: "cotauto_" + Date.now(), rendIdx: -1, rendNota: "", descripcion: "", cantidad: 1, costoUnit: 0, precioUnit: 0, utilPct: 80, autoCalc: false, custom: true });
+  _cotAutoRenderCosteo();
+  _cotAutoMarcarPendiente(true);
+  const ins = document.querySelectorAll("#ca-cos .ca-cos-desc");
+  if(ins.length) ins[ins.length - 1].focus();
+}
+// Con cambios sin aplicar: WhatsApp y Compartir quedan bloqueados
+function _cotAutoMarcarPendiente(pend){
+  const u = _cotAutoUltimo;
+  if(u) u.pendiente = pend;
+  document.querySelectorAll("#ca-resultado .ca-res-wa, #ca-resultado .ca-res-share").forEach(b => b.classList.toggle("ca-bloq", pend));
+  const av = document.getElementById("ca-res-pend");
+  if(pend && !av){
+    const ref = document.getElementById("ca-res-wa");
+    if(ref) ref.insertAdjacentHTML("beforebegin", '<div id="ca-res-pend" class="ca-aviso">✏️ Cambiaste el costeo: toca <strong>Aplicar cambios a la cotización</strong> (abajo) antes de enviar.</div>');
+  } else if(!pend && av) av.remove();
+  const ap = document.getElementById("ca-cos-aplicar");
+  if(ap) ap.disabled = !pend;
+}
+
+async function cotAutoAplicarCosteo(){
+  const u = _cotAutoUltimo;
+  if(!u || !u.sis || !u.pendiente) return;
+  if(u.sis.partidas.some(p => !String(p.descripcion || "").trim())){ showToast("⚠️ Hay una línea sin descripción"); return; }
+  const ap = document.getElementById("ca-cos-aplicar"), est = document.getElementById("ca-cos-estado");
+  const paso = t => { if(est) est.textContent = "⏳ " + t; };
+  if(ap) ap.disabled = true;
+  try{
+    // 1) Costeo
+    paso("Guardando el costeo…");
+    const m2 = u.d.m2 || 0;
+    const t = _calcSistema(u.sis);
+    const precioM2 = m2 > 0 ? Math.round(t.precio / m2 * 100) / 100 : 0;
+    const sis = JSON.parse(JSON.stringify(u.sis));
+    sis.syncPrecioUnit = precioM2; sis.syncPrecioCalcBase = precioM2; sis.syncAjusteManual = false;
+    u.costeo.sistemas[0] = sis;
+    _costeoRecalcularTotales(u.costeo);
+    u.costeo.ts = Date.now();
+    await costeoCosteosRef.doc(u.costeo.id).set(_sanitizarParaFirestore(u.costeo), { merge: true });
+    u.sis = JSON.parse(JSON.stringify(sis));
+    // 2) Cotización: mismo concepto y m², precio nuevo (sin IVA; HOME suma 8%)
+    paso("Actualizando la cotización…");
+    const cot = u.cot;
+    cot.partidas[0].precio = precioM2;
+    cot.partidas[0].syncPrecioUnit = precioM2;
+    const tt = _cotTotalesDe(cot.partidas, true);
+    cot.subtotal = tt.sub; cot.iva = tt.iva; cot.granTotal = tt.total; cot.ts = Date.now();
+    await cotRef.doc(cot.id).set(_sanitizarParaFirestore({ partidas: cot.partidas, subtotal: cot.subtotal, iva: cot.iva, granTotal: cot.granTotal, ts: cot.ts,
+      editadoPorUid: (currentUser && currentUser.uid) || "", editadoPor: (currentUserProfile && currentUserProfile.nombre) || "" }), { merge: true });
+    // 3) PDF y página del enlace (mismo enlace)
+    paso("Rehaciendo el PDF…");
+    const { html } = await _cotHtmlPdf(cot);
+    u.paginas = [];
+    u.archivo = await _pdfGenerarArchivo(_pdfDocA4(html), u.nombreArchivo || _pdfNombreArchivo("Cotización " + cot.folio + " - " + u.d.nombre), { paginas: u.paginas });
+    if(u.ruta && storage){
+      paso("Subiendo el PDF…");
+      const snap = await storage.ref().child(u.ruta).put(u.archivo, { contentType: "application/pdf",
+        contentDisposition: "attachment; filename*=UTF-8''" + encodeURIComponent(u.archivo.name) });
+      u.url = await snap.ref.getDownloadURL();
+      await cotRef.doc(cot.id).set({ pdfUrl: u.url, pdfTs: Date.now() }, { merge: true });
+      if(u.codigo){
+        await db.collection("enlaces_cotizacion").doc(u.codigo).set({ url: u.url, total: cot.granTotal, paginas: _cotAutoPaginasJpg(u.paginas), ts: Date.now() }, { merge: true });
+      }
+    }
+    u.pendiente = false;
+    _cotAutoRenderResultado();
+    const e2 = document.getElementById("ca-cos-estado");
+    if(e2) e2.textContent = "✅ Cotización, PDF y enlace actualizados — ya puedes enviarla.";
+    showToast("✅ Cotización actualizada con el costeo");
+  }catch(e){
+    console.error("[Cotización automática] Aplicar costeo:", e);
+    if(est) est.textContent = "⚠️ No se aplicaron todos los cambios: " + (e.message || e);
+    if(ap) ap.disabled = false;
+  }
+}
+window.cotAutoCosteoCampo = cotAutoCosteoCampo;
+window.cotAutoCosteoQuitar = cotAutoCosteoQuitar;
+window.cotAutoCosteoAgregar = cotAutoCosteoAgregar;
+window.cotAutoAplicarCosteo = cotAutoAplicarCosteo;
 
 function _cotAutoActualizarWa(){
   const a = document.getElementById("ca-res-wa");

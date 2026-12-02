@@ -192,6 +192,42 @@ async function entrar(p, email){
     } finally { srv.kill(); }
   }
 
+  // ═══ Costeo editable antes de enviar ═══
+  ok(await p.evaluate(() => document.querySelectorAll('#ca-cos .ca-cos-linea').length) === 6, 'Debajo del resultado aparece el costeo con sus 6 líneas (5 de la receta + Rapid Set)');
+  const linea = async (desc) => p.evaluate(d => [...document.querySelectorAll('#ca-cos .ca-cos-linea')].findIndex(l => l.querySelector('.ca-cos-desc').value === d), desc);
+  const iEasy = await linea('EASY COLOR GALON');
+  const sel = (i, k) => '#ca-cos .ca-cos-linea[data-i="' + i + '"] .ca-cos-nums input:nth-of-type(1)';
+  const campo = (i, n) => '#ca-cos .ca-cos-linea[data-i="' + i + '"] .ca-cos-nums label:nth-child(' + n + ') input';
+  await p.fill(campo(iEasy, 3), '100'); await p.fill(campo(iEasy, 1), '3');
+  const bloq = await p.evaluate(() => ({ wa: document.getElementById('ca-res-wa').classList.contains('ca-bloq'), sh: document.querySelector('#ca-resultado .ca-res-share').classList.contains('ca-bloq'), aviso: !!document.getElementById('ca-res-pend'), ap: document.getElementById('ca-cos-aplicar').disabled }));
+  ok(bloq.wa && bloq.sh && bloq.aviso && !bloq.ap, 'Al cambiar el costeo: WhatsApp y Compartir se bloquean con aviso hasta aplicar');
+  await p.evaluate(() => cotAutoCosteoAgregar());
+  const iNueva = await p.evaluate(() => document.querySelectorAll('#ca-cos .ca-cos-linea').length - 1);
+  await p.fill('#ca-cos .ca-cos-linea[data-i="' + iNueva + '"] .ca-cos-desc', 'Sellador extra'); await p.dispatchEvent('#ca-cos .ca-cos-linea[data-i="' + iNueva + '"] .ca-cos-desc', 'change');
+  await p.fill(campo(iNueva, 1), '2'); await p.fill(campo(iNueva, 2), '100'); await p.fill(campo(iNueva, 3), '50');
+  const iRs = await linea('RAPID SET (reparación de concreto)');
+  await p.evaluate(i => cotAutoCosteoQuitar(i), iRs);
+  const modelo = await p.evaluate(() => { const t = _calcSistema(_cotAutoUltimo.sis); return { costo: t.costo, precio: t.precio, n: _cotAutoUltimo.sis.partidas.length, easy: _cotAutoUltimo.sis.partidas.find(x => x.descripcion === 'EASY COLOR GALON'), totTxt: document.getElementById('ca-cos-tot').textContent }; });
+  ok(modelo.n === 6 && modelo.easy.cantidad === 3 && modelo.easy.utilPct === 100 && modelo.easy.precioUnit === 2408 && /Total al cliente/.test(modelo.totTxt), 'Editar: Easy a 3 galones y 100% ($2,408), línea nueva agregada, Rapid Set quitado; totales en vivo');
+  const urlAntes = await p.evaluate(() => _cotAutoUltimo.url);
+  await p.click('#ca-cos-aplicar');
+  await p.waitForFunction(() => /actualizados|No se aplicaron/.test((document.getElementById('ca-cos-estado') || {}).textContent || ''), null, { timeout: 60000 }).catch(() => {});
+  const precioM2 = Math.round(modelo.precio / 45 * 100) / 100;
+  const cos2 = await leer('costeos', res.u.costeo), cot2 = await leer('cotizaciones', res.u.cot);
+  ok(Math.abs(cos2.costoTotal - modelo.costo) < 0.01 && Math.abs(cos2.precioTotal - modelo.precio) < 0.01 && cos2.sistemas[0].partidas.some(x => x.descripcion === 'Sellador extra' && x.cantidad === 2) && !cos2.sistemas[0].partidas.some(x => /RAPID SET/.test(x.descripcion)), 'Aplicar: el costeo se guarda con los cambios (costo $' + cos2.costoTotal + ')');
+  ok(cot2.partidas[0].precio === precioM2 && cot2.partidas[0].qty === 45 && Math.abs(cot2.granTotal - _x(precioM2)) < 0.01 && cot2.partidas[0].servicio === 'Renovación de Piso Estampado - Color de elección', 'La cotización toma el precio nuevo ($' + precioM2 + '/m² sin IVA; gran total $' + cot2.granTotal + ')');
+  function _x(pm){ return 45 * Math.round(pm * 1.08 * 100) / 100; }
+  const desp = await p.evaluate(() => ({ wa: document.getElementById('ca-res-wa').classList.contains('ca-bloq'), url: _cotAutoUltimo.url, total: document.querySelector('.ca-res-total').textContent, est: document.getElementById('ca-cos-estado').textContent, msg: _cotAutoMensajeWa(), enlace: _cotAutoUltimo.enlace }));
+  ok(!desp.wa && /actualizados/.test(desp.est) && desp.total.replace(/[$,]/g, '') == cot2.granTotal.toFixed(2) && cot2.pdfUrl === desp.url, 'Se desbloquea el envío, el resultado muestra el total nuevo y la cotización apunta al PDF nuevo');
+  if (!SIN_REGLA) {
+    const ed2 = await leer('enlaces_cotizacion', desp.enlace.split('#')[1]);
+    ok(ed2.url === desp.url && Math.abs(ed2.total - cot2.granTotal) < 0.01 && ed2.paginas.length >= 2 && desp.msg.includes(desp.enlace), 'La página del enlace (mismo enlace) muestra el total y el PDF nuevos');
+  }
+  const htmlNuevo = await p.evaluate(async id => (await _cotHtmlPdf(cotizaciones.find(c => c.id === id) || _cotAutoUltimo.cot)).html.replace(/<[^>]+>/g, ' '), res.u.cot);
+  ok(htmlNuevo.includes(cot2.granTotal.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })), 'El PDF lleva el total nuevo');
+  await p.evaluate(() => document.getElementById('ca-cos').scrollIntoView());
+  await p.screenshot({ path: path.join(OUT, (ESC ? 'esc-' : '') + 'cot-auto-costeo.png'), fullPage: false });
+
   // ═══ Conceptos nuevos: Grind and Seal y Renovación de brillo ═══
   const DESC_POLI = 'Aplicación de poliuretano transparente a 2 capas; resistente a rayos UV y exterior.\n\n- Incluye preparación de superficie, limpieza y todo lo necesario para su correcta ejecución.';
   await p.evaluate(() => { selectModule('cotizaciones'); showCotSubtab('auto', document.getElementById('cot-subtab-btn-auto')); });
