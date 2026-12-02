@@ -5,7 +5,7 @@ const R = []; const ok = (c, l) => R.push((c ? 'PASS' : 'FAIL') + ' - ' + l);
 const IMG = {
 "cot-precio-cond":"El precio de la cotización está contemplado como paquete y cualquier modificación podría afectar el precio final.",
 "cot-pago":"El esquema de pago será 60% anticipo y 40% contra entrega de área finalizada. Los pagos deberán realizarse en las fechas estipuladas. En caso de retraso en el pago por parte del cliente, se generará un cargo moratorio equivalente al 0.1% del saldo pendiente por cada día natural de atraso.",
-"cot-tiempo":"El tiempo de ejecución está considerado para 1-2 días en área libre y continua. Sujeto a disponibilidad de inventario.",
+"cot-tiempo":"El tiempo de ejecución está considerado para 2-3 días en área libre y continua. Sujeto a disponibilidad de inventario.",
 "cot-alcances":"La propuesta se formula con base en la información proporcionada por el cliente y en las condiciones visibles del área al momento de la visita técnica. Cualquier condición no prevista, defecto oculto en la losa o requerimiento adicional (humedad ascendente, contaminantes químicos, variaciones en el sustrato, etc.) no está contemplado y será cotizado como trabajo adicional. El cliente deberá asegurar que las áreas estén libres de obstrucciones, humedad excesiva, filtraciones, aceites, grasas u otros contaminantes antes de la aplicación.",
 "cot-responsabilidad":"Nuestra responsabilidad se limita estrictamente al área aplicada bajo contrato y hasta por el monto total del valor de la obra. ROMSA Industrial no se hace responsable por fallas derivadas de: deficiencias estructurales de la losa, humedad ascendente no declarada, contaminación química del sustrato, movimientos sísmicos, sobrecargas no previstas, o mantenimiento inadecuado por parte del cliente.",
 "cot-garantia":"ROMSA Industrial otorga garantía por un periodo de doce (12) meses a partir de la fecha de entrega formal del área, que cubre exclusivamente defectos de aplicación atribuibles a ROMSA Industrial, bajo las siguientes condiciones: (a) El cliente debe dar aviso por escrito dentro de los 30 días naturales posteriores a la detección del defecto. (b) La garantía queda sin efecto en caso de: humedad ascendente, fallas en la losa base, uso inadecuado del recubrimiento, modificaciones realizadas por terceros, o falta de mantenimiento. (c) La garantía no aplica sobre áreas donde el cliente no haya cumplido con las condiciones previas de preparación.",
@@ -68,14 +68,22 @@ const IND = Object.assign({}, IMG, { 'cot-pago': IND_PAGO, 'cot-tiempo': IND_TIE
   await p.waitForFunction(() => ['h_pend','h_acep','h_edit','i_pend'].every(id => cotizaciones.some(c => c.id === id)), null, { timeout: 10000 }).catch(() => {});
   // PDF sin abrirlas
   let pdf = await pdfDe('h_pend');
-  ok(pdf.includes('70% anticipo y 30% contra entrega de área finalizada. Los pagos') && pdf.includes('0.1% del saldo') && pdf.includes('Nota del costeo') && pdf.includes('1-2 días en área libre') && !pdf.includes('0.03%') && !pdf.includes('2 días por cada 100'),
+  ok(pdf.includes('70% anticipo y 30% contra entrega de área finalizada. Los pagos') && pdf.includes('0.1% del saldo') && pdf.includes('Nota del costeo') && pdf.includes('2-3 días en área libre') && !pdf.includes('0.03%') && !pdf.includes('2 días por cada 100'),
     'PDF de una HOME pendiente guardada con los textos viejos: sale con las condiciones HOME (conserva su 70/30 y su nota)');
   pdf = await pdfDe('h_acep');
   ok(pdf.includes('0.03%') && pdf.includes('2 días por cada 100 m²'), 'PDF de una HOME aceptada: conserva las condiciones pactadas');
   pdf = await pdfDe('h_edit');
-  ok(pdf.includes('Pago acordado: 3 exhibiciones.') && pdf.includes('1-2 días en área libre'), 'PDF de una HOME con Forma de pago editada: respeta la editada; el Tiempo default pasa a HOME');
+  ok(pdf.includes('Pago acordado: 3 exhibiciones.') && pdf.includes('2-3 días en área libre'), 'PDF de una HOME con Forma de pago editada: respeta la editada; el Tiempo default pasa a HOME');
   pdf = await pdfDe('i_pend');
   ok(pdf.includes('0.03%') && pdf.includes('2 días por cada 100 m²'), 'PDF industrial: sin cambios');
+  // HOME pendiente con el texto HOME anterior (1-2 días) → pasa a 2-3 días; uno editado no
+  await p.evaluate(async ([base, ip]) => {
+    const viejo = 'El tiempo de ejecución está considerado para 1-2 días en área libre y continua. Sujeto a disponibilidad de inventario.';
+    await db.collection('cotizaciones').doc('h_12').set(Object.assign({ id: 'h_12', folio: 'HOME-h_12' }, base, { estado: 'pendiente', condPago: ip, condTiempo: viejo }));
+  }, [base, IMG['cot-pago']]);
+  await p.waitForFunction(() => cotizaciones.some(c => c.id === 'h_12'), null, { timeout: 10000 }).catch(() => {});
+  pdf = await pdfDe('h_12');
+  ok(pdf.includes('2-3 días en área libre') && !pdf.includes('1-2 días'), 'HOME pendiente con el texto anterior "1-2 días": sale con "2-3 días"');
   // Abrirlas en el editor
   const abrir = id => p.evaluate(id => { _cotConfirmarSalida = () => true; abrirCot(id); }, id).then(() => p.waitForTimeout(900));
   await abrir('h_pend');
@@ -98,7 +106,7 @@ const IND = Object.assign({}, IMG, { 'cot-pago': IND_PAGO, 'cot-tiempo': IND_TIE
   const d = await p.evaluate(async id => (await db.collection('cotizaciones').doc(id).get({ source: 'server' })).data(), id);
   ok(Object.keys(IMG).every(k => d[{ 'cot-precio-cond': 'condPrecioCond', 'cot-pago': 'condPago', 'cot-tiempo': 'condTiempo', 'cot-alcances': 'condAlcances', 'cot-responsabilidad': 'condResponsabilidad', 'cot-garantia': 'condGarantia', 'cot-entrega': 'condEntrega' }[k]] === IMG[k]), 'Nueva HOME guardada en Firestore con las 7 condiciones de la imagen');
   pdf = await pdfDe(id);
-  ok(pdf.includes('1-2 días en área libre y continua') && pdf.includes('0.1% del saldo pendiente') && !pdf.includes('0.03%'), 'PDF HOME con las condiciones de la imagen');
+  ok(pdf.includes('2-3 días en área libre y continua') && pdf.includes('0.1% del saldo pendiente') && !pdf.includes('0.03%'), 'PDF HOME con las condiciones de la imagen');
   // Desde Leads HOME
   await p.evaluate(async () => { _cotConfirmarSalida = () => true; _lhLeads.push({ id: 'lead_x', nombre: 'Lead Prueba', servicio: 'Piso estampado', telefono: '6861234567' }); lhCrearCotizacion('lead_x'); });
   await p.waitForTimeout(1200);
