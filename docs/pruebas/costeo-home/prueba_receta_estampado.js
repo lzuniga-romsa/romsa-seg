@@ -16,7 +16,7 @@ const BRILLO = 'Renovación de piso estampado - Brillo', COLOR = 'Renovación de
   await p.waitForFunction(() => _costeoMateriales.length && _costeoMO.length && _cotCatalogoCargado, null, { timeout: 20000 }).catch(() => {});
   // Catálogo como el del usuario: MO y Easy en catálogo; el diluyente no (en su captura sale CUSTOM)
   await p.evaluate(async () => {
-    await costeoMoRef.doc('mo_pol2').set({ id: 'mo_pol2', nombre: 'POLIURETANO 2 MANOS - PISO ESTAMPADO', costoPorUnidad: 135, unidad: 'm²', utilSug: 100 });
+    await costeoMoRef.doc('mo_pol2').set({ id: 'mo_pol2', nombre: 'POLIURETANO 2 MANOS - PISO ESTAMPADO', costoPorUnidad: 160, unidad: 'm²', utilSug: 100 });
     await costeoMaterialesRef.doc('mat_easy_clear').set({ id: 'mat_easy_clear', nombre: 'EASY CLEAR GALON', precio: 1204, presentacion: 'galón', notas: '', rendimientos: [] });
     await costeoMaterialesRef.doc('mat_easy_color').set({ id: 'mat_easy_color', nombre: 'Easy Color Galón', precio: 1204, presentacion: 'galón', notas: '', rendimientos: [] });
   });
@@ -50,7 +50,7 @@ const BRILLO = 'Renovación de piso estampado - Brillo', COLOR = 'Renovación de
   let ls = await lineas(), t = await tot();
   ok(ls.length === 5 && ls.map(x => x.rol).join() === 'mo,easy,diluyente,consumibles,supervisor', 'Brillo 68 m²: se cargan solos los 5 elementos, en orden');
   const mo = rol(ls, 'mo'), easy = rol(ls, 'easy'), dil = rol(ls, 'diluyente'), con = rol(ls, 'consumibles'), sup = rol(ls, 'supervisor');
-  ok(mo.t === 'mo' && mo.d === 'POLIURETANO 2 MANOS - PISO ESTAMPADO' && mo.q === 68 && mo.c === 135 && mo.u === 100 && mo.pu === 270 && mo.cat === 'mo_pol2', 'MO: 68 × $135, 100% → $270 (ligada al catálogo)');
+  ok(mo.t === 'mo' && mo.d === 'POLIURETANO 2 MANOS - PISO ESTAMPADO' && mo.q === 68 && mo.c === 135 && mo.u === 100 && mo.pu === 270 && mo.cat === 'mo_pol2', 'MO: 68 × $135, 100% → $270 aunque el catálogo diga $160 (ligada al catálogo por nombre)');
   ok(easy.t === 'material' && easy.d === 'EASY CLEAR GALON' && easy.q === 3 && easy.c === 1204 && easy.u === 80 && easy.pu === 2167.2 && easy.cat === 'mat_easy_clear', 'Easy Clear: 3 galones × $1,204, 80% → $2,167.20');
   ok(dil.d === 'DILUYENTE ESTANDAR GALON' && dil.q === 1 && dil.c === 324 && dil.u === 80 && dil.pu === 583.2 && dil.custom, 'Diluyente: 1 galón × $324, 80% → $583.20 (no está en el catálogo: CUSTOM, se puede guardar)');
   ok(con.t === 'indirecto' && con.q === 1 && con.c === 800 && con.pu === 800 && sup.d === 'Supervisor de obra' && sup.q === 2 && sup.c === 1000 && sup.pu === 1000, 'Consumibles $800 y supervisor 2 × $1,000, al costo');

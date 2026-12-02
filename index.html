@@ -10277,7 +10277,12 @@ const COT_CLAUSULAS_STD = [
 // pago y Tiempo de ejecución. Industrial y rackline usan COT_CLAUSULAS_STD.
 const COT_CLAUSULAS_HOME_TEXTO = {
   "cot-pago":   "El esquema de pago será 60% anticipo y 40% contra entrega de área finalizada. Los pagos deberán realizarse en las fechas estipuladas. En caso de retraso en el pago por parte del cliente, se generará un cargo moratorio equivalente al 0.1% del saldo pendiente por cada día natural de atraso.",
-  "cot-tiempo": "El tiempo de ejecución está considerado para 1-2 días en área libre y continua. Sujeto a disponibilidad de inventario."
+  "cot-tiempo": "El tiempo de ejecución está considerado para 2-3 días en área libre y continua. Sujeto a disponibilidad de inventario."
+};
+// Textos HOME anteriores: siguen contando como "default" (una cotización HOME
+// pendiente que los trae pasa al texto vigente; uno editado a mano no se toca)
+const COT_CLAUSULAS_HOME_ANTERIORES = {
+  "cot-tiempo": ["El tiempo de ejecución está considerado para 1-2 días en área libre y continua. Sujeto a disponibilidad de inventario."]
 };
 // Texto por default de una cláusula estándar según la modalidad
 function _cotTextoClausula(id, modalidad){
@@ -10301,7 +10306,8 @@ var _COT_RE_PAGO_ANTICIPO = /^El esquema de pago será (\d+(?:\.\d+)?)% anticipo
 function _cotClausulaEquivalente(id, texto, modalidad){
   var t = String(texto || "").trim();
   if(!t) return null;  // vacía a propósito: no se rellena
-  var esDefault = ["industrial","home"].some(function(m){ return _cotTextoClausula(id, m) === t; });
+  var esDefault = ["industrial","home"].some(function(m){ return _cotTextoClausula(id, m) === t; })
+    || (COT_CLAUSULAS_HOME_ANTERIORES[id] || []).indexOf(t) >= 0;
   if(esDefault) return _cotTextoClausula(id, modalidad);
   if(id === "cot-pago"){
     var m = t.match(_COT_RE_PAGO_ANTICIPO);
@@ -18387,7 +18393,9 @@ const RECETA_HOME_TRAMOS = [
 const RECETA_HOME_M2_POR_GALON = 25;
 const RECETA_HOME_SUPERVISOR_DIA = 1000;
 const RECETA_HOME_REF = {
-  mo:        { nombre: "POLIURETANO 2 MANOS - PISO ESTAMPADO", costo: 135 },
+  // MO fija por default: $135 de costo y $270 de precio (100%), sin importar
+  // el costo que tenga en el catálogo (de ahí solo se toma el nombre y el id)
+  mo:        { nombre: "POLIURETANO 2 MANOS - PISO ESTAMPADO", costo: 135, precio: 270 },
   diluyente: { nombre: "DILUYENTE ESTANDAR GALON", costo: 324 }
 };
 // cot: título y descripción del concepto en la cotización (y su PDF)
@@ -18455,7 +18463,7 @@ function _recetaLinea(rol, receta, s){
   if(rol === "mo"){
     const mo = _recetaCatalogo("mo", RECETA_HOME_REF.mo.nombre);
     p = { tipo: "mo", moId: mo ? mo.id : undefined, descripcion: mo ? mo.nombre : RECETA_HOME_REF.mo.nombre,
-          costoUnit: mo ? (mo.costoPorUnidad || 0) : RECETA_HOME_REF.mo.costo, unidad: (mo && mo.unidad) || "m²", autoCalc: false };
+          costoUnit: RECETA_HOME_REF.mo.costo, unidad: (mo && mo.unidad) || "m²", autoCalc: false };
   } else if(rol === "easy" || rol === "diluyente"){
     const ref = rol === "easy" ? receta.easy : RECETA_HOME_REF.diluyente;
     const mat = _recetaCatalogo("material", ref.nombre);
