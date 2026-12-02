@@ -35,7 +35,7 @@ const BRILLO = 'Renovación de piso estampado - Brillo', COLOR = 'Renovación de
   // ═══ Selector ═══
   await nuevo('home');
   let ops = await p.evaluate(() => [...document.querySelectorAll('#ce-sistemas-wrap select option')].map(o => o.value));
-  ok(ops[0] === BRILLO && ops[1] === COLOR, 'HOME: los dos sistemas predeterminados salen primero en el selector');
+  ok(ops[0] === BRILLO && ops[1] === COLOR && ops[2] === 'Sistema Grind and Seal - Brillo' && ops[3] === 'Renovación de brillo - Poliuretano clear', 'HOME: los 4 sistemas predeterminados salen primero en el selector');
   await p.evaluate(() => { _ceMarcarLimpio(); _ceCosteo = null; });
   await nuevo('industrial');
   ops = await p.evaluate(() => [...document.querySelectorAll('#ce-sistemas-wrap select option')].map(o => o.value));

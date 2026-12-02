@@ -1805,8 +1805,7 @@ body.in-plantrabajo #app, body.in-leadshome #app{
 .ca-input:focus{outline:none;border-color:#1E5BA8;box-shadow:0 0 0 3px rgba(30,91,168,.12);}
 .ca-pregunta{font-size:13.5px;font-weight:800;color:var(--navy);margin-bottom:10px;line-height:1.35;}
 .ca-opciones{display:flex;flex-direction:column;gap:8px;}
-.ca-opciones-2{flex-direction:row;}
-.ca-opciones-2 .ca-op{flex:1;}
+.ca-opciones-2{display:grid;grid-template-columns:1fr 1fr;}
 .ca-op{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;width:100%;min-height:50px;padding:11px 13px;border:2px solid var(--g1);border-radius:12px;background:#fff;cursor:pointer;font-family:var(--font);-webkit-tap-highlight-color:transparent;}
 .ca-op-t{font-size:13.5px;font-weight:700;color:var(--navy);line-height:1.3;}
 .ca-op-d{font-size:11px;color:var(--tx2);line-height:1.3;}
@@ -2936,14 +2935,16 @@ body.in-plantrabajo #app, body.in-leadshome #app{
           <div class="ca-hero">
             <div class="ca-eyebrow">HOME by ROMSA</div>
             <div class="ca-titulo">Cotización automática</div>
-            <div class="ca-sub">Renovación de piso estampado · se genera la cotización, su costeo y el PDF para el cliente.</div>
+            <div class="ca-sub">Piso estampado, Grind and Seal y renovación de brillo · se genera la cotización, su costeo y el PDF para el cliente.</div>
           </div>
 
           <div class="ca-bloque">
             <div class="ca-label">Sistema</div>
             <div class="ca-opciones ca-opciones-2" id="ca-sistema">
-              <button type="button" class="ca-op" data-v="Renovación de piso estampado - Brillo" onclick="cotAutoElegir('sistema',this)"><span class="ca-op-t">✨ Brillo</span><span class="ca-op-d">Poliuretano transparente</span></button>
-              <button type="button" class="ca-op" data-v="Renovación de piso estampado - Color" onclick="cotAutoElegir('sistema',this)"><span class="ca-op-t">🎨 Color</span><span class="ca-op-d">Poliuretano pigmentado</span></button>
+              <button type="button" class="ca-op" data-v="Renovación de piso estampado - Brillo" onclick="cotAutoElegir('sistema',this)"><span class="ca-op-t">✨ Piso estampado</span><span class="ca-op-d">Brillo · poliuretano transparente</span></button>
+              <button type="button" class="ca-op" data-v="Renovación de piso estampado - Color" onclick="cotAutoElegir('sistema',this)"><span class="ca-op-t">🎨 Piso estampado</span><span class="ca-op-d">Color · poliuretano pigmentado</span></button>
+              <button type="button" class="ca-op" data-v="Sistema Grind and Seal - Brillo" onclick="cotAutoElegir('sistema',this)"><span class="ca-op-t">💎 Grind and Seal</span><span class="ca-op-d">Brillo · poliuretano transparente</span></button>
+              <button type="button" class="ca-op" data-v="Renovación de brillo - Poliuretano clear" onclick="cotAutoElegir('sistema',this)"><span class="ca-op-t">🔁 Renovación de brillo</span><span class="ca-op-d">Poliuretano clear</span></button>
             </div>
           </div>
 
@@ -11787,7 +11788,7 @@ function _sincronizarCatServicios(){
   if(typeof RECETAS_HOME !== "undefined") Object.keys(RECETAS_HOME).forEach(function(k){
     var c = RECETAS_HOME[k].cot;
     CAT_SERVICIOS[c.titulo] = { desc: c.desc, proc: "" };
-    CAT_SERVICIOS_CATEGORIA[c.titulo] = "Piso estampado";
+    CAT_SERVICIOS_CATEGORIA[c.titulo] = RECETAS_HOME[k].categoria || "Piso estampado";
   });
   _cotCatalogo.forEach(function(c){
     var nombre = String(c.nombre || "").trim();
@@ -18415,7 +18416,14 @@ const RECETAS_HOME = {
            desc: "Renovación de piso estampado - Aplicación de 2 capas de poliuretano alifático transparente, resistente a rayos UV y exteriores.\n\n* Incluye preparación de superficie, limpieza y todo lo necesario para su correcta ejecución." } },
   "Renovación de piso estampado - Color":  { easy: { nombre: "EASY COLOR GALON", costo: 1204 },
     cot: { titulo: "Renovación de Piso Estampado - Color de elección",
-           desc: "Renovación de piso estampado - Aplicación de 2 capas de poliuretano alifático pigmentado, resistente a rayos UV y exteriores.\n\n* Incluye preparación de superficie, limpieza y todo lo necesario para su correcta ejecución." } }
+           desc: "Renovación de piso estampado - Aplicación de 2 capas de poliuretano alifático pigmentado, resistente a rayos UV y exteriores.\n\n* Incluye preparación de superficie, limpieza y todo lo necesario para su correcta ejecución." } },
+  // Misma receta, tramos y extras que piso estampado; poliuretano transparente (Easy Clear)
+  "Sistema Grind and Seal - Brillo": { easy: { nombre: "EASY CLEAR GALON", costo: 1204 }, categoria: "Poliuretano",
+    cot: { titulo: "Sistema Grind and Seal - Brillo",
+           desc: "Aplicación de poliuretano transparente a 2 capas; resistente a rayos UV y exterior.\n\n- Incluye preparación de superficie, limpieza y todo lo necesario para su correcta ejecución." } },
+  "Renovación de brillo - Poliuretano clear": { easy: { nombre: "EASY CLEAR GALON", costo: 1204 }, categoria: "Poliuretano",
+    cot: { titulo: "Renovación de brillo - Poliuretano clear",
+           desc: "Aplicación de poliuretano transparente a 2 capas; resistente a rayos UV y exterior.\n\n- Incluye preparación de superficie, limpieza y todo lo necesario para su correcta ejecución." } }
 };
 const COSTEO_SISTEMAS_HOME = Object.keys(RECETAS_HOME);
 const RECETA_ROLES = ["mo", "easy", "diluyente", "consumibles", "supervisor"];
@@ -18692,7 +18700,7 @@ function _cotAutoProgreso(txt){
 async function cotAutoGenerar(){
   const d = _cotAutoDatos();
   const faltan = [];
-  if(!d.sistema) faltan.push("el sistema (Brillo o Color)");
+  if(!d.sistema) faltan.push("el sistema");
   if(!(d.m2 > 0)) faltan.push("el total de m²");
   if(!d.nombre) faltan.push("el nombre del cliente");
   if(!d.rep) faltan.push("la pregunta 1 (reparaciones)");
