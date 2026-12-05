@@ -1831,6 +1831,20 @@ body.in-plantrabajo #app, body.in-leadshome #app{
 .ca-res-fila>*{flex:1;}
 .ca-nota{font-size:11px;color:var(--tx2);line-height:1.45;margin-top:8px;}
 .ca-bloq{opacity:.45;pointer-events:none;}
+.ca-ad-admin{background:#fff;border:1px solid var(--g1);border-radius:16px;padding:12px 14px;margin-top:16px;}
+.ca-ad-admin summary{font-size:14px;font-weight:800;color:var(--navy);cursor:pointer;padding:4px 0;}
+.ca-ad-admin[open] summary{margin-bottom:10px;}
+.ca-ad-par{border:1px solid var(--g1);border-radius:12px;padding:10px;margin-bottom:10px;background:#FAFBFD;}
+.ca-ad-fotos{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.ca-ad-fotos label{display:flex;flex-direction:column;gap:4px;font-size:10px;font-weight:800;letter-spacing:1px;color:var(--tx2);min-width:0;}
+.ca-ad-fotos img,.ca-ad-vacio{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:8px;background:#EEF2F7;}
+.ca-ad-vacio{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--tx3);}
+.ca-ad-fotos select{width:100%;font-size:12px;padding:6px;border:1px solid var(--g1);border-radius:8px;background:#fff;font-family:var(--font);}
+.ca-ad-sis{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:8px;font-size:11.5px;color:var(--navy);}
+.ca-ad-sis label{display:flex;align-items:center;gap:5px;cursor:pointer;}
+.ca-ad-opc{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--g1);font-size:13px;font-weight:600;color:var(--navy);cursor:pointer;}
+.ca-ad-opc input{width:18px;height:18px;flex-shrink:0;}
+.ca-ad-opc img{width:44px;height:44px;object-fit:cover;border-radius:6px;flex-shrink:0;}
 .ca-cos{background:#fff;border:1px solid var(--g1);border-radius:16px;padding:14px;margin-top:14px;}
 .ca-cos-tit{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px;font-weight:800;color:var(--navy);margin-bottom:10px;}
 .ca-cos-tit span{font-size:11px;font-weight:600;color:var(--tx2);}
@@ -2994,6 +3008,12 @@ body.in-plantrabajo #app, body.in-leadshome #app{
 
           <button type="button" id="ca-btn-generar" class="ca-btn-generar" onclick="cotAutoGenerar()">⚡ Generar cotización</button>
           <div id="ca-resultado"></div>
+
+          <details class="ca-ad-admin" id="ca-ad-admin" ontoggle="if(this.open) adRenderAdmin()">
+            <summary>📸 Antes / Después — fotos para el cliente</summary>
+            <div class="ca-nota" style="margin:0 0 10px;">Arma los pares (antes + después, o solo después) y marca en qué sistemas salen por default. En la página del cliente salen lado a lado con la leyenda "Imagen ilustrativa".</div>
+            <div id="ca-ad-pares"></div>
+          </details>
         </div>
       </div>
 
@@ -18794,6 +18814,10 @@ async function cotAutoGenerar(){
       _cotAutoUltimo.errorSubida = (e && (e.code || e.message)) || "error";
     }
 
+    // Antes / Después: los del sistema (se pueden cambiar en el resultado)
+    await adCargar(true);
+    _cotAutoUltimo.adSel = _adIdsSistema(d.sistema);
+
     // 5) Enlace corto con el dominio (romsaindustrial-obras.com/c/#CÓDIGO)
     if(_cotAutoUltimo.url){
       _cotAutoProgreso("Creando el enlace para el cliente…");
@@ -18869,6 +18893,7 @@ async function _cotAutoCrearEnlace(cot, d, url){
     url, folio: cot.folio || "", titulo: (_recetaDe(d.sistema) || {}).cot ? _recetaDe(d.sistema).cot.titulo : "",
     m2: d.m2, total: _cotTotalesDe(cot.partidas, true).total, cliente: d.nombre, direccion: d.direccion || "",
     paginas: _cotAutoPaginasJpg(_cotAutoUltimo && _cotAutoUltimo.paginas),
+    antesDespues: _adGaleria(_cotAutoUltimo && _cotAutoUltimo.adSel),
     cotizacionId: cot.id, ts: Date.now(),
     creadoPor: (currentUserProfile && currentUserProfile.email) || (currentUser && currentUser.email) || ""
   });
@@ -18904,8 +18929,11 @@ function _cotAutoRenderResultado(){
     + '</div>'
     + '<button type="button" class="ca-res-btn ca-res-sec" onclick="cotAutoNueva()">＋ Nueva cotización automática</button>'
   + '</div>'
+  + (u.codigo ? '<div id="ca-ad-cot" class="ca-cos"></div>' : '')
   + '<div id="ca-cos" class="ca-cos"></div>';
   if(!u.sis) u.sis = JSON.parse(JSON.stringify(u.costeo.sistemas[0]));
+  if(!u.adSel) u.adSel = [];
+  _cotAutoRenderAD();
   _cotAutoRenderCosteo();
   _cotAutoMarcarPendiente(!!u.pendiente);
 }
@@ -19126,6 +19154,173 @@ window.cotAutoDescargar = cotAutoDescargar;
 window.cotAutoAbrir = cotAutoAbrir;
 window.cotAutoNueva = cotAutoNueva;
 window._cotAutoActualizarWa = _cotAutoActualizarWa;
+
+// ═══════════════════════════════════════════════════════════════
+// ── ANTES / DESPUÉS en la página del cliente (cotización automática) ──
+// Fotos en assets/home/antes-despues/ (se publican con la página). Pares y
+// selección por sistema en crm_config/home_antes_despues:
+//   { pares: [{ id, titulo, antes, despues }], porSistema: { "<sistema>": [idPar] } }
+// Sin configuración guardada: los pares sugeridos, todos en todos los sistemas.
+// Cada cotización copia al documento del enlace los pares elegidos.
+// ═══════════════════════════════════════════════════════════════
+const HOME_AD_FOTOS = [
+  { id: "f01", nombre: "Andador estampado, deslavado" },
+  { id: "f02", nombre: "Andador estampado, café con brillo" },
+  { id: "f03", nombre: "Pérgola, estampado rojo deslavado" },
+  { id: "f04", nombre: "Pérgola, gris con brillo" },
+  { id: "f05", nombre: "Pérgola, gris con brillo (2)" },
+  { id: "f06", nombre: "Cochera, ladrillo estampado deslavado" },
+  { id: "f07", nombre: "Cochera, terracota con brillo" },
+  { id: "f08", nombre: "Kiosco, rojo con brillo" },
+  { id: "f09", nombre: "Kiosco, rojo deslavado" },
+  { id: "f10", nombre: "Interior, Grind and Seal con brillo" },
+  { id: "f11", nombre: "Interior, concreto sin sellar" },
+  { id: "f12", nombre: "Fachada, estampado café con brillo" }
+];
+const HOME_AD_PARES_DEFAULT = [
+  { id: "p1", titulo: "Andador de piso estampado", antes: "f01", despues: "f02" },
+  { id: "p2", titulo: "Área de pérgola", antes: "f03", despues: "f04" },
+  { id: "p3", titulo: "Área de pérgola", antes: "", despues: "f05" },
+  { id: "p4", titulo: "Cochera", antes: "f06", despues: "f07" },
+  { id: "p5", titulo: "Kiosco", antes: "f09", despues: "f08" },
+  { id: "p6", titulo: "Interior · Grind and Seal", antes: "f11", despues: "f10" },
+  { id: "p7", titulo: "Fachada", antes: "", despues: "f12" }
+];
+const HOME_AD_DOC = "home_antes_despues";
+var _adConfig = null;
+function _adSrc(id){ return HOME_AD_FOTOS.some(f => f.id === id) ? "assets/home/antes-despues/" + id + ".jpg" : ""; }
+function _adDefault(){
+  const ids = HOME_AD_PARES_DEFAULT.map(p => p.id), por = {};
+  COSTEO_SISTEMAS_HOME.forEach(n => { por[n] = ids.slice(); });
+  return { pares: JSON.parse(JSON.stringify(HOME_AD_PARES_DEFAULT)), porSistema: por, esDefault: true };
+}
+async function adCargar(forzar){
+  if(_adConfig && !forzar) return _adConfig;
+  try{
+    const snap = await db.collection("crm_config").doc(HOME_AD_DOC).get();
+    const d = snap.exists ? snap.data() : null;
+    _adConfig = (d && Array.isArray(d.pares)) ? { pares: d.pares, porSistema: d.porSistema || {} } : _adDefault();
+  }catch(e){ console.warn("[Antes/Después] No se pudo leer la configuración:", e); _adConfig = _adConfig || _adDefault(); }
+  return _adConfig;
+}
+async function _adGuardar(){
+  const c = _adConfig;
+  if(!c) return;
+  const limpio = { pares: c.pares.map(p => ({ id: p.id, titulo: String(p.titulo || "").trim(), antes: _adSrc(p.antes) ? p.antes : "", despues: _adSrc(p.despues) ? p.despues : "" })),
+    porSistema: c.porSistema || {}, ts: Date.now(), editadoPor: (currentUserProfile && currentUserProfile.nombre) || "" };
+  await db.collection("crm_config").doc(HOME_AD_DOC).set(limpio);
+  c.esDefault = false;
+}
+// Pares (con fotos válidas) en el formato que guarda el enlace
+function _adGaleria(ids){
+  const c = _adConfig || _adDefault();
+  return (ids || []).map(id => c.pares.find(p => p.id === id)).filter(p => p && _adSrc(p.despues))
+    .map(p => ({ titulo: p.titulo || "", antes: _adSrc(p.antes), despues: _adSrc(p.despues) }));
+}
+function _adIdsSistema(sistema){
+  const c = _adConfig || _adDefault();
+  const ids = (c.porSistema || {})[sistema];
+  return Array.isArray(ids) ? ids.filter(id => c.pares.some(p => p.id === id)) : [];
+}
+
+// ── Administración (Cotización automática → 📸 Antes / Después) ──
+async function adRenderAdmin(){
+  const el = document.getElementById("ca-ad-pares");
+  if(!el) return;
+  await adCargar();
+  const c = _adConfig;
+  const opts = sel => '<option value="">— Sin foto —</option>' + HOME_AD_FOTOS.map((f, i) => '<option value="' + f.id + '"' + (f.id === sel ? ' selected' : '') + '>Foto ' + (i + 1) + ' · ' + escapeHtml(f.nombre) + '</option>').join("");
+  const mini = id => _adSrc(id) ? '<img src="' + _adSrc(id) + '" alt="" loading="lazy">' : '<div class="ca-ad-vacio">Sin foto</div>';
+  el.innerHTML = c.pares.map((p, i) => '<div class="ca-ad-par" data-par="' + escapeHtml(p.id) + '">'
+      + '<div class="ca-cos-fila1"><input class="ca-input" style="font-size:14px;padding:9px 11px;" value="' + escapeHtml(p.titulo || "") + '" placeholder="Título (ej. Andador de piso estampado)" onchange="adPar(' + i + ',\'titulo\',this.value)">'
+        + '<button type="button" class="ca-cos-x" title="Quitar par" onclick="adQuitar(' + i + ')">✕</button></div>'
+      + '<div class="ca-ad-fotos">'
+        + '<label><span>ANTES</span>' + mini(p.antes) + '<select onchange="adPar(' + i + ',\'antes\',this.value)">' + opts(p.antes) + '</select></label>'
+        + '<label><span>DESPUÉS</span>' + mini(p.despues) + '<select onchange="adPar(' + i + ',\'despues\',this.value)">' + opts(p.despues) + '</select></label>'
+      + '</div>'
+      + '<div class="ca-ad-sis">' + COSTEO_SISTEMAS_HOME.map(n => '<label><input type="checkbox"' + (((c.porSistema || {})[n] || []).includes(p.id) ? ' checked' : '') + ' onchange="adSistema(' + i + ',' + COSTEO_SISTEMAS_HOME.indexOf(n) + ',this.checked)"> ' + escapeHtml(_recetaDe(n).cot.titulo) + '</label>').join("") + '</div>'
+    + '</div>').join("")
+    + '<button type="button" class="ca-res-btn ca-res-sec" onclick="adAgregar()">＋ Nuevo par</button>'
+    + (c.esDefault ? '<div class="ca-nota">Estos son los pares sugeridos. Se guardan en cuanto cambies algo.</div>' : '');
+}
+async function _adCambio(repintar){
+  try{ await _adGuardar(); showToast("✓ Antes / Después guardado"); }
+  catch(e){ showToast("⚠️ No se guardó: " + e.message); }
+  if(repintar) adRenderAdmin();
+}
+function adPar(i, campo, valor){
+  const p = _adConfig && _adConfig.pares[i];
+  if(!p) return;
+  p[campo] = valor;
+  if(campo === "despues" && !_adSrc(valor)) showToast("⚠️ Cada par necesita su foto de DESPUÉS para mostrarse");
+  _adCambio(campo !== "titulo");
+}
+function adSistema(i, k, on){
+  const c = _adConfig, p = c && c.pares[i], n = COSTEO_SISTEMAS_HOME[k];
+  if(!p || !n) return;
+  c.porSistema = c.porSistema || {};
+  const l = (c.porSistema[n] || []).filter(id => id !== p.id);
+  if(on) l.push(p.id);
+  c.porSistema[n] = l;
+  _adCambio(false);
+}
+function adQuitar(i){
+  const c = _adConfig, p = c && c.pares[i];
+  if(!p || !confirm("¿Quitar el par \"" + (p.titulo || "sin título") + "\"?\n\nLas cotizaciones ya enviadas no cambian.")) return;
+  c.pares.splice(i, 1);
+  Object.keys(c.porSistema || {}).forEach(n => { c.porSistema[n] = c.porSistema[n].filter(id => id !== p.id); });
+  _adCambio(true);
+}
+function adAgregar(){
+  const c = _adConfig;
+  if(!c) return;
+  c.pares.push({ id: "p" + Date.now().toString(36), titulo: "", antes: "", despues: "" });
+  adRenderAdmin();
+}
+
+// ── Elección para la cotización generada (resultado) ──
+function _cotAutoRenderAD(){
+  const u = _cotAutoUltimo, el = document.getElementById("ca-ad-cot");
+  if(!u || !el || !_adConfig) return;
+  const c = _adConfig;
+  el.innerHTML = '<div class="ca-cos-tit">📸 Antes / Después para este cliente<span>Imagen ilustrativa</span></div>'
+    + (c.pares.filter(p => _adSrc(p.despues)).map(p => '<label class="ca-ad-opc"><input type="checkbox"' + (u.adSel.includes(p.id) ? ' checked' : '') + ' onchange="cotAutoAD(\'' + escapeHtml(p.id) + '\',this.checked)">'
+        + (_adSrc(p.antes) ? '<img src="' + _adSrc(p.antes) + '" alt="">' : '') + '<img src="' + _adSrc(p.despues) + '" alt="">'
+        + '<span>' + escapeHtml(p.titulo || "Sin título") + '</span></label>').join("") || '<div class="ca-nota">No hay pares con foto de después.</div>')
+    + '<button type="button" class="ca-res-btn ca-res-sec" onclick="cotAutoADPredeterminar()">⭐ Guardar como predeterminadas para ' + escapeHtml(_recetaDe(u.d.sistema).cot.titulo) + '</button>'
+    + '<div id="ca-ad-estado" class="ca-nota"></div>';
+}
+async function cotAutoAD(id, on){
+  const u = _cotAutoUltimo;
+  if(!u) return;
+  u.adSel = u.adSel.filter(x => x !== id);
+  if(on) u.adSel.push(id);
+  // El orden de los pares sigue el de la configuración
+  u.adSel = _adConfig.pares.map(p => p.id).filter(x => u.adSel.includes(x));
+  const est = document.getElementById("ca-ad-estado");
+  if(u.codigo){
+    try{
+      await db.collection("enlaces_cotizacion").doc(u.codigo).set({ antesDespues: _adGaleria(u.adSel) }, { merge: true });
+      if(est) est.textContent = "✓ La página del cliente ya muestra " + u.adSel.length + " antes/después.";
+    }catch(e){ if(est) est.textContent = "⚠️ No se actualizó la página: " + e.message; }
+  }
+}
+async function cotAutoADPredeterminar(){
+  const u = _cotAutoUltimo;
+  if(!u || !_adConfig) return;
+  _adConfig.porSistema = _adConfig.porSistema || {};
+  _adConfig.porSistema[u.d.sistema] = u.adSel.slice();
+  try{ await _adGuardar(); showToast("⭐ Guardadas como predeterminadas para " + _recetaDe(u.d.sistema).cot.titulo); }
+  catch(e){ showToast("⚠️ No se guardó: " + e.message); }
+  if(document.getElementById("ca-ad-admin")?.open) adRenderAdmin();
+}
+window.adRenderAdmin = adRenderAdmin;
+window.adPar = adPar;
+window.adSistema = adSistema;
+window.adQuitar = adQuitar;
+window.adAgregar = adAgregar;
+window.cotAutoAD = cotAutoAD;
+window.cotAutoADPredeterminar = cotAutoADPredeterminar;
 
 // ── Pantalla "Indirectos por sistema" (Costeo → Catálogos, solo admin) ──
 function renderIndirectosPorSistema(forzar){

@@ -47,6 +47,17 @@
   .cargando{ text-align:center; color:var(--tx2); font-size:14px; padding:18px 0; }
   .pie{ text-align:center; font-size:11.5px; color:#8993A3; padding:22px 16px 34px; line-height:1.6; }
   .oculto{ display:none; }
+  .ad{ max-width:860px; margin:22px auto 0; padding:0 12px; }
+  .ad-item{ background:#fff; border-radius:16px; box-shadow:0 6px 24px rgba(11,31,58,.10); padding:12px; margin:0 0 14px; }
+  .ad-tit{ font-size:14px; font-weight:700; color:var(--navy); margin:2px 2px 10px; }
+  .ad-fotos{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .ad-fotos.ad-sola{ grid-template-columns:1fr; }
+  .ad-foto{ position:relative; margin:0; }
+  .ad-foto img{ display:block; width:100%; aspect-ratio:4/5; object-fit:cover; border-radius:10px; background:#EEF2F7; }
+  .ad-fotos.ad-sola .ad-foto img{ aspect-ratio:4/3; }
+  .ad-etq{ position:absolute; left:8px; top:8px; font-size:10px; font-weight:800; letter-spacing:1.5px; padding:4px 8px; border-radius:6px; color:#fff; background:rgba(11,31,58,.78); }
+  .ad-etq.desp{ background:rgba(30,91,168,.92); }
+  .ad-ilus{ font-size:11px; color:#8993A3; font-style:italic; text-align:right; margin:6px 2px 0; }
   .hojas{ max-width:860px; margin:18px auto 0; padding:0 12px; }
   .hojas-titulo{ font-size:11px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:var(--tx2); text-align:center; margin:0 0 10px; }
   .hojas img{ display:block; width:100%; height:auto; background:#fff; border-radius:6px; box-shadow:0 6px 24px rgba(11,31,58,.12); margin:0 0 14px; }
@@ -82,6 +93,11 @@
       <a class="btn btn-wa js-wa" href="#" target="_blank" rel="noopener">💬 Escribir a HOME by ROMSA</a>
     </section>
   </main>
+
+  <section id="ad" class="ad oculto" aria-label="Antes y después">
+    <div class="hojas-titulo">Antes / Después</div>
+    <div id="ad-items"></div>
+  </section>
 
   <section id="hojas" class="hojas oculto" aria-label="Cotización">
     <div class="hojas-titulo">Su cotización</div>
@@ -133,6 +149,26 @@
       $("m2").textContent = d.m2 ? (Number(d.m2).toLocaleString("es-MX") + " m²") : "—";
       $("total").textContent = peso(d.total);
       $("pdf").href = d.url;
+      // Antes / Después (fotos de trabajos, "Imagen ilustrativa")
+      var ad = Array.isArray(d.antesDespues) ? d.antesDespues : [];
+      var okSrc = function(u){ return typeof u === "string" && /^assets\/home\/antes-despues\/[\w-]+\.jpg$/.test(u); };
+      var foto = function(src, etq, clase){
+        var f = document.createElement("figure"); f.className = "ad-foto";
+        var img = document.createElement("img"); img.src = "/" + src; img.alt = etq; img.loading = "lazy"; f.appendChild(img);
+        var e = document.createElement("span"); e.className = "ad-etq" + (clase ? " " + clase : ""); e.textContent = etq; f.appendChild(e);
+        return f;
+      };
+      ad.filter(function(x){ return x && okSrc(x.despues); }).forEach(function(x){
+        var it = document.createElement("div"); it.className = "ad-item";
+        if(x.titulo){ var t = document.createElement("div"); t.className = "ad-tit"; t.textContent = x.titulo; it.appendChild(t); }
+        var g = document.createElement("div"); g.className = "ad-fotos" + (okSrc(x.antes) ? "" : " ad-sola");
+        if(okSrc(x.antes)) g.appendChild(foto(x.antes, "ANTES"));
+        g.appendChild(foto(x.despues, "DESPUÉS", "desp"));
+        it.appendChild(g);
+        var n = document.createElement("div"); n.className = "ad-ilus"; n.textContent = "Imagen ilustrativa"; it.appendChild(n);
+        $("ad-items").appendChild(it);
+      });
+      if($("ad-items").children.length) $("ad").classList.remove("oculto");
       // Hojas de la cotización dentro de la página (cotizaciones nuevas): el
       // cliente la lee aquí y el botón solo descarga el archivo.
       var hojas = Array.isArray(d.paginas) ? d.paginas.filter(function(u){ return /^data:image\/jpeg;base64,/.test(u); }) : [];
