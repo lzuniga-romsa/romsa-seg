@@ -75,6 +75,10 @@
   .franjas .chip{ justify-content:center; text-align:center; font-size:13px; padding:10px 6px; flex-direction:column; gap:2px; }
   .franjas .chip small{ font-weight:500; color:var(--tx2); font-size:11.5px; }
   .seguir .error{ color:#B42318; font-size:13px; font-weight:600; margin:12px 0 0; }
+  .preparando{ text-align:center; font-size:13.5px; color:var(--tx2); background:#fff; border-radius:12px; padding:26px 14px; box-shadow:0 6px 24px rgba(11,31,58,.08); }
+  .preparando .giro{ width:30px; height:30px; margin:0 auto 10px; border-radius:50%; border:3px solid #DCE4EE; border-top-color:var(--azul); animation:g 1s linear infinite; }
+  @keyframes g{ to{ transform:rotate(360deg); } }
+  .btn[aria-disabled="true"]{ opacity:.55; pointer-events:none; }
   .hojas img{ display:block; width:100%; height:auto; background:#fff; border-radius:6px; box-shadow:0 6px 24px rgba(11,31,58,.12); margin:0 0 14px; }
 </style>
 </head>
@@ -203,7 +207,9 @@
     var marcar = function(sel, attr, val){
       Array.prototype.forEach.call(document.querySelectorAll(sel), function(b){ var on = b.getAttribute(attr) === val; b.classList.toggle("sel", on); b.setAttribute("aria-checked", on ? "true" : "false"); });
     };
-    var agendar = app.functions("us-central1").httpsCallable("cotizadorHomeAgendar", { timeout: 20000 });
+    // Misma función que creó la cotización (ya está encendida): responde más rápido
+    var cotizador = app.functions("us-central1").httpsCallable("cotizadorHomeCrear", { timeout: 20000 });
+    var agendar = function(datos){ return cotizador(Object.assign({ accion: "agendar" }, datos)); };
     // Anota la solicitud en el CRM y abre WhatsApp; si la anotación falla,
     // WhatsApp se abre igual (el mensaje trae todo)
     function enviar(tipo, dia, franja, btn, textoBtn){
@@ -242,6 +248,68 @@
       enviar(tipo, dia, franja, this, "Enviando…");
     });
   }
+  // ── Fotos subidas desde el CRM (id u…): se leen de cotizador_publico_fotos ──
+  function fotoSubida(app, id){
+    return app.firestore().collection("cotizador_publico_fotos").doc(id).get().then(function(snap){
+      var img = snap.exists ? String((snap.data() || {}).img || "") : "";
+      return /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(img) ? img : "";
+    }).catch(function(){ return ""; });
+  }
+
+  // ── Cotizador web: el PDF se termina aquí, sin hacer esperar al cliente ──
+  // /cotiza/ deja en esta pestaña el token de un solo uso y la cotización.
+  // Mientras tanto el cliente ya ve su total, el antes / después y el botón
+  // "Quiero continuar".
+  function pintarHojas(hojas, url){
+    $("hojas-img").innerHTML = "";
+    hojas.forEach(function(u, i){
+      var img = document.createElement("img");
+      img.src = u; img.alt = "Hoja " + (i + 1) + " de la cotización"; img.loading = i ? "lazy" : "eager";
+      $("hojas-img").appendChild(img);
+    });
+    if(url){
+      $("pdf").href = url; $("pdf2").href = url;
+      $("pdf").removeAttribute("aria-disabled"); $("pdf2").removeAttribute("aria-disabled");
+      $("pdf").classList.remove("oculto"); $("pdf2").classList.remove("oculto");
+    }
+    $("pdf").textContent = "⬇️ Descargar PDF";
+    $("pdf").removeAttribute("target");
+    $("hojas").classList.remove("oculto");
+  }
+  function terminarPdf(app, pend){
+    $("pdf").classList.remove("oculto");
+    $("pdf").setAttribute("aria-disabled", "true");
+    $("pdf").textContent = "⏳ Preparando tu PDF…";
+    $("pdf2").classList.add("oculto");
+    $("hojas-img").innerHTML = '<div class="preparando"><div class="giro"></div>Preparando las hojas de tu cotización…</div>';
+    $("hojas").classList.remove("oculto");
+    var fr = document.createElement("iframe");
+    fr.src = "/index.html";
+    fr.title = "Generador de PDF"; fr.tabIndex = -1; fr.setAttribute("aria-hidden", "true");
+    fr.style.cssText = "position:fixed;left:-30000px;top:0;width:1200px;height:900px;border:0;opacity:0;pointer-events:none;";
+    var listo = new Promise(function(resolve, reject){
+      var t0 = Date.now();
+      (function esperar(){
+        try{ var w = fr.contentWindow; if(w && typeof w.cotHojasPublico === "function" && w.document.readyState === "complete") return resolve(w); }catch(e){}
+        if(Date.now() - t0 > 90000) return reject(new Error("El generador de PDF no cargó"));
+        setTimeout(esperar, 200);
+      })();
+    });
+    document.body.appendChild(fr);
+    var hojas;
+    listo.then(function(w){ return w.cotHojasPublico(pend.cot); }).then(function(r){
+      hojas = r.paginas;
+      return app.functions("us-central1").httpsCallable("cotizadorHomeCrear", { timeout: 120000 })({ accion: "hojas", codigo: codigo, token: pend.token, paginas: hojas });
+    }).then(function(r){
+      try{ sessionStorage.removeItem("cw_pdf_" + codigo); }catch(e){}
+      pintarHojas(hojas, r.data && r.data.url);
+    }).catch(function(e){
+      console.warn("[PDF]", e);
+      $("pdf").classList.add("oculto");
+      $("hojas-img").innerHTML = '<div class="preparando">No pudimos preparar el PDF en este momento. Un asesor de HOME by ROMSA te lo enviará por WhatsApp.</div>';
+    }).then(function(){ fr.remove(); });
+  }
+
   try{
     var app = firebase.initializeApp(CFG);
     app.firestore().collection("enlaces_cotizacion").doc(codigo).get().then(function(snap){
@@ -259,10 +327,15 @@
       else $("pdf").classList.add("oculto");   // el PDF no se pudo preparar: lo manda un asesor
       // Antes / Después (fotos de trabajos, "Imagen ilustrativa")
       var ad = Array.isArray(d.antesDespues) ? d.antesDespues : [];
-      var okSrc = function(u){ return typeof u === "string" && /^assets\/home\/antes-despues\/[\w-]+\.jpg$/.test(u); };
+      // Foto de la galería (assets/…) o subida desde el CRM (id u…)
+      var esGaleria = function(u){ return typeof u === "string" && /^assets\/home\/antes-despues\/[\w-]+\.jpg$/.test(u); };
+      var esSubida = function(u){ return typeof u === "string" && /^u[a-z0-9]{4,30}$/.test(u); };
+      var okSrc = function(u){ return esGaleria(u) || esSubida(u); };
       var foto = function(src, etq, clase){
         var f = document.createElement("figure"); f.className = "ad-foto";
-        var img = document.createElement("img"); img.src = "/" + src; img.alt = etq; img.loading = "lazy"; f.appendChild(img);
+        var img = document.createElement("img"); img.alt = etq; img.loading = "lazy"; f.appendChild(img);
+        if(esGaleria(src)) img.src = "/" + src;
+        else fotoSubida(app, src).then(function(u){ if(u) img.src = u; else f.parentNode && f.parentNode.removeChild(f); });
         var e = document.createElement("span"); e.className = "ad-etq" + (clase ? " " + clase : ""); e.textContent = etq; f.appendChild(e);
         return f;
       };
@@ -280,17 +353,12 @@
       // Hojas de la cotización dentro de la página (cotizaciones nuevas): el
       // cliente la lee aquí y el botón solo descarga el archivo.
       var hojas = Array.isArray(d.paginas) ? d.paginas.filter(function(u){ return /^data:image\/jpeg;base64,/.test(u); }) : [];
-      if(hojas.length){
-        $("hojas-img").innerHTML = "";
-        hojas.forEach(function(u, i){
-          var img = document.createElement("img");
-          img.src = u; img.alt = "Hoja " + (i + 1) + " de la cotización"; img.loading = i ? "lazy" : "eager";
-          $("hojas-img").appendChild(img);
-        });
-        $("pdf").textContent = "⬇️ Descargar PDF";
-        $("pdf").removeAttribute("target");
-        if(d.url) $("pdf2").href = d.url; else $("pdf2").classList.add("oculto");
-        $("hojas").classList.remove("oculto");
+      var pend = null;
+      if(web && !d.url){ try{ pend = JSON.parse(sessionStorage.getItem("cw_pdf_" + codigo) || "null"); }catch(e){} }
+      if(pend && pend.token && pend.cot) terminarPdf(app, pend);
+      else if(hojas.length){
+        pintarHojas(hojas, d.url);
+        if(!d.url) $("pdf2").classList.add("oculto");
       }
       document.title = "Cotización " + (d.folio || "") + " · HOME by ROMSA";
       wa("Hola, tengo una pregunta sobre mi cotización " + (d.folio || "") + ".");

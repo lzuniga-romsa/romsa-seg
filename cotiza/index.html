@@ -168,7 +168,6 @@
   var fs = app.firestore();
   var fns = app.functions("us-central1");
   var crear = fns.httpsCallable("cotizadorHomeCrear", { timeout: 60000 });
-  var guardarPdf = fns.httpsCallable("cotizadorHomePdf", { timeout: 120000 });
 
   // Foto: de la galería (fNN) o subida desde el CRM (documento con el JPEG)
   function fotoSrc(ref){
@@ -221,7 +220,7 @@
           elegida = o.id;
           Array.prototype.forEach.call(document.querySelectorAll(".op"), function(y){ var on = y === b; y.classList.toggle("sel", on); y.setAttribute("aria-checked", on ? "true" : "false"); });
           ocultarError();
-          cargarGenerador();   // se adelanta la carga del generador de PDF
+          preparar();
           if(!$("nombre").value) setTimeout(function(){ $("forma").scrollIntoView({ behavior: "smooth", block: "start" }); }, 150);
         });
         $("ops").appendChild(b);
@@ -256,29 +255,19 @@
   function mostrarError(txt){ $("error").textContent = txt; $("error").hidden = false; }
   function marcar(id, mal){ $(id).setAttribute("aria-invalid", mal ? "true" : "false"); }
 
-  // ── Generador de PDF: el mismo del CRM, en un iframe oculto ──
-  var generador = null;
-  function cargarGenerador(){
-    if(generador) return generador;
-    generador = new Promise(function(resolve, reject){
-      var fr = document.createElement("iframe");
-      fr.src = "/index.html";
-      fr.title = "Generador de PDF"; fr.tabIndex = -1; fr.setAttribute("aria-hidden", "true");
-      fr.style.cssText = "position:fixed;left:-30000px;top:0;width:1200px;height:900px;border:0;opacity:0;pointer-events:none;";
-      document.body.appendChild(fr);
-      var t0 = Date.now();
-      (function esperar(){
-        try{
-          var w = fr.contentWindow;
-          if(w && typeof w.cotPdfPublico === "function" && w.document.readyState === "complete") return resolve(w);
-        }catch(e){}
-        if(Date.now() - t0 > 90000) return reject(new Error("El generador de PDF no cargó"));
-        setTimeout(esperar, 300);
-      })();
-    });
-    generador.catch(function(){ generador = null; });
-    return generador;
+  // ── Para que responda rápido ──
+  // En cuanto el cliente toca la página: (1) se despierta la función de
+  // Firebase (la primera llamada después de un rato tarda más) y (2) se baja
+  // el generador de PDF (el CRM, ~3 MB) al caché del navegador; la página /c/
+  // lo usa para armar las hojas sin volver a descargarlo.
+  var preparado = false;
+  function preparar(){
+    if(preparado) return;
+    preparado = true;
+    crear({ accion: "ping" }).catch(function(){});
+    try{ fetch("/index.html", { credentials: "same-origin" }).catch(function(){}); }catch(e){}
   }
+  ["pointerdown", "keydown", "scroll", "focusin"].forEach(function(ev){ window.addEventListener(ev, preparar, { once: true, passive: true }); });
 
   function espera(on, txt, sub){
     $("espera").classList.toggle("on", !!on);
@@ -310,16 +299,13 @@
     if(faltan.length){ mostrarError("Falta " + faltan.join(", ") + "."); return; }
     ocultarError();
     $("enviar").disabled = true;
-    espera(true, "Calculando tu cotización…", "No cierres esta página.");
-    cargarGenerador();
-    var res;
+    espera(true, "Calculando tu cotización…", "Unos segundos.");
+    preparar();
     crear(datos).then(function(r){
-      res = r.data;
-      espera(true, "Preparando tu cotización en PDF…", "Esto tarda unos segundos.");
-      return cargarGenerador().then(function(w){ return w.cotPdfPublico(res.cot); })
-        .then(function(out){ return guardarPdf({ codigo: res.codigo, token: res.token, pdf: out.pdf, paginas: out.paginas }); })
-        .catch(function(err){ console.warn("[Cotizador] PDF:", err); });   // la cotización ya existe: se abre igual
-    }).then(function(){
+      var res = r.data;
+      // La cotización ya existe: se abre de inmediato. El PDF y las hojas se
+      // terminan en /c/ (con el token de un solo uso, solo en esta pestaña).
+      try{ sessionStorage.setItem("cw_pdf_" + res.codigo, JSON.stringify({ token: res.token, cot: res.cot })); }catch(e){}
       espera(true, "¡Listo!", "Abriendo tu cotización…");
       location.href = "/c/#" + res.codigo;
     }).catch(function(err){

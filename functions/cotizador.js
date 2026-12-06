@@ -42,7 +42,9 @@ const OPCIONES_CORS = [
 // sola vez con Cloud Shell:
 //   gcloud run services update <servicio> --region=us-central1 --no-invoker-iam-check
 // Un deploy que no pide "invoker" ya no intenta cambiar ese acceso.
-const OPCIONES = { region: "us-central1", cors: OPCIONES_CORS, maxInstances: 5, memory: "256MiB" };
+// cotizadorHomeCrear también recibe las hojas (accion "hojas") y la agenda
+// (accion "agendar"): todo cae en la misma instancia ya encendida.
+const OPCIONES = { region: "us-central1", cors: OPCIONES_CORS, maxInstances: 5, memory: "512MiB", cpu: 1 };
 
 // ── Receta (copia de index.html) ──
 const RECETA_HOME_TRAMOS = [
@@ -249,7 +251,9 @@ async function antesDespues(sistema) {
   } catch (e) { logger.warn("[Cotizador web] Antes/Después:", e.message); }
   const pares = conf ? conf.pares : HOME_AD_PARES_DEFAULT;
   const ids = conf ? ((conf.porSistema || {})[sistema] || []) : HOME_AD_PARES_DEFAULT.map((p) => p.id);
-  const src = (id) => (HOME_AD_FOTOS.includes(id) ? "assets/home/antes-despues/" + id + ".jpg" : "");
+  // Galería (assets/home/antes-despues/fNN.jpg) o foto subida desde el CRM
+  // (id de cotizador_publico_fotos; la página /c/ la lee de ahí)
+  const src = (id) => (HOME_AD_FOTOS.includes(id) ? "assets/home/antes-despues/" + id + ".jpg" : (/^u[a-z0-9]{4,30}$/.test(id || "") ? id : ""));
   return ids.map((id) => pares.find((p) => p.id === id)).filter((p) => p && src(p.despues))
     .map((p) => ({ titulo: p.titulo || "", antes: src(p.antes), despues: src(p.despues) }));
 }
@@ -300,6 +304,14 @@ const ETAPAS = ["Nuevo", "Info enviada", "Visita agendada", "Visita realizada", 
 
 // ═══ 1) Crear la cotización ═══
 exports.cotizadorHomeCrear = onCall(OPCIONES, async (request) => {
+  const accion = (request.data || {}).accion;
+  if (accion === "ping") return { ok: true };   // la página la despierta mientras el cliente escribe
+  if (accion === "hojas") return guardarHojas(request);
+  if (accion === "agendar") return agendar(request);
+  return crear(request);
+});
+
+async function crear(request) {
   const d = request.data || {};
   if (d.sitio) {   // campo trampa (los bots lo llenan)
     throw new HttpsError("invalid-argument", "No se pudo procesar la solicitud.");
@@ -318,17 +330,15 @@ exports.cotizadorHomeCrear = onCall(OPCIONES, async (request) => {
   if (faltan.length) throw new HttpsError("invalid-argument", "Revisa " + faltan.join(", ") + ".");
 
   const ipHash = hash("cotizador|" + ipDe(request)).slice(0, 32);
-  await revisarLimite(ipHash);
+  // En paralelo: límite, catálogo, antes / después y lead con ese teléfono
+  const [, cat, ad, leadPrevio] = await Promise.all([revisarLimite(ipHash), catalogo(), antesDespues(opcion.sistema), leadExistente(tel)]);
 
   const ahora = Date.now();
   const iso = new Date(ahora).toISOString();
   const hoy = fechaZona();
-  const cat = await catalogo();
   const c = calcularCotizacion(opcion.sistema, m2, cat, ahora);
   const titulo = RECETAS_HOME[opcion.sistema].cot.titulo;
   const proyecto = titulo + " — " + (direccion || nombre);
-  const ad = await antesDespues(opcion.sistema);
-  const leadPrevio = await leadExistente(tel);
 
   const cotId = ahora + "_" + codigoAzar(5).toLowerCase();
   const costeoId = "cos_" + ahora;
@@ -409,27 +419,60 @@ exports.cotizadorHomeCrear = onCall(OPCIONES, async (request) => {
   ["costeoIdOrigen", "folioCosteoOrigen", "leadId", "cotAuto", "creadoPorUid", "editadoPorUid", "notasSeguimiento", "documentos", "costoEstimado", "costoReal"]
     .forEach((k) => delete cotPdf[k]);
   return { codigo: res.codigo, token, cot: cotPdf };
-});
+}
 
-// ═══ 2) Guardar el PDF (lo genera la página con el generador del CRM) ═══
-exports.cotizadorHomePdf = onCall(Object.assign({}, OPCIONES, { memory: "512MiB" }), async (request) => {
-  const d = request.data || {};
-  const codigo = String(d.codigo || "");
-  if (!/^[A-Z0-9-]{6,40}$/.test(codigo) || typeof d.token !== "string") throw new HttpsError("invalid-argument", "Datos incompletos.");
-  const privRef = db().collection("cotizador_web").doc(codigo);
-  const priv = await privRef.get();
-  if (!priv.exists) throw new HttpsError("not-found", "No existe esa cotización.");
-  const p = priv.data();
-  if (p.tokenHash !== hash(d.token) || p.pdfSubido || Date.now() > p.expira) throw new HttpsError("permission-denied", "El enlace para guardar el PDF ya no es válido.");
-
-  const pdf = Buffer.from(String(d.pdf || ""), "base64");
-  if (pdf.length < 1000 || pdf.length > PDF_MAX || pdf.subarray(0, 5).toString("latin1") !== "%PDF-") {
-    throw new HttpsError("invalid-argument", "El PDF no es válido.");
+// ── PDF armado aquí con las hojas (JPEG) que genera la página ──
+// La página ya no sube el PDF y además las hojas: sube solo las hojas y con
+// ellas se arman el PDF (una hoja = una página A4) y la vista de /c/.
+function jpegTam(buf) {
+  if (buf[0] !== 0xFF || buf[1] !== 0xD8) return null;
+  let i = 2;
+  while (i + 9 < buf.length) {
+    if (buf[i] !== 0xFF) { i++; continue; }
+    const m = buf[i + 1];
+    if (m === 0xD8 || m === 0x01 || (m >= 0xD0 && m <= 0xD7)) { i += 2; continue; }
+    const largo = buf.readUInt16BE(i + 2);
+    if ((m >= 0xC0 && m <= 0xC3) || (m >= 0xC5 && m <= 0xC7) || (m >= 0xC9 && m <= 0xCB) || (m >= 0xCD && m <= 0xCF)) {
+      return { alto: buf.readUInt16BE(i + 5), ancho: buf.readUInt16BE(i + 7), comp: buf[i + 9] };
+    }
+    i += 2 + largo;
   }
-  let paginas = Array.isArray(d.paginas) ? d.paginas.slice(0, 10) : [];
-  if (!paginas.every((u) => typeof u === "string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(u))
-      || paginas.reduce((t, u) => t + u.length, 0) > PAGINAS_MAX) paginas = [];
-
+  return null;
+}
+function pdfDeJpegs(jpegs, titulo) {
+  const W = 595.28, H = 841.89;   // A4 en puntos
+  const obj = [];
+  const kids = [];
+  let n = 4;
+  jpegs.forEach((jpg, i) => {
+    const t = jpegTam(jpg);
+    const pag = n++, img = n++, cont = n++;
+    kids.push(pag + " 0 R");
+    const dib = "q " + W + " 0 0 " + H + " 0 0 cm /Im" + i + " Do Q";
+    obj[pag] = Buffer.from("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + W + " " + H + "] /Resources << /XObject << /Im" + i + " " + img + " 0 R >> >> /Contents " + cont + " 0 R >>");
+    obj[img] = Buffer.concat([Buffer.from("<< /Type /XObject /Subtype /Image /Width " + t.ancho + " /Height " + t.alto + " /ColorSpace /" + (t.comp === 1 ? "DeviceGray" : "DeviceRGB")
+      + " /BitsPerComponent 8 /Filter /DCTDecode /Length " + jpg.length + " >>\nstream\n"), jpg, Buffer.from("\nendstream")]);
+    obj[cont] = Buffer.from("<< /Length " + dib.length + " >>\nstream\n" + dib + "\nendstream");
+  });
+  obj[1] = Buffer.from("<< /Type /Catalog /Pages 2 0 R >>");
+  obj[2] = Buffer.from("<< /Type /Pages /Kids [" + kids.join(" ") + "] /Count " + kids.length + " >>");
+  const tit = String(titulo || "").replace(/[^\x20-\x7E]/g, "").replace(/[()\\]/g, "");
+  obj[3] = Buffer.from("<< /Title (" + tit + ") /Producer (HOME by ROMSA) >>");
+  const partes = [Buffer.from("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n", "latin1")];
+  let pos = partes[0].length;
+  const offs = [];
+  for (let k = 1; k < n; k++) {
+    offs[k] = pos;
+    const b = Buffer.concat([Buffer.from(k + " 0 obj\n"), obj[k], Buffer.from("\nendobj\n")]);
+    partes.push(b);
+    pos += b.length;
+  }
+  partes.push(Buffer.from("xref\n0 " + n + "\n0000000000 65535 f \n"
+    + offs.slice(1).map((o) => String(o).padStart(10, "0") + " 00000 n \n").join("")
+    + "trailer\n<< /Size " + n + " /Root 1 0 R /Info 3 0 R >>\nstartxref\n" + pos + "\n%%EOF\n"));
+  return Buffer.concat(partes);
+}
+async function guardarPdfEnlace(codigo, privRef, p, pdf, paginas) {
   const cotSnap = await db().collection("cotizaciones").doc(p.cotizacionId).get();
   const cot = cotSnap.exists ? cotSnap.data() : {};
   const folio = String(p.folio || "").replace(/[^\w-]+/g, "_");
@@ -449,18 +492,60 @@ exports.cotizadorHomePdf = onCall(Object.assign({}, OPCIONES, { memory: "512MiB"
     ? "http://" + process.env.FIREBASE_STORAGE_EMULATOR_HOST
     : "https://firebasestorage.googleapis.com";
   const url = host + "/v0/b/" + bucket.name + "/o/" + encodeURIComponent(ruta) + "?alt=media&token=" + descarga;
-
   const batch = db().batch();
   batch.set(db().collection("enlaces_cotizacion").doc(codigo), { url, paginas }, { merge: true });
   batch.set(db().collection("cotizaciones").doc(p.cotizacionId), { pdfUrl: url, pdfRuta: ruta, pdfTs: Date.now() }, { merge: true });
   batch.set(privRef, { pdfSubido: true, pdfTs: Date.now() }, { merge: true });
   await batch.commit();
+  return url;
+}
+async function tokenValido(d) {
+  const codigo = String(d.codigo || "");
+  if (!/^[A-Z0-9-]{6,40}$/.test(codigo) || typeof d.token !== "string") throw new HttpsError("invalid-argument", "Datos incompletos.");
+  const privRef = db().collection("cotizador_web").doc(codigo);
+  const priv = await privRef.get();
+  if (!priv.exists) throw new HttpsError("not-found", "No existe esa cotización.");
+  const p = priv.data();
+  if (p.tokenHash !== hash(d.token) || p.pdfSubido || Date.now() > p.expira) throw new HttpsError("permission-denied", "El enlace para guardar el PDF ya no es válido.");
+  return { codigo, privRef, p };
+}
+async function guardarHojas(request) {
+  const d = request.data || {};
+  const { codigo, privRef, p } = await tokenValido(d);
+  const hojas = Array.isArray(d.paginas) ? d.paginas : [];
+  const re = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/;
+  const jpegs = hojas.map((u) => { const m = typeof u === "string" && u.match(re); return m ? Buffer.from(m[1], "base64") : null; });
+  const total = jpegs.reduce((t, b) => t + (b ? b.length : 0), 0);
+  if (!jpegs.length || jpegs.length > 10 || jpegs.some((b) => !b || !jpegTam(b)) || total > PDF_MAX) {
+    throw new HttpsError("invalid-argument", "Las hojas no son válidas.");
+  }
+  const pdf = pdfDeJpegs(jpegs, "Cotizacion " + p.folio);
+  // En la página /c/ se ven las mismas hojas si caben en el documento del enlace
+  const paginas = hojas.reduce((t, u) => t + u.length, 0) <= PAGINAS_MAX ? hojas : [];
+  const url = await guardarPdfEnlace(codigo, privRef, p, pdf, paginas);
+  return { ok: true, url, paginas: paginas.length };
+}
+
+// ═══ 2) Guardar el PDF (lo genera la página con el generador del CRM) ═══
+// Páginas publicadas antes de "accion: hojas" mandan aquí el PDF completo
+exports.cotizadorHomePdf = onCall(OPCIONES, async (request) => {
+  const d = request.data || {};
+  const { codigo, privRef, p } = await tokenValido(d);
+  const pdf = Buffer.from(String(d.pdf || ""), "base64");
+  if (pdf.length < 1000 || pdf.length > PDF_MAX || pdf.subarray(0, 5).toString("latin1") !== "%PDF-") {
+    throw new HttpsError("invalid-argument", "El PDF no es válido.");
+  }
+  let paginas = Array.isArray(d.paginas) ? d.paginas.slice(0, 10) : [];
+  if (!paginas.every((u) => typeof u === "string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(u))
+      || paginas.reduce((t, u) => t + u.length, 0) > PAGINAS_MAX) paginas = [];
+  await guardarPdfEnlace(codigo, privRef, p, pdf, paginas);
   return { ok: true };
 });
 
 // ═══ 3) "Quiero continuar": visita técnica o que lo contacte un asesor ═══
 const FRANJAS = { manana: "Mañana (9 a 12)", mediodia: "Mediodía (12 a 3)", tarde: "Tarde (3 a 6)" };
-exports.cotizadorHomeAgendar = onCall(OPCIONES, async (request) => {
+exports.cotizadorHomeAgendar = onCall(OPCIONES, (request) => agendar(request));
+async function agendar(request) {
   const d = request.data || {};
   const codigo = String(d.codigo || "");
   if (!/^[A-Z0-9-]{6,40}$/.test(codigo)) throw new HttpsError("invalid-argument", "Datos incompletos.");
@@ -500,7 +585,7 @@ exports.cotizadorHomeAgendar = onCall(OPCIONES, async (request) => {
     return { folio: p.folio };
   });
   return { ok: true, folio: r.folio, franja: franja ? FRANJAS[franja] : "" };
-});
+}
 
 // Para la prueba (mismo cálculo sin escribir)
-exports._interno = { calcularCotizacion, OPCIONES_WEB, RECETAS_HOME, CONDICIONES_HOME, NOTA_WEB, telefonoMx };
+exports._interno = { pdfDeJpegs, jpegTam, calcularCotizacion, OPCIONES_WEB, RECETAS_HOME, CONDICIONES_HOME, NOTA_WEB, telefonoMx };

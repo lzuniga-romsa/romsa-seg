@@ -1845,6 +1845,7 @@ body.in-plantrabajo #app, body.in-leadshome #app{
 .ca-ad-opc{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--g1);font-size:13px;font-weight:600;color:var(--navy);cursor:pointer;}
 .ca-ad-opc input{width:18px;height:18px;flex-shrink:0;}
 .ca-ad-opc img{width:44px;height:44px;object-fit:cover;border-radius:6px;flex-shrink:0;}
+.ca-ad-opc .ca-ad-vacio{width:44px;height:44px;aspect-ratio:auto;font-size:8px;flex-shrink:0;}
 .ca-cos{background:#fff;border:1px solid var(--g1);border-radius:16px;padding:14px;margin-top:14px;}
 .cw-enlace{background:#F5F8FD;border:1px solid #D6E2F3;border-radius:12px;padding:12px;margin-bottom:12px;}
 .cw-url{font-size:14px;font-weight:800;color:#1E5BA8;word-break:break-all;margin:2px 0 8px;}
@@ -16910,8 +16911,12 @@ function _pdfCargarScript(win, url){
 // con muchos conceptos) se corta entre filas, nunca a media fila.
 // opciones.paginas (arreglo): si se pasa, recibe cada hoja como canvas
 // reducido a 1000 px de ancho (para mostrarlas en la página del cliente).
+// opciones.paginas: arreglo donde se dejan las hojas como canvas de
+// opciones.anchoPaginas px (1000 por default). opciones.soloPaginas: no arma
+// el PDF (lo usa el cotizador web: el PDF lo arma el servidor con las hojas).
 async function _pdfGenerarArchivo(docA4, nombre, opciones){
-  if(!window.jspdf) await _pdfCargarScript(window, PDF_LIB_JSPDF);
+  const soloPaginas = !!(opciones && opciones.soloPaginas);
+  if(!soloPaginas && !window.jspdf) await _pdfCargarScript(window, PDF_LIB_JSPDF);
   const fr = document.createElement("iframe");
   fr.setAttribute("aria-hidden", "true");
   fr.style.cssText = "position:fixed;left:-20000px;top:0;width:" + PDF_A4_ANCHO + "px;height:" + PDF_A4_ALTO + "px;border:0;opacity:0;pointer-events:none;";
@@ -16924,7 +16929,7 @@ async function _pdfGenerarArchivo(docA4, nombre, opciones){
     await _pdfCargarScript(win, PDF_LIB_HTML2CANVAS);
     const hojas = Array.from(d.querySelectorAll("#doc > .fp-cover, #doc > .fp-page, .doc > .page1, .doc .hoja-cond"));
     if(!hojas.length) hojas.push(d.querySelector(".doc, #doc") || d.body);
-    const pdf = new window.jspdf.jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
+    const pdf = soloPaginas ? null : new window.jspdf.jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
     let primera = true;
     for(const hoja of hojas){
       const alto = Math.ceil(hoja.getBoundingClientRect().height);
@@ -16937,11 +16942,14 @@ async function _pdfGenerarArchivo(docA4, nombre, opciones){
         const cx = pag.getContext("2d");
         cx.fillStyle = "#ffffff"; cx.fillRect(0, 0, pag.width, pag.height);
         cx.drawImage(canvas, 0, Math.round(y0 * k), canvas.width, Math.round((y1 - y0) * k), 0, 0, canvas.width, Math.round((y1 - y0) * k));
-        if(!primera) pdf.addPage();
-        pdf.addImage(pag.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 210, 297);
+        if(pdf){
+          if(!primera) pdf.addPage();
+          pdf.addImage(pag.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 210, 297);
+        }
         if(opciones && Array.isArray(opciones.paginas)){
+          const ancho = opciones.anchoPaginas || 1000;
           const ch = document.createElement("canvas");
-          ch.width = 1000; ch.height = Math.round(pag.height * 1000 / pag.width);
+          ch.width = ancho; ch.height = Math.round(pag.height * ancho / pag.width);
           const cc = ch.getContext("2d");
           cc.imageSmoothingQuality = "high";
           cc.drawImage(pag, 0, 0, ch.width, ch.height);
@@ -16950,7 +16958,7 @@ async function _pdfGenerarArchivo(docA4, nombre, opciones){
         primera = false;
       }
     }
-    return new File([pdf.output("blob")], nombre, { type: "application/pdf" });
+    return pdf ? new File([pdf.output("blob")], nombre, { type: "application/pdf" }) : null;
   }finally{
     fr.remove();
   }
@@ -18780,6 +18788,30 @@ async function cotPdfPublico(cot){
   return { pdf: btoa(bin), nombre, paginas: _cotAutoPaginasJpg(canvases) };
 }
 window.cotPdfPublico = cotPdfPublico;
+// Más rápido (cotizador web): solo las hojas como JPEG de 1240 px (150 dpi en
+// A4). El servidor arma con ellas el PDF y la vista de /c/, así el celular
+// sube la mitad. La calidad baja solo si no caben en el enlace (850 KB).
+async function cotHojasPublico(cot){
+  const setV = (id, v) => { const el = document.getElementById(id); if(el) el.value = v; };
+  const setC = (id, v) => { const el = document.getElementById(id); if(el) el.checked = v; };
+  setV("cot-romsa-tel", cot.romsaTel || window._homeTel || "686 175 4812");
+  setV("cot-romsa-email", cot.romsaEmail || "ventas@romsaindustrial.com");
+  setV("cot-romsa-web", cot.romsaWeb || "www.romsaindustrial.com");
+  setV("cot-vigencia", cot.vigencia || "30");
+  ["resumen", "destinatario", "intro", "vigencia", "condiciones"].forEach(k => setC("cot-incl-" + k, true));
+  setC("cot-incl-proc", false);
+  setV("cot-page-break", "condiciones");
+  const { html } = await _cotHtmlPdf(cot);
+  const canvases = [];
+  await _pdfGenerarArchivo(_pdfDocA4(html), "", { paginas: canvases, anchoPaginas: 1240, soloPaginas: true });
+  let hojas = [];
+  for(const q of [0.82, 0.72, 0.62, 0.52]){
+    hojas = canvases.map(c => c.toDataURL("image/jpeg", q));
+    if(hojas.reduce((t, u) => t + u.length, 0) <= COT_ENLACE_MAX_IMG) break;
+  }
+  return { paginas: hojas };
+}
+window.cotHojasPublico = cotHojasPublico;
 
 function _cotAutoEsperar(ms){ return new Promise(r => setTimeout(r, ms)); }
 function _cotAutoProgreso(txt){
@@ -19242,33 +19274,69 @@ const HOME_AD_PARES_DEFAULT = [
 const HOME_AD_DOC = "home_antes_despues";
 var _adConfig = null;
 function _adSrc(id){ return HOME_AD_FOTOS.some(f => f.id === id) ? "assets/home/antes-despues/" + id + ".jpg" : ""; }
+// Foto válida: de la galería (fNN) o subida desde el CRM (id u…, en
+// cotizador_publico_fotos; la página /c/ y /cotiza/ la leen de ahí)
+function _adFotoOk(id){ return !!_adSrc(id) || /^u[a-z0-9]{4,30}$/.test(id || ""); }
+// Fotos subidas (Antes / Después y Cotizador web comparten la misma biblioteca)
+function _fotosSubidas(){
+  const m = {};
+  (((_adConfig && _adConfig.fotos) || []).concat((typeof _cwConfig !== "undefined" && _cwConfig && _cwConfig.fotos) || [])).forEach(f => { if(f && f.id && !m[f.id]) m[f.id] = f; });
+  return Object.keys(m).map(k => m[k]);
+}
+function _fotoMini(id){
+  if(_adSrc(id)) return '<img src="' + _adSrc(id) + '" alt="" loading="lazy">';
+  return _adFotoOk(id) ? '<div class="ca-ad-vacio" data-cw-mini="' + escapeHtml(id) + '">Cargando…</div>' : '<div class="ca-ad-vacio">Sin foto</div>';
+}
+function _fotoMiniLlenar(el){
+  if(!el) return;
+  el.querySelectorAll("[data-cw-mini]").forEach(async div => {
+    const src = await _cwMiniatura(div.getAttribute("data-cw-mini"));
+    if(src){ const img = document.createElement("img"); img.src = src; img.alt = ""; div.replaceWith(img); }
+  });
+}
+function _fotoOpciones(sel){
+  const subidas = _fotosSubidas();
+  return '<option value="">— Sin foto —</option>'
+    + HOME_AD_FOTOS.map((f, i) => '<option value="' + f.id + '"' + (f.id === sel ? ' selected' : '') + '>Foto ' + (i + 1) + ' · ' + escapeHtml(f.nombre) + '</option>').join("")
+    + (subidas.length ? '<optgroup label="Subidas">' + subidas.map(f => '<option value="' + escapeHtml(f.id) + '"' + (f.id === sel ? ' selected' : '') + '>' + escapeHtml(f.nombre || "Foto subida") + '</option>').join("") + '</optgroup>' : '');
+}
+// Sube una foto (se reduce a JPEG de máx. 900 px) y regresa su id
+async function _fotoSubir(file, nombre){
+  const img = await _cwReducir(file);
+  const id = "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  await db.collection("cotizador_publico_fotos").doc(id).set({ img, nombre: String(nombre || "Foto").slice(0, 60), ts: Date.now() });
+  _cwFotosImg[id] = img;
+  return id;
+}
 function _adDefault(){
   const ids = HOME_AD_PARES_DEFAULT.map(p => p.id), por = {};
   COSTEO_SISTEMAS_HOME.forEach(n => { por[n] = ids.slice(); });
-  return { pares: JSON.parse(JSON.stringify(HOME_AD_PARES_DEFAULT)), porSistema: por, esDefault: true };
+  return { pares: JSON.parse(JSON.stringify(HOME_AD_PARES_DEFAULT)), porSistema: por, fotos: [], esDefault: true };
 }
 async function adCargar(forzar){
   if(_adConfig && !forzar) return _adConfig;
   try{
     const snap = await db.collection("crm_config").doc(HOME_AD_DOC).get();
     const d = snap.exists ? snap.data() : null;
-    _adConfig = (d && Array.isArray(d.pares)) ? { pares: d.pares, porSistema: d.porSistema || {} } : _adDefault();
+    _adConfig = (d && Array.isArray(d.pares)) ? { pares: d.pares, porSistema: d.porSistema || {}, fotos: Array.isArray(d.fotos) ? d.fotos : [] } : _adDefault();
   }catch(e){ console.warn("[Antes/Después] No se pudo leer la configuración:", e); _adConfig = _adConfig || _adDefault(); }
   return _adConfig;
 }
 async function _adGuardar(){
   const c = _adConfig;
   if(!c) return;
-  const limpio = { pares: c.pares.map(p => ({ id: p.id, titulo: String(p.titulo || "").trim(), antes: _adSrc(p.antes) ? p.antes : "", despues: _adSrc(p.despues) ? p.despues : "" })),
-    porSistema: c.porSistema || {}, ts: Date.now(), editadoPor: (currentUserProfile && currentUserProfile.nombre) || "" };
+  const limpio = { pares: c.pares.map(p => ({ id: p.id, titulo: String(p.titulo || "").trim(), antes: _adFotoOk(p.antes) ? p.antes : "", despues: _adFotoOk(p.despues) ? p.despues : "" })),
+    porSistema: c.porSistema || {}, fotos: (c.fotos || []).map(f => ({ id: f.id, nombre: String(f.nombre || "").slice(0, 60) })),
+    ts: Date.now(), editadoPor: (currentUserProfile && currentUserProfile.nombre) || "" };
   await db.collection("crm_config").doc(HOME_AD_DOC).set(limpio);
   c.esDefault = false;
 }
 // Pares (con fotos válidas) en el formato que guarda el enlace
 function _adGaleria(ids){
   const c = _adConfig || _adDefault();
-  return (ids || []).map(id => c.pares.find(p => p.id === id)).filter(p => p && _adSrc(p.despues))
-    .map(p => ({ titulo: p.titulo || "", antes: _adSrc(p.antes), despues: _adSrc(p.despues) }));
+  const ref = id => _adSrc(id) || (_adFotoOk(id) ? id : "");
+  return (ids || []).map(id => c.pares.find(p => p.id === id)).filter(p => p && _adFotoOk(p.despues))
+    .map(p => ({ titulo: p.titulo || "", antes: ref(p.antes), despues: ref(p.despues) }));
 }
 function _adIdsSistema(sistema){
   const c = _adConfig || _adDefault();
@@ -19281,21 +19349,40 @@ async function adRenderAdmin(){
   const el = document.getElementById("ca-ad-pares");
   if(!el) return;
   await adCargar();
+  if(typeof cwCargar === "function" && !_cwConfig) await cwCargar();   // fotos subidas en el Cotizador web
   const c = _adConfig;
-  const opts = sel => '<option value="">— Sin foto —</option>' + HOME_AD_FOTOS.map((f, i) => '<option value="' + f.id + '"' + (f.id === sel ? ' selected' : '') + '>Foto ' + (i + 1) + ' · ' + escapeHtml(f.nombre) + '</option>').join("");
-  const mini = id => _adSrc(id) ? '<img src="' + _adSrc(id) + '" alt="" loading="lazy">' : '<div class="ca-ad-vacio">Sin foto</div>';
+  const opts = _fotoOpciones;
+  const mini = _fotoMini;
+  const subir = (i, k) => '<span class="cw-subir">📷 Subir foto<input type="file" accept="image/*" onchange="adSubir(' + i + ',\'' + k + '\',this)"></span>';
   el.innerHTML = c.pares.map((p, i) => '<div class="ca-ad-par" data-par="' + escapeHtml(p.id) + '">'
       + '<div class="ca-cos-fila1"><input class="ca-input" style="font-size:14px;padding:9px 11px;" value="' + escapeHtml(p.titulo || "") + '" placeholder="Título (ej. Andador de piso estampado)" onchange="adPar(' + i + ',\'titulo\',this.value)">'
         + '<button type="button" class="ca-cos-x" title="Quitar par" onclick="adQuitar(' + i + ')">✕</button></div>'
       + '<div class="ca-ad-fotos">'
-        + '<label><span>ANTES</span>' + mini(p.antes) + '<select onchange="adPar(' + i + ',\'antes\',this.value)">' + opts(p.antes) + '</select></label>'
-        + '<label><span>DESPUÉS</span>' + mini(p.despues) + '<select onchange="adPar(' + i + ',\'despues\',this.value)">' + opts(p.despues) + '</select></label>'
+        + '<label><span>ANTES</span>' + mini(p.antes) + '<select onchange="adPar(' + i + ',\'antes\',this.value)">' + opts(p.antes) + '</select>' + subir(i, "antes") + '</label>'
+        + '<label><span>DESPUÉS</span>' + mini(p.despues) + '<select onchange="adPar(' + i + ',\'despues\',this.value)">' + opts(p.despues) + '</select>' + subir(i, "despues") + '</label>'
       + '</div>'
       + '<div class="ca-ad-sis">' + COSTEO_SISTEMAS_HOME.map(n => '<label><input type="checkbox"' + (((c.porSistema || {})[n] || []).includes(p.id) ? ' checked' : '') + ' onchange="adSistema(' + i + ',' + COSTEO_SISTEMAS_HOME.indexOf(n) + ',this.checked)"> ' + escapeHtml(_recetaDe(n).cot.titulo) + '</label>').join("") + '</div>'
     + '</div>').join("")
     + '<button type="button" class="ca-res-btn ca-res-sec" onclick="adAgregar()">＋ Nuevo par</button>'
     + (c.esDefault ? '<div class="ca-nota">Estos son los pares sugeridos. Se guardan en cuanto cambies algo.</div>' : '');
+  _fotoMiniLlenar(el);
 }
+async function adSubir(i, campo, input){
+  const file = input.files && input.files[0];
+  const p = _adConfig && _adConfig.pares[i];
+  if(!file || !p) return;
+  try{
+    showToast("⏳ Subiendo foto…");
+    const nombre = (p.titulo || "Antes / Después").slice(0, 30) + " · " + (campo === "antes" ? "antes" : "después");
+    const id = await _fotoSubir(file, nombre);
+    _adConfig.fotos = (_adConfig.fotos || []).concat({ id, nombre });
+    p[campo] = id;
+    await _adCambio(true);
+  }catch(e){
+    showToast("⚠️ " + (e.code === "permission-denied" ? "Sin permiso para subir fotos (solo admin)" : e.message));
+  }finally{ input.value = ""; }
+}
+window.adSubir = adSubir;
 async function _adCambio(repintar){
   try{ await _adGuardar(); showToast("✓ Antes / Después guardado"); }
   catch(e){ showToast("⚠️ No se guardó: " + e.message); }
@@ -19305,7 +19392,7 @@ function adPar(i, campo, valor){
   const p = _adConfig && _adConfig.pares[i];
   if(!p) return;
   p[campo] = valor;
-  if(campo === "despues" && !_adSrc(valor)) showToast("⚠️ Cada par necesita su foto de DESPUÉS para mostrarse");
+  if(campo === "despues" && !_adFotoOk(valor)) showToast("⚠️ Cada par necesita su foto de DESPUÉS para mostrarse");
   _adCambio(campo !== "titulo");
 }
 function adSistema(i, k, on){
@@ -19396,7 +19483,7 @@ async function _cwGuardar(){
   await _cwRef().set(limpio);
   c.esDefault = false;
 }
-function _cwFotoValida(ref){ return !!ref && (!!_adSrc(ref) || (_cwConfig && _cwConfig.fotos.some(f => f.id === ref))); }
+function _cwFotoValida(ref){ return _adFotoOk(ref); }
 async function _cwCambio(repintar){
   const est = document.getElementById("cw-estado");
   try{ await _cwGuardar(); showToast("✓ Cotizador web guardado"); if(est) est.textContent = "✓ Guardado · ya se ve así en la página"; }
@@ -19418,9 +19505,8 @@ async function cwRenderAdmin(){
   if(!el) return;
   await cwCargar();
   const c = _cwConfig;
-  const opcFotos = sel => '<option value="">— Sin foto —</option>'
-    + HOME_AD_FOTOS.map((f, i) => '<option value="' + f.id + '"' + (f.id === sel ? ' selected' : '') + '>Foto ' + (i + 1) + ' · ' + escapeHtml(f.nombre) + '</option>').join("")
-    + (c.fotos.length ? '<optgroup label="Subidas">' + c.fotos.map(f => '<option value="' + escapeHtml(f.id) + '"' + (f.id === sel ? ' selected' : '') + '>' + escapeHtml(f.nombre || "Foto subida") + '</option>').join("") + '</optgroup>' : '');
+  if(!_adConfig) await adCargar();   // fotos subidas en Antes / Después
+  const opcFotos = _fotoOpciones;
   const lado = (i, o, k, etq) => '<label><span>' + etq + '</span><div class="ca-ad-vacio" data-cw-mini="' + escapeHtml(o[k] || "") + '">Sin foto</div>'
     + '<select onchange="cwCampo(' + i + ',\'' + k + '\',this.value)">' + opcFotos(o[k]) + '</select>'
     + '<span class="cw-subir">📷 Subir foto<input type="file" accept="image/*" onchange="cwSubir(' + i + ',\'' + k + '\',this)"></span></label>';
@@ -19488,11 +19574,8 @@ async function cwSubir(i, campo, input){
   if(!file || !o) return;
   try{
     showToast("⏳ Subiendo foto…");
-    const img = await _cwReducir(file);
-    const id = "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const nombre = (o.titulo || "Foto").slice(0, 30) + " · " + (campo === "antes" ? "antes" : "después");
-    await db.collection("cotizador_publico_fotos").doc(id).set({ img, nombre, ts: Date.now() });
-    _cwFotosImg[id] = img;
+    const id = await _fotoSubir(file, nombre);
     _cwConfig.fotos.push({ id, nombre });
     o[campo] = id;
     await _cwCambio(true);
@@ -19517,11 +19600,12 @@ function _cotAutoRenderAD(){
   if(!u || !el || !_adConfig) return;
   const c = _adConfig;
   el.innerHTML = '<div class="ca-cos-tit">📸 Antes / Después para este cliente<span>Imagen ilustrativa</span></div>'
-    + (c.pares.filter(p => _adSrc(p.despues)).map(p => '<label class="ca-ad-opc"><input type="checkbox"' + (u.adSel.includes(p.id) ? ' checked' : '') + ' onchange="cotAutoAD(\'' + escapeHtml(p.id) + '\',this.checked)">'
-        + (_adSrc(p.antes) ? '<img src="' + _adSrc(p.antes) + '" alt="">' : '') + '<img src="' + _adSrc(p.despues) + '" alt="">'
+    + (c.pares.filter(p => _adFotoOk(p.despues)).map(p => '<label class="ca-ad-opc"><input type="checkbox"' + (u.adSel.includes(p.id) ? ' checked' : '') + ' onchange="cotAutoAD(\'' + escapeHtml(p.id) + '\',this.checked)">'
+        + (_adFotoOk(p.antes) ? _fotoMini(p.antes) : '') + _fotoMini(p.despues)
         + '<span>' + escapeHtml(p.titulo || "Sin título") + '</span></label>').join("") || '<div class="ca-nota">No hay pares con foto de después.</div>')
     + '<button type="button" class="ca-res-btn ca-res-sec" onclick="cotAutoADPredeterminar()">⭐ Guardar como predeterminadas para ' + escapeHtml(_recetaDe(u.d.sistema).cot.titulo) + '</button>'
     + '<div id="ca-ad-estado" class="ca-nota"></div>';
+  _fotoMiniLlenar(el);
 }
 async function cotAutoAD(id, on){
   const u = _cotAutoUltimo;

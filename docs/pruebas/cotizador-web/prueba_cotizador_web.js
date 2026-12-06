@@ -109,7 +109,14 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     const codigo = decodeURIComponent(p.url().split('#')[1] || '');
     ok(/^HOME-\d{8}-\d{3}-[2-9A-HJ-NP-Z]{4}$/.test(codigo), 'Genera y abre /c/#' + codigo + ' (' + Math.round((Date.now() - t0) / 1000) + ' s)');
     await p.waitForSelector('#ok:not(.oculto)', { timeout: 20000 }).catch(() => {});
-    await p.waitForTimeout(800);
+    const tTarjeta = Date.now() - t0;
+    const mientras = await p.evaluate(() => ({ prep: /Preparando tu PDF/.test(document.getElementById('pdf').textContent) && document.getElementById('pdf').getAttribute('aria-disabled') === 'true',
+      cta: !document.getElementById('cta').classList.contains('oculto'), total: document.getElementById('total').textContent }));
+    ok(mientras.cta && /\$/.test(mientras.total), 'Se ve la cotización (total y "Quiero continuar") sin esperar el PDF: ' + (tTarjeta / 1000).toFixed(1) + ' s' + (mientras.prep ? ' · el PDF dice "Preparando tu PDF…"' : ''));
+    await p.waitForFunction(() => document.querySelectorAll('#hojas-img img').length > 0 && !document.getElementById('pdf').hasAttribute('aria-disabled'), null, { timeout: 90000 }).catch(() => {});
+    ok(await p.evaluate(() => document.querySelectorAll('#hojas-img img').length >= 2 && /^http/.test(document.getElementById('pdf').href)), 'Después, en la misma página: las hojas y el botón de descarga (' + ((Date.now() - t0) / 1000).toFixed(1) + ' s en total)');
+    ok(await p.evaluate(c => { try{ return !sessionStorage.getItem('cw_pdf_' + c); }catch(e){ return false; } }, codigo), 'El token del PDF se borra de la pestaña al terminar');
+    await p.waitForTimeout(500);
 
     // ═══ Lo que guardó la función vs. la Cotización automática del CRM ═══
     const enl = await leer(a, 'enlaces_cotizacion', codigo);
@@ -141,6 +148,11 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     // PDF: se descarga y es un PDF
     const pdf = await p.evaluate(async u => { const r = await fetch(u); const b = new Uint8Array(await r.arrayBuffer()); return { ok: r.ok, ini: String.fromCharCode.apply(null, b.slice(0, 5)), n: b.length, disp: r.headers.get('content-disposition') }; }, enl.url);
     ok(pdf.ok && pdf.ini === '%PDF-' && pdf.n > 20000, 'El PDF se descarga (' + Math.round(pdf.n / 1024) + ' KB)' + (pdf.disp ? ' · ' + pdf.disp.slice(0, 40) : ''));
+    const bytes = await p.evaluate(async u => Array.from(new Uint8Array(await (await fetch(u)).arrayBuffer())), enl.url);
+    const rutaPdf = path.join(OUT, 'cotizador-web.pdf'); fs.writeFileSync(rutaPdf, Buffer.from(bytes));
+    let info = ''; try{ info = require('child_process').execSync('pdfinfo "' + rutaPdf + '" 2>&1').toString(); }catch(e){ info = String(e.stdout || e.message); }
+    ok(/Pages:\s+2/.test(info) && /A4/.test(info) && !/Syntax Error/i.test(info), 'PDF armado en el servidor: válido, 2 páginas A4 (pdfinfo)');
+    try{ require('child_process').execSync('pdftoppm -r 50 -png -f 1 -l 1 "' + rutaPdf + '" "' + path.join(OUT, 'cotizador-web-pdf') + '"'); }catch(e){}
     fs.writeFileSync(path.join(OUT, 'cotizador-pdf.txt'), enl.url);
 
     // ═══ Página /c/ del cliente ═══
@@ -246,6 +258,22 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     await a.screenshot({ path: path.join(OUT, 'cotizador-5-lead.png') });
     await a.evaluate(() => document.getElementById('lh-detalle')?.remove());
 
+    // ═══ 📸 Antes / Después: subir foto desde el CRM ═══
+    await a.evaluate(() => { selectModule('cotizaciones'); }); await a.waitForTimeout(300);
+    await a.click('#cot-subtab-btn-auto'); await a.waitForTimeout(300);
+    await a.evaluate(() => { document.getElementById('ca-ad-admin').open = true; }); await a.waitForSelector('#ca-ad-pares .ca-ad-par', { timeout: 10000 }).catch(() => {});
+    ok(await a.$$eval('#ca-ad-pares .ca-ad-par', els => els.length > 0 && els.every(e => e.querySelectorAll('.cw-subir input[type=file]').length === 2)), 'Antes / Después (CRM): cada par trae "📷 Subir foto" en ANTES y en DESPUÉS');
+    const png2 = await a.evaluate(() => { const c = document.createElement('canvas'); c.width = 1200; c.height = 1500; const x = c.getContext('2d'); x.fillStyle = '#C36F4A'; x.fillRect(0, 0, 1200, 1500); x.fillStyle = '#fff'; x.font = 'bold 140px sans-serif'; x.fillText('ANTES', 360, 760); return c.toDataURL('image/png').split(',')[1]; });
+    await a.setInputFiles(':nth-match(#ca-ad-pares .ca-ad-par, 1) label:nth-of-type(1) input[type=file]', { name: 'antes.png', mimeType: 'image/png', buffer: Buffer.from(png2, 'base64') });
+    await a.waitForFunction(() => _adConfig && /^u/.test(_adConfig.pares[0].antes || ''), null, { timeout: 15000 }).catch(() => {});
+    await a.waitForTimeout(800);
+    const adConf = await a.evaluate(async () => (await db.collection('crm_config').doc('home_antes_despues').get()).data());
+    ok(adConf && /^u/.test(adConf.pares[0].antes) && (adConf.fotos || []).some(f => f.id === adConf.pares[0].antes), 'Antes / Después: la foto subida queda en el par y en la biblioteca de fotos');
+    ok(await a.evaluate(() => /^data:image\/jpeg/.test((document.querySelector('#ca-ad-pares .ca-ad-par .ca-ad-fotos label img') || {}).src || '')), 'Antes / Después: se ve la miniatura de la foto subida');
+    await a.setViewportSize({ width: 430, height: 900 }); await a.waitForTimeout(300); await a.locator(':nth-match(#ca-ad-pares .ca-ad-par, 1)').screenshot({ path: path.join(OUT, 'cotizador-8-ad-subida.png') }); await a.setViewportSize({ width: 1280, height: 900 });
+    const enCw = await a.evaluate(async () => { await cwRenderAdmin(); return Array.from(document.querySelectorAll('#cw-panel select option')).some(o => /^u/.test(o.value) && /antes/i.test(o.textContent)); });
+    ok(enCw, 'La foto subida en Antes / Después también se puede elegir en el Cotizador web');
+
     // ═══ Mismo teléfono → mismo lead; otro sistema ═══
     await limpiarLimites();
     const llamar = (fn, d) => p.evaluate(async ([fn, d]) => { try{ const r = await firebase.app().functions('us-central1').httpsCallable(fn)(d); return { ok: true, d: r.data }; }catch(e){ return { ok: false, code: e.code, msg: e.message }; } }, [fn, d]);
@@ -255,6 +283,13 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     const lead4 = await leer(a, 'home_leads', priv.leadId);
     ok(r2.ok && priv2.leadId === priv.leadId && lead4.cotizacionFolio === r2.d.cot.folio && (lead4.notas.match(/Cotizador web: HOME-/g) || []).length === 2, 'Mismo WhatsApp (+52…): actualiza el mismo lead, no crea otro');
     ok(r2.ok && r2.d.cot.partidas[0].servicio === 'Sistema Grind and Seal - Brillo' && r2.d.cot.partidas[0].qty === 30, 'Opción concreto → Sistema Grind and Seal - Brillo');
+    const enl2 = r2.ok && await leer(a, 'enlaces_cotizacion', r2.d.codigo);
+    ok(enl2 && enl2.antesDespues[0] && /^u/.test(enl2.antesDespues[0].antes) && /f02\.jpg$/.test(enl2.antesDespues[0].despues), 'Cotización web nueva: su antes / después lleva la foto subida');
+    const p3 = await pagina(ctx);
+    await p3.goto(BASE + '/c/#' + r2.d.codigo); await p3.waitForSelector('#ok:not(.oculto)', { timeout: 20000 }).catch(() => {});
+    await p3.waitForFunction(() => { const i = document.querySelector('#ad-items .ad-item img'); return i && /^data:image\/jpeg/.test(i.src); }, null, { timeout: 15000 }).catch(() => {});
+    ok(await p3.evaluate(() => { const i = document.querySelector('#ad-items .ad-item img'); return !!i && /^data:image\/jpeg/.test(i.src); }), 'Página /c/ del cliente: muestra la foto subida en el ANTES');
+    await p3.close();
     ok(r2.ok && !('costeoIdOrigen' in r2.d.cot) && !JSON.stringify(r2.d).includes('costoUnit') && !JSON.stringify(r2.d).includes('utilidad'), 'La respuesta al navegador no trae costos ni utilidad');
     // Las 4 opciones
     const sistemas = {};
@@ -278,6 +313,12 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     ok(!re.ok && /permission-denied/.test(re.code), 'Guardar PDF con token falso: rechazado');
     const noPdf = await llamar('cotizadorHomePdf', { codigo: r2.d.codigo, token: r2.d.token, pdf: Buffer.from('<html>' + 'x'.repeat(3000)).toString('base64') });
     ok(!noPdf.ok && /invalid-argument/.test(noPdf.code), 'Guardar algo que no es PDF: rechazado');
+    const hojaFalsa = await llamar('cotizadorHomeCrear', { accion: 'hojas', codigo: r2.d.codigo, token: 'falso', paginas: ['data:image/jpeg;base64,/9j/'] });
+    ok(!hojaFalsa.ok && /permission-denied/.test(hojaFalsa.code), 'Hojas con token falso: rechazadas');
+    const hojaMala = await llamar('cotizadorHomeCrear', { accion: 'hojas', codigo: r2.d.codigo, token: r2.d.token, paginas: ['data:image/jpeg;base64,' + Buffer.from('no es jpeg').toString('base64')] });
+    ok(!hojaMala.ok && /invalid-argument/.test(hojaMala.code), 'Hojas que no son JPEG: rechazadas');
+    const ping = await llamar('cotizadorHomeCrear', { accion: 'ping' });
+    ok(ping.ok && ping.d.ok === true, 'Despertar la función ("ping") no crea nada');
     const reuso = await llamar('cotizadorHomePdf', { codigo, token: 'cualquiera', pdf: 'JVBERi0=' });
     ok(!reuso.ok && /permission-denied/.test(reuso.code), 'PDF ya guardado: no se puede reemplazar');
     // Agenda: domingo y día pasado
