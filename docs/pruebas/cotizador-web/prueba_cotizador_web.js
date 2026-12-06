@@ -166,6 +166,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     ['servicio', 'desc', 'proc', 'qty', 'unit', 'precio', 'sistemaId', 'syncPrecioUnit', 'syncQty'].forEach(k => ok(pA[k] === pB[k], 'Cotización · partida.' + k + ': ' + JSON.stringify(pB[k]).slice(0, 60)));
     ['subtotal', 'iva', 'granTotal', 'modalidad', 'ivaIncluido', 'ivaTasa', 'estado', 'ciudad', 'romsaTel', 'romsaEmail', 'romsaWeb', 'vigencia',
      'condPrecioCond', 'condPago', 'condTiempo', 'condAlcances', 'condResponsabilidad', 'condGarantia', 'condEntrega'].forEach(k => ok(ref.cot[k] === cot[k], 'Cotización · ' + k + ' igual al CRM' + (/total|sub|iva$/i.test(k) ? ' (' + cot[k] + ')' : '')));
+    ok(cot.vigencia === '15' && ref.cot.vigencia === '15', 'Cotización · vigencia de 15 días (web y CRM)');
     ok(cot.nota === 'Precio sujeto a confirmación en visita técnica (reparaciones o preparación especial)', 'Cotización · nota: "Precio sujeto a confirmación en visita técnica…"');
     ok(cot.atencion === 'Ana López' && cot.empresa === 'Ana López' && cot.tel === '6865551234' && cot.direccionCliente === 'Av. Reforma 123, Col. Centro', 'Cotización · datos del cliente');
     const nF = f => parseInt(String(f).split('-').pop(), 10);
@@ -206,7 +207,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     const verde = await p.$eval('#cta', e => getComputedStyle(e).backgroundImage + ' ' + getComputedStyle(e).backgroundColor);
     ok(/37, 211, 102|29, 168, 81/.test(verde) && await p.$eval('#cta svg', e => !!e), 'Botón "Quiero continuar" verde WhatsApp con su ícono');
     await p.screenshot({ path: path.join(OUT, 'cotizador-3b-boton.png') });
-    ok(/Estoy interesado en el servicio/.test(await p.textContent('#cta')) && /Apartar fecha · visita técnica sin costo$/.test((await p.textContent('#cta')).trim()) && /Sin compromiso · Precio válido 30 días/.test(await p.textContent('#nota-cta')) && await p.isVisible('#nota-cta'), 'Agenda apagada: "APARTAR MI FECHA · Visita técnica sin costo · te confirmamos por WhatsApp" y "Sin compromiso · Precio válido 30 días"');
+    ok(/Estoy interesado en el servicio/.test(await p.textContent('#cta')) && /Apartar fecha · visita técnica sin costo$/.test((await p.textContent('#cta')).trim()) && (await p.textContent('#nota-cta')).trim() === 'Cotización válida por 15 días' && await p.$eval('#cta', e => getComputedStyle(e.querySelector('b')).textTransform === 'uppercase' && getComputedStyle(e.querySelector('span')).textTransform === 'uppercase') && await p.isVisible('#nota-cta'), 'Agenda apagada: "ESTOY INTERESADO EN EL SERVICIO · Apartar fecha · visita técnica sin costo (en mayúsculas)" y "Cotización válida por 15 días"');
     WA.length = 0;
     await p.click('#cta');
     await p.waitForURL(/wa\.me/, { timeout: 20000 }).catch(() => {});

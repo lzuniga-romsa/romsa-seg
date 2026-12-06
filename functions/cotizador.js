@@ -381,7 +381,7 @@ async function crear(request) {
     const cot = {
       id: cotId, ts: ahora, folio, modalidad: "home", proyecto, atencion: nombre, empresa: nombre, fecha: hoy,
       ciudad: "Mexicali, Baja California", email: "", tel, rfc: "", nota: NOTA_WEB,
-      romsaTel: "686 175 4812", romsaEmail: "ventas@romsaindustrial.com", romsaWeb: "www.romsaindustrial.com", vigencia: "30",
+      romsaTel: "686 175 4812", romsaEmail: "ventas@romsaindustrial.com", romsaWeb: "www.romsaindustrial.com", vigencia: "15",
       ...CONDICIONES_HOME,
       clausulasEliminadas: [], clausulasSaltos: [], clausulasCustom: [],
       partidas: [c.partida],

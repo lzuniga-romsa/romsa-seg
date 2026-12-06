@@ -66,6 +66,7 @@
   /* Verde WhatsApp (un poco más oscuro que #25D366 para que el texto blanco se lea) */
   .btn-cta{ display:grid; grid-template-columns:auto 1fr; align-items:center; column-gap:12px; text-align:left; background:linear-gradient(180deg,#25D366 0%,#1DA851 100%); color:#fff; padding:16px 16px; margin-top:18px; line-height:1.2; border-radius:16px; box-shadow:0 8px 22px rgba(29,168,81,.38); animation:latido 2.4s ease-in-out infinite; }
   .btn-cta svg{ width:34px; height:34px; grid-row:span 2; }
+  .btn-cta{ text-transform:uppercase; }
   .btn-cta b{ font-family:Montserrat,Inter,sans-serif; font-size:17px; line-height:1.2; font-weight:900; letter-spacing:.3px; text-shadow:0 1px 1px rgba(0,0,0,.18); }
   .btn-cta span{ font-size:12.5px; font-weight:600; opacity:.96; margin-top:3px; }
   .nota-cta{ text-align:center; font-size:13px; font-weight:700; color:#0B6B33; margin:10px 0 0; }
@@ -154,7 +155,7 @@
         <button type="button" id="seguir-enviar" class="btn btn-pdf" style="margin-top:14px;">Enviar y abrir WhatsApp</button>
         <p class="nota" style="margin-top:10px;">Un asesor de HOME by ROMSA confirmará contigo el día y la hora.</p>
       </div>
-      <p id="nota-cta" class="nota-cta oculto">Sin compromiso · Precio válido 30 días</p>
+      <p id="nota-cta" class="nota-cta oculto">Cotización válida por 15 días</p>
       <button type="button" id="ahora-no" class="ahora-no oculto" aria-expanded="false" aria-controls="detiene">Ahora no, gracias</button>
       <div id="detiene" class="detiene oculto">
         <h2>¿Qué te detiene?</h2>
@@ -275,8 +276,8 @@
       if(motivo === "despues" && !cuando){ r.innerHTML = ""; return; }
       if(motivo === "despues"){
         r.innerHTML = cuando === "yo"
-          ? '<div class="resp azul"><b class="t">¡Gracias! Aquí tienes tu cotización cuando la necesites</b>Tu precio vale 30 días. Cuando estés listo, aparta tu fecha desde este mismo enlace.</div>'
-          : '<div class="resp azul"><b class="t">✅ ¡Listo! Te escribimos en ' + (cuando === "1m" ? "1 mes" : "3 meses") + '</b>Tu precio de <b>' + peso(total) + '</b> vale 30 días. Si antes quieres avanzar, aparta tu fecha cuando gustes.</div>';
+          ? '<div class="resp azul"><b class="t">¡Gracias! Aquí tienes tu cotización cuando la necesites</b>Tu precio vale 15 días. Cuando estés listo, aparta tu fecha desde este mismo enlace.</div>'
+          : '<div class="resp azul"><b class="t">✅ ¡Listo! Te escribimos en ' + (cuando === "1m" ? "1 mes" : "3 meses") + '</b>Tu precio de <b>' + peso(total) + '</b> vale 15 días. Si antes quieres avanzar, aparta tu fecha cuando gustes.</div>';
       } else if(motivo === "presupuesto"){
         r.innerHTML = '<div class="resp verde"><b class="t">💳 Puedes pagarlo a meses con tarjeta</b>Con tu total de ' + peso(total) + ':<div class="meses">'
           + Object.keys(TASAS_MESES).map(function(m){ return '<div><b>' + m + ' meses</b>' + peso(total * (1 + TASAS_MESES[m] * (1 + IVA_COMISION)) / m) + '/mes</div>'; }).join("")
@@ -288,7 +289,7 @@
           + '<li>✨ Materiales de primera calidad</li>'
           + '<li>🛡️ Garantía de 12 meses por escrito</li></ul></div>';
       } else if(motivo === "idea"){
-        r.innerHTML = '<div class="resp azul"><b class="t">¡Perfecto, gracias por cotizar!</b>Guarda este enlace: tu precio vale 30 días. Cuando estés listo, aparta tu fecha aquí mismo.</div>';
+        r.innerHTML = '<div class="resp azul"><b class="t">¡Perfecto, gracias por cotizar!</b>Guarda este enlace: tu precio vale 15 días. Cuando estés listo, aparta tu fecha aquí mismo.</div>';
       }
       // Siempre a la mano: el botón para apartar fecha
       var mini = document.createElement("button");

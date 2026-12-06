@@ -223,7 +223,9 @@ La mano de obra está fija en $135 de costo y $270 de precio.
 
 En `/c/`, el botón verde dice **Estoy interesado en el servicio** y abajo
 "Apartar fecha · visita técnica sin costo" (con la agenda prendida agrega
-", elige día y horario"). Debajo dice "Sin compromiso · Precio válido 30 días".
+", elige día y horario"). Todo el botón va en mayúsculas. Debajo dice "Cotización válida por 15 días"
+(las cotizaciones automáticas HOME, del CRM y web, salen con vigencia de 15
+días).
 
 El mensaje que llega a WhatsApp trae folio, concepto, m² y total, y pregunta por
 fechas para la visita técnica sin costo.

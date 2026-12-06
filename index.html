@@ -18875,6 +18875,7 @@ async function cotAutoGenerar(){
     setV("cot-empresa", d.nombre);
     setV("cot-proyecto", proyecto);
     if(d.tel) setV("cot-tel", d.tel);
+    setV("cot-vigencia", "15");   // HOME: cotización válida por 15 días (igual que /c/ y el cotizador web)
     calcTotalesCot();
     const cot = await guardarCot();
     if(!cot) throw new Error("No se pudo guardar la cotización");
