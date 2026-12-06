@@ -1831,7 +1831,35 @@ body.in-plantrabajo #app, body.in-leadshome #app{
 .ca-res-fila>*{flex:1;}
 .ca-nota{font-size:11px;color:var(--tx2);line-height:1.45;margin-top:8px;}
 .ca-bloq{opacity:.45;pointer-events:none;}
+.ca-ad-admin{background:#fff;border:1px solid var(--g1);border-radius:16px;padding:12px 14px;margin-top:16px;}
+.ca-ad-admin summary{font-size:14px;font-weight:800;color:var(--navy);cursor:pointer;padding:4px 0;}
+.ca-ad-admin[open] summary{margin-bottom:10px;}
+.ca-ad-par{border:1px solid var(--g1);border-radius:12px;padding:10px;margin-bottom:10px;background:#FAFBFD;}
+.ca-ad-fotos{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.ca-ad-fotos label{display:flex;flex-direction:column;gap:4px;font-size:10px;font-weight:800;letter-spacing:1px;color:var(--tx2);min-width:0;}
+.ca-ad-fotos img,.ca-ad-vacio{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:8px;background:#EEF2F7;}
+.ca-ad-vacio{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--tx3);}
+.ca-ad-fotos select{width:100%;font-size:12px;padding:6px;border:1px solid var(--g1);border-radius:8px;background:#fff;font-family:var(--font);}
+.ca-ad-sis{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:8px;font-size:11.5px;color:var(--navy);}
+.ca-ad-sis label{display:flex;align-items:center;gap:5px;cursor:pointer;}
+.ca-ad-opc{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--g1);font-size:13px;font-weight:600;color:var(--navy);cursor:pointer;}
+.ca-ad-opc input{width:18px;height:18px;flex-shrink:0;}
+.ca-ad-opc img{width:44px;height:44px;object-fit:cover;border-radius:6px;flex-shrink:0;}
 .ca-cos{background:#fff;border:1px solid var(--g1);border-radius:16px;padding:14px;margin-top:14px;}
+.cw-enlace{background:#F5F8FD;border:1px solid #D6E2F3;border-radius:12px;padding:12px;margin-bottom:12px;}
+.cw-url{font-size:14px;font-weight:800;color:#1E5BA8;word-break:break-all;margin:2px 0 8px;}
+.cw-fila{display:flex;gap:8px;flex-wrap:wrap;}
+.cw-fila>*{flex:1 1 120px;margin-top:0!important;}
+.cw-sw{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700;color:var(--navy);cursor:pointer;padding:10px 0;}
+.cw-sw input{width:20px;height:20px;flex-shrink:0;accent-color:#1E5BA8;}
+.cw-sw small{display:block;font-weight:500;color:var(--tx2);font-size:11px;line-height:1.35;margin-top:1px;}
+.cw-op{border:1px solid var(--g1);border-radius:12px;padding:10px;margin-bottom:10px;background:#FAFBFD;}
+.cw-op.cw-off{opacity:.6;}
+.cw-op-sis{font-size:10.5px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#C36F4A;margin-bottom:6px;}
+.cw-txt{display:grid;grid-template-columns:64px 1fr;gap:8px;margin-bottom:8px;}
+.cw-txt .ca-input{font-size:14px;padding:9px 11px;}
+.cw-subir{display:block;text-align:center;font-size:11.5px;font-weight:700;color:#1E5BA8;border:1px dashed #9CC3F5;border-radius:8px;padding:6px;cursor:pointer;letter-spacing:0;}
+.cw-subir input{display:none;}
 .ca-cos-tit{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px;font-weight:800;color:var(--navy);margin-bottom:10px;}
 .ca-cos-tit span{font-size:11px;font-weight:600;color:var(--tx2);}
 .ca-cos-linea{border:1px solid var(--g1);border-radius:12px;padding:10px;margin-bottom:9px;background:#FAFBFD;}
@@ -2994,6 +3022,18 @@ body.in-plantrabajo #app, body.in-leadshome #app{
 
           <button type="button" id="ca-btn-generar" class="ca-btn-generar" onclick="cotAutoGenerar()">⚡ Generar cotización</button>
           <div id="ca-resultado"></div>
+
+          <details class="ca-ad-admin" id="ca-ad-admin" ontoggle="if(this.open) adRenderAdmin()">
+            <summary>📸 Antes / Después — fotos para el cliente</summary>
+            <div class="ca-nota" style="margin:0 0 10px;">Arma los pares (antes + después, o solo después) y marca en qué sistemas salen por default. En la página del cliente salen lado a lado con la leyenda "Imagen ilustrativa".</div>
+            <div id="ca-ad-pares"></div>
+          </details>
+
+          <details class="ca-ad-admin" id="cw-admin" style="display:none;" ontoggle="if(this.open) cwRenderAdmin()">
+            <summary>🌐 Cotizador web — página pública</summary>
+            <div class="ca-nota" style="margin:0 0 10px;">La página donde el cliente se cotiza solo. Aquí cambias las fotos, los textos, qué opciones se muestran y si se puede agendar la visita técnica. Los cambios salen en la página en cuanto se guardan.</div>
+            <div id="cw-panel"></div>
+          </details>
         </div>
       </div>
 
@@ -11472,6 +11512,10 @@ function showCotSubtab(tab, btnEl){
     if(typeof cargarCuadrillas === "function") cargarCuadrillas();
   } else if(tab === "calendario"){
     if(typeof renderCalendario === "function") renderCalendario();
+  } else if(tab === "auto"){
+    // Editor del cotizador web: solo admin (las reglas solo le dejan guardar a él)
+    var cw = document.getElementById("cw-admin");
+    if(cw) cw.style.display = window.isAdmin ? "" : "none";
   }
 }
 
@@ -16497,7 +16541,9 @@ function generarPdfCotEnVentana(cot, winRef){
           '<div style="margin-top:14px;">'
             + _cotOpcionesPagoHtml(total)
             + '<div style="margin-top:8px;font-size:8px;color:#8A9AB8;">'
-              + '🔒 Precio Cerrado — sin cambios &nbsp;·&nbsp; 👷 Supervisión profesional durante la obra'
+              // Cotizador web: el precio está sujeto a la visita técnica (ver la
+              // nota de la cotización), así que no lleva "Precio Cerrado"
+              + (cot.origen === 'web' ? '' : '🔒 Precio Cerrado — sin cambios &nbsp;·&nbsp; ') + '👷 Supervisión profesional durante la obra'
             + '</div>'
           +'</div>'
         ))
@@ -18708,6 +18754,33 @@ function _cotHtmlPdf(cot){
   });
 }
 
+// PDF de una cotización para la página pública /cotiza/ (cotizador web).
+// La página carga este mismo index.html en un iframe oculto y llama esta
+// función: el PDF sale con el mismo generador que el CRM. Las opciones del
+// PDF y los datos de contacto se toman de la cotización (no de lo que tenga
+// el formulario de este iframe, que trae los de Industrial). Devuelve el
+// PDF en base64 y las hojas como JPEG para la página /c/.
+async function cotPdfPublico(cot){
+  const setV = (id, v) => { const el = document.getElementById(id); if(el) el.value = v; };
+  const setC = (id, v) => { const el = document.getElementById(id); if(el) el.checked = v; };
+  setV("cot-romsa-tel", cot.romsaTel || window._homeTel || "686 175 4812");
+  setV("cot-romsa-email", cot.romsaEmail || "ventas@romsaindustrial.com");
+  setV("cot-romsa-web", cot.romsaWeb || "www.romsaindustrial.com");
+  setV("cot-vigencia", cot.vigencia || "30");
+  ["resumen", "destinatario", "intro", "vigencia", "condiciones"].forEach(k => setC("cot-incl-" + k, true));
+  setC("cot-incl-proc", false);
+  setV("cot-page-break", "condiciones");
+  const { html } = await _cotHtmlPdf(cot);
+  const nombre = _pdfNombreArchivo("Cotización " + cot.folio + " - " + (cot.atencion || ""));
+  const canvases = [];
+  const archivo = await _pdfGenerarArchivo(_pdfDocA4(html), nombre, { paginas: canvases });
+  const buf = new Uint8Array(await archivo.arrayBuffer());
+  let bin = "";
+  for(let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  return { pdf: btoa(bin), nombre, paginas: _cotAutoPaginasJpg(canvases) };
+}
+window.cotPdfPublico = cotPdfPublico;
+
 function _cotAutoEsperar(ms){ return new Promise(r => setTimeout(r, ms)); }
 function _cotAutoProgreso(txt){
   const r = document.getElementById("ca-resultado");
@@ -18794,6 +18867,10 @@ async function cotAutoGenerar(){
       _cotAutoUltimo.errorSubida = (e && (e.code || e.message)) || "error";
     }
 
+    // Antes / Después: los del sistema (se pueden cambiar en el resultado)
+    await adCargar(true);
+    _cotAutoUltimo.adSel = _adIdsSistema(d.sistema);
+
     // 5) Enlace corto con el dominio (romsaindustrial-obras.com/c/#CÓDIGO)
     if(_cotAutoUltimo.url){
       _cotAutoProgreso("Creando el enlace para el cliente…");
@@ -18869,6 +18946,7 @@ async function _cotAutoCrearEnlace(cot, d, url){
     url, folio: cot.folio || "", titulo: (_recetaDe(d.sistema) || {}).cot ? _recetaDe(d.sistema).cot.titulo : "",
     m2: d.m2, total: _cotTotalesDe(cot.partidas, true).total, cliente: d.nombre, direccion: d.direccion || "",
     paginas: _cotAutoPaginasJpg(_cotAutoUltimo && _cotAutoUltimo.paginas),
+    antesDespues: _adGaleria(_cotAutoUltimo && _cotAutoUltimo.adSel),
     cotizacionId: cot.id, ts: Date.now(),
     creadoPor: (currentUserProfile && currentUserProfile.email) || (currentUser && currentUser.email) || ""
   });
@@ -18904,8 +18982,11 @@ function _cotAutoRenderResultado(){
     + '</div>'
     + '<button type="button" class="ca-res-btn ca-res-sec" onclick="cotAutoNueva()">＋ Nueva cotización automática</button>'
   + '</div>'
+  + (u.codigo ? '<div id="ca-ad-cot" class="ca-cos"></div>' : '')
   + '<div id="ca-cos" class="ca-cos"></div>';
   if(!u.sis) u.sis = JSON.parse(JSON.stringify(u.costeo.sistemas[0]));
+  if(!u.adSel) u.adSel = [];
+  _cotAutoRenderAD();
   _cotAutoRenderCosteo();
   _cotAutoMarcarPendiente(!!u.pendiente);
 }
@@ -19126,6 +19207,353 @@ window.cotAutoDescargar = cotAutoDescargar;
 window.cotAutoAbrir = cotAutoAbrir;
 window.cotAutoNueva = cotAutoNueva;
 window._cotAutoActualizarWa = _cotAutoActualizarWa;
+
+// ═══════════════════════════════════════════════════════════════
+// ── ANTES / DESPUÉS en la página del cliente (cotización automática) ──
+// Fotos en assets/home/antes-despues/ (se publican con la página). Pares y
+// selección por sistema en crm_config/home_antes_despues:
+//   { pares: [{ id, titulo, antes, despues }], porSistema: { "<sistema>": [idPar] } }
+// Sin configuración guardada: los pares sugeridos, todos en todos los sistemas.
+// Cada cotización copia al documento del enlace los pares elegidos.
+// ═══════════════════════════════════════════════════════════════
+const HOME_AD_FOTOS = [
+  { id: "f01", nombre: "Andador estampado, deslavado" },
+  { id: "f02", nombre: "Andador estampado, café con brillo" },
+  { id: "f03", nombre: "Pérgola, estampado rojo deslavado" },
+  { id: "f04", nombre: "Pérgola, gris con brillo" },
+  { id: "f05", nombre: "Pérgola, gris con brillo (2)" },
+  { id: "f06", nombre: "Cochera, ladrillo estampado deslavado" },
+  { id: "f07", nombre: "Cochera, terracota con brillo" },
+  { id: "f08", nombre: "Kiosco, rojo con brillo" },
+  { id: "f09", nombre: "Kiosco, rojo deslavado" },
+  { id: "f10", nombre: "Interior, Grind and Seal con brillo" },
+  { id: "f11", nombre: "Interior, concreto sin sellar" },
+  { id: "f12", nombre: "Fachada, estampado café con brillo" }
+];
+const HOME_AD_PARES_DEFAULT = [
+  { id: "p1", titulo: "Andador de piso estampado", antes: "f01", despues: "f02" },
+  { id: "p2", titulo: "Área de pérgola", antes: "f03", despues: "f04" },
+  { id: "p3", titulo: "Área de pérgola", antes: "", despues: "f05" },
+  { id: "p4", titulo: "Cochera", antes: "f06", despues: "f07" },
+  { id: "p5", titulo: "Kiosco", antes: "f09", despues: "f08" },
+  { id: "p6", titulo: "Interior · Grind and Seal", antes: "f11", despues: "f10" },
+  { id: "p7", titulo: "Fachada", antes: "", despues: "f12" }
+];
+const HOME_AD_DOC = "home_antes_despues";
+var _adConfig = null;
+function _adSrc(id){ return HOME_AD_FOTOS.some(f => f.id === id) ? "assets/home/antes-despues/" + id + ".jpg" : ""; }
+function _adDefault(){
+  const ids = HOME_AD_PARES_DEFAULT.map(p => p.id), por = {};
+  COSTEO_SISTEMAS_HOME.forEach(n => { por[n] = ids.slice(); });
+  return { pares: JSON.parse(JSON.stringify(HOME_AD_PARES_DEFAULT)), porSistema: por, esDefault: true };
+}
+async function adCargar(forzar){
+  if(_adConfig && !forzar) return _adConfig;
+  try{
+    const snap = await db.collection("crm_config").doc(HOME_AD_DOC).get();
+    const d = snap.exists ? snap.data() : null;
+    _adConfig = (d && Array.isArray(d.pares)) ? { pares: d.pares, porSistema: d.porSistema || {} } : _adDefault();
+  }catch(e){ console.warn("[Antes/Después] No se pudo leer la configuración:", e); _adConfig = _adConfig || _adDefault(); }
+  return _adConfig;
+}
+async function _adGuardar(){
+  const c = _adConfig;
+  if(!c) return;
+  const limpio = { pares: c.pares.map(p => ({ id: p.id, titulo: String(p.titulo || "").trim(), antes: _adSrc(p.antes) ? p.antes : "", despues: _adSrc(p.despues) ? p.despues : "" })),
+    porSistema: c.porSistema || {}, ts: Date.now(), editadoPor: (currentUserProfile && currentUserProfile.nombre) || "" };
+  await db.collection("crm_config").doc(HOME_AD_DOC).set(limpio);
+  c.esDefault = false;
+}
+// Pares (con fotos válidas) en el formato que guarda el enlace
+function _adGaleria(ids){
+  const c = _adConfig || _adDefault();
+  return (ids || []).map(id => c.pares.find(p => p.id === id)).filter(p => p && _adSrc(p.despues))
+    .map(p => ({ titulo: p.titulo || "", antes: _adSrc(p.antes), despues: _adSrc(p.despues) }));
+}
+function _adIdsSistema(sistema){
+  const c = _adConfig || _adDefault();
+  const ids = (c.porSistema || {})[sistema];
+  return Array.isArray(ids) ? ids.filter(id => c.pares.some(p => p.id === id)) : [];
+}
+
+// ── Administración (Cotización automática → 📸 Antes / Después) ──
+async function adRenderAdmin(){
+  const el = document.getElementById("ca-ad-pares");
+  if(!el) return;
+  await adCargar();
+  const c = _adConfig;
+  const opts = sel => '<option value="">— Sin foto —</option>' + HOME_AD_FOTOS.map((f, i) => '<option value="' + f.id + '"' + (f.id === sel ? ' selected' : '') + '>Foto ' + (i + 1) + ' · ' + escapeHtml(f.nombre) + '</option>').join("");
+  const mini = id => _adSrc(id) ? '<img src="' + _adSrc(id) + '" alt="" loading="lazy">' : '<div class="ca-ad-vacio">Sin foto</div>';
+  el.innerHTML = c.pares.map((p, i) => '<div class="ca-ad-par" data-par="' + escapeHtml(p.id) + '">'
+      + '<div class="ca-cos-fila1"><input class="ca-input" style="font-size:14px;padding:9px 11px;" value="' + escapeHtml(p.titulo || "") + '" placeholder="Título (ej. Andador de piso estampado)" onchange="adPar(' + i + ',\'titulo\',this.value)">'
+        + '<button type="button" class="ca-cos-x" title="Quitar par" onclick="adQuitar(' + i + ')">✕</button></div>'
+      + '<div class="ca-ad-fotos">'
+        + '<label><span>ANTES</span>' + mini(p.antes) + '<select onchange="adPar(' + i + ',\'antes\',this.value)">' + opts(p.antes) + '</select></label>'
+        + '<label><span>DESPUÉS</span>' + mini(p.despues) + '<select onchange="adPar(' + i + ',\'despues\',this.value)">' + opts(p.despues) + '</select></label>'
+      + '</div>'
+      + '<div class="ca-ad-sis">' + COSTEO_SISTEMAS_HOME.map(n => '<label><input type="checkbox"' + (((c.porSistema || {})[n] || []).includes(p.id) ? ' checked' : '') + ' onchange="adSistema(' + i + ',' + COSTEO_SISTEMAS_HOME.indexOf(n) + ',this.checked)"> ' + escapeHtml(_recetaDe(n).cot.titulo) + '</label>').join("") + '</div>'
+    + '</div>').join("")
+    + '<button type="button" class="ca-res-btn ca-res-sec" onclick="adAgregar()">＋ Nuevo par</button>'
+    + (c.esDefault ? '<div class="ca-nota">Estos son los pares sugeridos. Se guardan en cuanto cambies algo.</div>' : '');
+}
+async function _adCambio(repintar){
+  try{ await _adGuardar(); showToast("✓ Antes / Después guardado"); }
+  catch(e){ showToast("⚠️ No se guardó: " + e.message); }
+  if(repintar) adRenderAdmin();
+}
+function adPar(i, campo, valor){
+  const p = _adConfig && _adConfig.pares[i];
+  if(!p) return;
+  p[campo] = valor;
+  if(campo === "despues" && !_adSrc(valor)) showToast("⚠️ Cada par necesita su foto de DESPUÉS para mostrarse");
+  _adCambio(campo !== "titulo");
+}
+function adSistema(i, k, on){
+  const c = _adConfig, p = c && c.pares[i], n = COSTEO_SISTEMAS_HOME[k];
+  if(!p || !n) return;
+  c.porSistema = c.porSistema || {};
+  const l = (c.porSistema[n] || []).filter(id => id !== p.id);
+  if(on) l.push(p.id);
+  c.porSistema[n] = l;
+  _adCambio(false);
+}
+function adQuitar(i){
+  const c = _adConfig, p = c && c.pares[i];
+  if(!p || !confirm("¿Quitar el par \"" + (p.titulo || "sin título") + "\"?\n\nLas cotizaciones ya enviadas no cambian.")) return;
+  c.pares.splice(i, 1);
+  Object.keys(c.porSistema || {}).forEach(n => { c.porSistema[n] = c.porSistema[n].filter(id => id !== p.id); });
+  _adCambio(true);
+}
+function adAgregar(){
+  const c = _adConfig;
+  if(!c) return;
+  c.pares.push({ id: "p" + Date.now().toString(36), titulo: "", antes: "", despues: "" });
+  adRenderAdmin();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ── COTIZADOR WEB: editor de la página pública (romsaindustrial-obras.com/cotiza/) ──
+// Cotizaciones → 🏠 Cotización automática → 🌐 Cotizador web (solo admin).
+// Se guarda en cotizador_publico/config (lectura pública, escritura admin):
+//   { opciones: [{ id, activo, emoji, kicker, titulo, antes, despues }],
+//     agenda: bool, fotos: [{ id, nombre }] }
+// Fotos: las de la galería (fNN, assets/home/antes-despues/) o subidas desde
+// aquí: se reducen a JPEG y cada una va en cotizador_publico_fotos/{id}.
+// Cada opción cotiza siempre su sistema (lo decide la función de Firebase
+// por el id); aquí solo cambia cómo se ve. Sin configuración guardada la
+// página usa COTWEB_DEFAULT (agenda apagada).
+// ═══════════════════════════════════════════════════════════════
+const COTWEB_URL = "https://romsaindustrial-obras.com/cotiza/";
+const COTWEB_DEFAULT = {
+  agenda: false,
+  fotos: [],
+  opciones: [
+    { id: "brillo",           activo: true, emoji: "✨", kicker: "Piso estampado", titulo: "Solo brillo, mi piso se ve opaco",                 antes: "",    despues: ""    },
+    { id: "color",            activo: true, emoji: "🎨", kicker: "Piso estampado", titulo: "Cambiar el color, se ve deslavado o descascarado", antes: "f03", despues: "f04" },
+    { id: "estampado-brillo", activo: true, emoji: "🔁", kicker: "Piso estampado", titulo: "Renovar mi piso estampado con brillo",             antes: "f01", despues: "f02" },
+    { id: "grind-seal",       activo: true, emoji: "🏠", kicker: "Concreto",       titulo: "Piso de concreto interior o exterior",             antes: "f11", despues: "f10" }
+  ]
+};
+// Sistema que cotiza cada opción (igual que OPCIONES_WEB en functions/cotizador.js)
+const COTWEB_SISTEMA = {
+  "brillo": "Renovación de brillo - Poliuretano clear",
+  "color": "Renovación de piso estampado - Color",
+  "estampado-brillo": "Renovación de piso estampado - Brillo",
+  "grind-seal": "Sistema Grind and Seal - Brillo"
+};
+const COTWEB_FOTO_MAX = 600000;   // caracteres del JPEG (cabe de sobra en un documento)
+var _cwConfig = null;
+var _cwFotosImg = {};             // id subida → dataURL (para las miniaturas)
+function _cwRef(){ return db.collection("cotizador_publico").doc("config"); }
+async function cwCargar(){
+  try{
+    const snap = await _cwRef().get();
+    const d = snap.exists ? snap.data() : null;
+    if(d && Array.isArray(d.opciones)){
+      // Opciones que falten (o nuevas en el código) se completan con el default
+      const ops = COTWEB_DEFAULT.opciones.map(o => Object.assign({}, o, d.opciones.find(x => x.id === o.id) || {}));
+      _cwConfig = { agenda: !!d.agenda, fotos: Array.isArray(d.fotos) ? d.fotos : [], opciones: ops };
+    } else {
+      _cwConfig = JSON.parse(JSON.stringify(COTWEB_DEFAULT));
+      _cwConfig.esDefault = true;
+    }
+  }catch(e){
+    console.warn("[Cotizador web] No se pudo leer la configuración:", e);
+    _cwConfig = _cwConfig || Object.assign(JSON.parse(JSON.stringify(COTWEB_DEFAULT)), { esDefault: true });
+  }
+  return _cwConfig;
+}
+async function _cwGuardar(){
+  const c = _cwConfig;
+  const limpio = {
+    agenda: !!c.agenda,
+    fotos: c.fotos.map(f => ({ id: f.id, nombre: String(f.nombre || "").slice(0, 60) })),
+    opciones: c.opciones.map(o => ({ id: o.id, activo: o.activo !== false, emoji: String(o.emoji || "").slice(0, 8),
+      kicker: String(o.kicker || "").trim().slice(0, 40), titulo: String(o.titulo || "").trim().slice(0, 120),
+      antes: _cwFotoValida(o.antes) ? o.antes : "", despues: _cwFotoValida(o.despues) ? o.despues : "" })),
+    ts: Date.now(), editadoPor: (currentUserProfile && currentUserProfile.nombre) || ""
+  };
+  await _cwRef().set(limpio);
+  c.esDefault = false;
+}
+function _cwFotoValida(ref){ return !!ref && (!!_adSrc(ref) || (_cwConfig && _cwConfig.fotos.some(f => f.id === ref))); }
+async function _cwCambio(repintar){
+  const est = document.getElementById("cw-estado");
+  try{ await _cwGuardar(); showToast("✓ Cotizador web guardado"); if(est) est.textContent = "✓ Guardado · ya se ve así en la página"; }
+  catch(e){ showToast("⚠️ No se guardó: " + (e.code === "permission-denied" ? "faltan las reglas de Firestore o no eres admin" : e.message)); }
+  if(repintar) cwRenderAdmin();
+}
+async function _cwMiniatura(ref){
+  if(!ref) return "";
+  if(_adSrc(ref)) return _adSrc(ref);
+  if(_cwFotosImg[ref]) return _cwFotosImg[ref];
+  try{
+    const snap = await db.collection("cotizador_publico_fotos").doc(ref).get();
+    if(snap.exists) _cwFotosImg[ref] = snap.data().img || "";
+  }catch(e){}
+  return _cwFotosImg[ref] || "";
+}
+async function cwRenderAdmin(){
+  const el = document.getElementById("cw-panel");
+  if(!el) return;
+  await cwCargar();
+  const c = _cwConfig;
+  const opcFotos = sel => '<option value="">— Sin foto —</option>'
+    + HOME_AD_FOTOS.map((f, i) => '<option value="' + f.id + '"' + (f.id === sel ? ' selected' : '') + '>Foto ' + (i + 1) + ' · ' + escapeHtml(f.nombre) + '</option>').join("")
+    + (c.fotos.length ? '<optgroup label="Subidas">' + c.fotos.map(f => '<option value="' + escapeHtml(f.id) + '"' + (f.id === sel ? ' selected' : '') + '>' + escapeHtml(f.nombre || "Foto subida") + '</option>').join("") + '</optgroup>' : '');
+  const lado = (i, o, k, etq) => '<label><span>' + etq + '</span><div class="ca-ad-vacio" data-cw-mini="' + escapeHtml(o[k] || "") + '">Sin foto</div>'
+    + '<select onchange="cwCampo(' + i + ',\'' + k + '\',this.value)">' + opcFotos(o[k]) + '</select>'
+    + '<span class="cw-subir">📷 Subir foto<input type="file" accept="image/*" onchange="cwSubir(' + i + ',\'' + k + '\',this)"></span></label>';
+  const wa = "https://wa.me/?text=" + encodeURIComponent("Cotiza tu piso en 1 minuto con HOME by ROMSA: " + COTWEB_URL);
+  el.innerHTML = '<div class="cw-enlace"><div class="ca-label">Enlace para compartir (WhatsApp, Messenger, Instagram…)</div>'
+      + '<div class="cw-url">' + COTWEB_URL.replace(/^https:\/\//, "") + '</div>'
+      + '<div class="cw-fila"><button type="button" class="ca-res-btn ca-res-share" onclick="cwCopiar()">📋 Copiar enlace</button>'
+      + '<a class="ca-res-btn ca-res-wa" href="' + wa + '" target="_blank" rel="noopener">📲 Mandar por WhatsApp</a>'
+      + '<a class="ca-res-btn ca-res-sec" href="' + COTWEB_URL + '" target="_blank" rel="noopener">👁️ Ver página</a></div></div>'
+    + '<label class="cw-sw"><input type="checkbox" id="cw-agenda"' + (c.agenda ? ' checked' : '') + ' onchange="cwAgenda(this.checked)"><span>📅 Agenda de visita técnica ' + (c.agenda ? '<b style="color:#059669;">encendida</b>' : '<b style="color:#B42318;">apagada</b>')
+      + '<small>' + (c.agenda ? 'El cliente elige día y horario para la visita, o pide que lo contacte un asesor.' : 'El botón "Quiero continuar" abre WhatsApp directo con un asesor (sin elegir día).') + '</small></span></label>'
+    + c.opciones.map((o, i) => '<div class="cw-op' + (o.activo === false ? ' cw-off' : '') + '">'
+        + '<div class="cw-op-sis">Cotiza: ' + escapeHtml((_recetaDe(COTWEB_SISTEMA[o.id]) || { cot: { titulo: COTWEB_SISTEMA[o.id] } }).cot.titulo) + '</div>'
+        + '<label class="cw-sw" style="padding-top:0;"><input type="checkbox"' + (o.activo !== false ? ' checked' : '') + ' onchange="cwCampo(' + i + ',\'activo\',this.checked)"><span>Mostrar en la página</span></label>'
+        + '<div class="cw-txt"><input class="ca-input" value="' + escapeHtml(o.emoji || "") + '" aria-label="Emoji" maxlength="8" onchange="cwCampo(' + i + ',\'emoji\',this.value)">'
+          + '<input class="ca-input" value="' + escapeHtml(o.kicker || "") + '" placeholder="Etiqueta (ej. Piso estampado)" maxlength="40" onchange="cwCampo(' + i + ',\'kicker\',this.value)"></div>'
+        + '<input class="ca-input" style="font-size:14px;padding:9px 11px;margin-bottom:8px;" value="' + escapeHtml(o.titulo || "") + '" placeholder="Texto de la opción" maxlength="120" onchange="cwCampo(' + i + ',\'titulo\',this.value)">'
+        + '<div class="ca-ad-fotos">' + lado(i, o, "antes", "ANTES") + lado(i, o, "despues", "DESPUÉS") + '</div>'
+        + (!o.antes && !o.despues ? '<div class="ca-nota">Sin fotos: en la página sale solo el texto.</div>' : (!o.despues ? '<div class="ca-nota">⚠️ Falta la foto de DESPUÉS: sin ella no se muestran fotos.</div>' : ''))
+      + '</div>').join("")
+    + '<div id="cw-estado" class="ca-nota">' + (c.esDefault ? 'Así se ve la página por default. Se guarda en cuanto cambies algo.' : '') + '</div>';
+  // Miniaturas (las subidas se leen de Firestore)
+  el.querySelectorAll("[data-cw-mini]").forEach(async div => {
+    const src = await _cwMiniatura(div.getAttribute("data-cw-mini"));
+    if(src){ const img = document.createElement("img"); img.src = src; img.alt = ""; div.replaceWith(img); }
+  });
+}
+function cwCampo(i, campo, valor){
+  const o = _cwConfig && _cwConfig.opciones[i];
+  if(!o) return;
+  if(campo === "activo" && !valor && _cwConfig.opciones.filter(x => x.activo !== false).length <= 1){
+    showToast("⚠️ Tiene que quedar al menos una opción en la página"); cwRenderAdmin(); return;
+  }
+  o[campo] = valor;
+  _cwCambio(campo === "activo" || campo === "antes" || campo === "despues");
+}
+function cwAgenda(on){
+  if(!_cwConfig) return;
+  _cwConfig.agenda = !!on;
+  _cwCambio(true);
+}
+// Foto desde el teléfono o la computadora → JPEG de máx. 900 px
+function _cwReducir(file){
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const k = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight));
+      const cv = document.createElement("canvas");
+      cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+      for(const q of [0.82, 0.72, 0.6, 0.5, 0.4]){
+        const d = cv.toDataURL("image/jpeg", q);
+        if(d.length <= COTWEB_FOTO_MAX) return resolve(d);
+      }
+      reject(new Error("La foto es demasiado pesada"));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("No se pudo leer la imagen")); };
+    img.src = url;
+  });
+}
+async function cwSubir(i, campo, input){
+  const file = input.files && input.files[0];
+  const o = _cwConfig && _cwConfig.opciones[i];
+  if(!file || !o) return;
+  try{
+    showToast("⏳ Subiendo foto…");
+    const img = await _cwReducir(file);
+    const id = "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const nombre = (o.titulo || "Foto").slice(0, 30) + " · " + (campo === "antes" ? "antes" : "después");
+    await db.collection("cotizador_publico_fotos").doc(id).set({ img, nombre, ts: Date.now() });
+    _cwFotosImg[id] = img;
+    _cwConfig.fotos.push({ id, nombre });
+    o[campo] = id;
+    await _cwCambio(true);
+  }catch(e){
+    showToast("⚠️ " + (e.code === "permission-denied" ? "Sin permiso para subir (reglas de Firestore)" : e.message));
+  }finally{ input.value = ""; }
+}
+function cwCopiar(){
+  const listo = () => showToast("📋 Enlace copiado: " + COTWEB_URL);
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(COTWEB_URL).then(listo, () => prompt("Copia el enlace:", COTWEB_URL));
+  else prompt("Copia el enlace:", COTWEB_URL);
+}
+window.cwRenderAdmin = cwRenderAdmin;
+window.cwCampo = cwCampo;
+window.cwAgenda = cwAgenda;
+window.cwSubir = cwSubir;
+window.cwCopiar = cwCopiar;
+
+// ── Elección para la cotización generada (resultado) ──
+function _cotAutoRenderAD(){
+  const u = _cotAutoUltimo, el = document.getElementById("ca-ad-cot");
+  if(!u || !el || !_adConfig) return;
+  const c = _adConfig;
+  el.innerHTML = '<div class="ca-cos-tit">📸 Antes / Después para este cliente<span>Imagen ilustrativa</span></div>'
+    + (c.pares.filter(p => _adSrc(p.despues)).map(p => '<label class="ca-ad-opc"><input type="checkbox"' + (u.adSel.includes(p.id) ? ' checked' : '') + ' onchange="cotAutoAD(\'' + escapeHtml(p.id) + '\',this.checked)">'
+        + (_adSrc(p.antes) ? '<img src="' + _adSrc(p.antes) + '" alt="">' : '') + '<img src="' + _adSrc(p.despues) + '" alt="">'
+        + '<span>' + escapeHtml(p.titulo || "Sin título") + '</span></label>').join("") || '<div class="ca-nota">No hay pares con foto de después.</div>')
+    + '<button type="button" class="ca-res-btn ca-res-sec" onclick="cotAutoADPredeterminar()">⭐ Guardar como predeterminadas para ' + escapeHtml(_recetaDe(u.d.sistema).cot.titulo) + '</button>'
+    + '<div id="ca-ad-estado" class="ca-nota"></div>';
+}
+async function cotAutoAD(id, on){
+  const u = _cotAutoUltimo;
+  if(!u) return;
+  u.adSel = u.adSel.filter(x => x !== id);
+  if(on) u.adSel.push(id);
+  // El orden de los pares sigue el de la configuración
+  u.adSel = _adConfig.pares.map(p => p.id).filter(x => u.adSel.includes(x));
+  const est = document.getElementById("ca-ad-estado");
+  if(u.codigo){
+    try{
+      await db.collection("enlaces_cotizacion").doc(u.codigo).set({ antesDespues: _adGaleria(u.adSel) }, { merge: true });
+      if(est) est.textContent = "✓ La página del cliente ya muestra " + u.adSel.length + " antes/después.";
+    }catch(e){ if(est) est.textContent = "⚠️ No se actualizó la página: " + e.message; }
+  }
+}
+async function cotAutoADPredeterminar(){
+  const u = _cotAutoUltimo;
+  if(!u || !_adConfig) return;
+  _adConfig.porSistema = _adConfig.porSistema || {};
+  _adConfig.porSistema[u.d.sistema] = u.adSel.slice();
+  try{ await _adGuardar(); showToast("⭐ Guardadas como predeterminadas para " + _recetaDe(u.d.sistema).cot.titulo); }
+  catch(e){ showToast("⚠️ No se guardó: " + e.message); }
+  if(document.getElementById("ca-ad-admin")?.open) adRenderAdmin();
+}
+window.adRenderAdmin = adRenderAdmin;
+window.adPar = adPar;
+window.adSistema = adSistema;
+window.adQuitar = adQuitar;
+window.adAgregar = adAgregar;
+window.cotAutoAD = cotAutoAD;
+window.cotAutoADPredeterminar = cotAutoADPredeterminar;
 
 // ── Pantalla "Indirectos por sistema" (Costeo → Catálogos, solo admin) ──
 function renderIndirectosPorSistema(forzar){
@@ -38031,7 +38459,8 @@ function _fpCierreHtml(logoBlanco, tel, email, web){
 // Messenger, Instagram y WhatsApp Business. Colección Firestore
 // `home_leads`; solo admin (window._leadsAcceso + reglas con esAdmin()).
 // ═══════════════════════════════════════════════════════════════════════
-const LH_CANALES = ["WhatsApp", "Instagram", "Messenger", "Otro"];
+// "Cotizador web": leads que entran solos desde romsaindustrial-obras.com/cotiza/
+const LH_CANALES = ["WhatsApp", "Instagram", "Messenger", "Cotizador web", "Otro"];
 const LH_SERVICIOS = ["Restauración de banquetas", "Colado", "Piso estampado", "Piso epóxico residencial", "Grind and Seal / Poliuretano", "Otro"];
 const LH_ETAPAS = ["Nuevo", "Info enviada", "Visita agendada", "Visita realizada", "Cotización enviada", "En seguimiento", "Ganado", "Perdido"];
 const LH_MOTIVOS = ["Precio", "Sin respuesta", "Eligió a otro", "No es el momento", "Otro"];
@@ -38113,6 +38542,7 @@ const LH_ICONOS = {
   WhatsApp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21l1.65-4.5A8.5 8.5 0 1 1 8 20.1L3 21Z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.2-1.8-1-1 .8a4.5 4.5 0 0 1-2.5-2.5l.8-1-1-1.8L9 9.5Z"/></svg>',
   Instagram: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6" fill="currentColor"/></svg>',
   Messenger: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3C7 3 3 6.7 3 11.3c0 2.6 1.3 4.9 3.3 6.4V21l3-1.6c.9.2 1.8.4 2.7.4 5 0 9-3.7 9-8.4S17 3 12 3Z"/><path d="m7.5 13.5 3-3.2 2 2 3-3.3"/></svg>',
+  "Cotizador web": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
   Otro: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01"/></svg>',
   wa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21l1.65-4.5A8.5 8.5 0 1 1 8 20.1L3 21Z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.2-1.8-1-1 .8a4.5 4.5 0 0 1-2.5-2.5l.8-1-1-1.8L9 9.5Z"/></svg>'
 };

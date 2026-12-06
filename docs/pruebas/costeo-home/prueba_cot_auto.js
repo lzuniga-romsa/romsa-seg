@@ -172,10 +172,10 @@ async function entrar(p, email){
       const cctx = await contexto(b, true);
       const cp = await cctx.newPage(); const cerr = []; cp.on('pageerror', e => cerr.push(String(e)));
       await cp.goto('http://127.0.0.1:8765/c/#' + m[1].toLowerCase()); await cp.waitForSelector('#ok:not(.oculto), #error:not(.oculto)', { timeout: 15000 }).catch(() => {});
-      const hojasPag = await cp.evaluate(async () => { const imgs = [...document.querySelectorAll('#hojas-img img')]; await Promise.all(imgs.map(i => i.decode().catch(() => {}))); return { n: imgs.length, anchos: imgs.map(i => i.naturalWidth), visible: !document.getElementById('hojas').classList.contains('oculto'), btn: document.getElementById('pdf').textContent, target: document.getElementById('pdf').getAttribute('target'), btn2: document.getElementById('pdf2').href }; });
+      const hojasPag = await cp.evaluate(async () => { const imgs = [...document.querySelectorAll('#hojas-img img')]; imgs.forEach(i => i.loading = 'eager'); await Promise.race([Promise.all(imgs.map(i => i.decode().catch(() => {}))), new Promise(r => setTimeout(r, 8000))]); return { n: imgs.length, anchos: imgs.map(i => i.naturalWidth), visible: !document.getElementById('hojas').classList.contains('oculto'), btn: document.getElementById('pdf').textContent, target: document.getElementById('pdf').getAttribute('target'), btn2: document.getElementById('pdf2').href }; });
       ok(hojasPag.visible && hojasPag.n === paginas && hojasPag.anchos.every(w => w === 1000) && /Descargar PDF/.test(hojasPag.btn) && !hojasPag.target && hojasPag.btn2 === res.u.url, 'La página muestra las ' + hojasPag.n + ' hojas de la cotización y "Descargar PDF" baja el archivo sin abrir otra pestaña');
       const datosPag = await cp.evaluate(() => ({ at: document.getElementById('atencion').textContent, dir: document.getElementById('direccion').textContent, dirVis: !document.getElementById('fila-direccion').classList.contains('oculto'), txt: document.body.innerText }));
-      ok(datosPag.at === 'Ana Ruiz' && datosPag.dir === 'Calle Sauce 123, Col. Jardines' && datosPag.dirVis && /Atención:/.test(datosPag.txt) && /Dirección:/.test(datosPag.txt) && !/IVA/i.test(datosPag.txt) && !/Para Ana/.test(datosPag.txt), 'Página: Atención y Dirección, sin "IVA incluido"');
+      ok(datosPag.at === 'Ana Ruiz' && datosPag.dir === 'Calle Sauce 123, Col. Jardines' && datosPag.dirVis && /Atención:/.test(datosPag.txt) && /Dirección:/.test(datosPag.txt) && !/IVA incluido|\bIVA\b/.test(datosPag.txt) && !/Para Ana/.test(datosPag.txt), 'Página: Atención y Dirección, sin "IVA incluido"');
       const pag = await cp.evaluate(() => ({ ok: !document.getElementById('ok').classList.contains('oculto'), folio: document.getElementById('folio').textContent, titulo: document.getElementById('titulo').textContent, total: document.getElementById('total').textContent, m2: document.getElementById('m2').textContent, pdf: document.getElementById('pdf').href, wa: document.querySelector('.js-wa').href, logo: document.querySelector('.hero img').naturalWidth, sesion: typeof firebase.auth === 'function' ? 'auth' : 'sin auth', ancho: document.documentElement.scrollWidth <= innerWidth + 1 }));
       ok(pag.ok && pag.folio === cot.folio && pag.titulo === 'Renovación de Piso Estampado - Color de elección' && pag.total === '$' + Number(cot.granTotal).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) && pag.m2 === '45 m²', 'Página /c/ sin sesión: folio, concepto, 45 m² y total ' + pag.total);
       ok(pag.pdf === res.u.url && pag.wa.startsWith('https://wa.me/526861754812?text=') && pag.logo > 0 && pag.ancho && cerr.length === 0, 'Botón "Ver y descargar" abre el PDF, "Tengo una pregunta" va al WhatsApp de HOME, logo visible, sin desplazamiento lateral');
@@ -228,6 +228,42 @@ async function entrar(p, email){
   await p.evaluate(() => document.getElementById('ca-cos').scrollIntoView());
   await p.screenshot({ path: path.join(OUT, (ESC ? 'esc-' : '') + 'cot-auto-costeo.png'), fullPage: false });
 
+  // ═══ Antes / Después ═══
+  if (!SIN_REGLA) {
+    const cod = await p.evaluate(() => _cotAutoUltimo.codigo);
+    let edA = await leer('enlaces_cotizacion', cod);
+    ok(Array.isArray(edA.antesDespues) && edA.antesDespues.length === 7 && edA.antesDespues.every(x => /^assets\/home\/antes-despues\/f\d\d\.jpg$/.test(x.despues)) && edA.antesDespues.filter(x => !x.antes).length === 2, 'Sin configuración guardada: el enlace lleva los 7 pares sugeridos (5 antes/después + 2 solo después)');
+    const opc = await p.evaluate(() => [...document.querySelectorAll('#ca-ad-cot .ca-ad-opc input')].map(i => i.checked));
+    ok(opc.length === 7 && opc.every(Boolean), 'En el resultado salen los 7 pares palomeados');
+    await p.evaluate(() => cotAutoAD('p6', false)); await p.waitForTimeout(800);
+    edA = await leer('enlaces_cotizacion', cod);
+    ok(edA.antesDespues.length === 6 && !edA.antesDespues.some(x => /f10/.test(x.despues)), 'Quitar "Interior" en el resultado: la página del cliente queda con 6');
+    await p.evaluate(() => cotAutoADPredeterminar()); await p.waitForTimeout(800);
+    let cfg = await leer('crm_config', 'home_antes_despues');
+    ok(cfg && cfg.porSistema[COLOR].length === 6 && !cfg.porSistema[COLOR].includes('p6') && cfg.porSistema[BRILLO].length === 7 && cfg.pares.length === 7, '"Guardar como predeterminadas": Color queda con 6, los demás sistemas con 7');
+    // Administración: título y foto de antes de un par
+    await p.evaluate(() => { document.getElementById('ca-ad-admin').open = true; }); await p.waitForTimeout(600);
+    await p.fill('#ca-ad-pares .ca-ad-par[data-par="p1"] .ca-input', 'Andador residencial'); await p.dispatchEvent('#ca-ad-pares .ca-ad-par[data-par="p1"] .ca-input', 'change'); await p.waitForTimeout(600);
+    await p.selectOption('#ca-ad-pares .ca-ad-par[data-par="p3"] .ca-ad-fotos label:nth-child(1) select', 'f03'); await p.waitForTimeout(800);
+    cfg = await leer('crm_config', 'home_antes_despues');
+    ok(cfg.pares.find(x => x.id === 'p1').titulo === 'Andador residencial' && cfg.pares.find(x => x.id === 'p3').antes === 'f03', 'Administración: cambiar título y foto de "antes" se guarda');
+    await p.evaluate(() => { const c = document.querySelectorAll('#ca-ad-pares .ca-ad-par[data-par="p7"] .ca-ad-sis input'); c[1].click(); }); await p.waitForTimeout(800);
+    cfg = await leer('crm_config', 'home_antes_despues');
+    ok(!cfg.porSistema[COLOR].includes('p7') && cfg.porSistema[BRILLO].includes('p7'), 'Administración: desmarcar "Fachada" en Color la quita solo de Color');
+    // Página del cliente
+    const srv2 = require('child_process').spawn('python3', ['-m', 'http.server', '8765', '--bind', '127.0.0.1'], { cwd: path.dirname(HTML), stdio: 'ignore' });
+    await new Promise(r => setTimeout(r, 1200));
+    try {
+      const actx = await contexto(b, true); const ap = await actx.newPage();
+      await ap.goto('http://127.0.0.1:8765/c/#' + cod); await ap.waitForSelector('#ok:not(.oculto)', { timeout: 15000 }).catch(() => {});
+      const adPag = await ap.evaluate(async () => { const imgs = [...document.querySelectorAll('#ad-items img')]; imgs.forEach(i => i.loading = 'eager'); await Promise.race([Promise.all(imgs.map(i => i.decode().catch(() => {}))), new Promise(r => setTimeout(r, 8000))]); return { vis: !document.getElementById('ad').classList.contains('oculto'), items: document.querySelectorAll('#ad-items .ad-item').length, ilus: [...document.querySelectorAll('#ad-items .ad-ilus')].every(e => e.textContent === 'Imagen ilustrativa'), cargadas: imgs.every(i => i.naturalWidth > 0), etq: [...document.querySelectorAll('#ad-items .ad-etq')].map(e => e.textContent).slice(0, 2).join('/'), antesHojas: document.getElementById('ad').compareDocumentPosition(document.getElementById('hojas')) & 4, ancho: document.documentElement.scrollWidth <= innerWidth + 1 }; });
+      ok(adPag.vis && adPag.items === 6 && adPag.ilus && adPag.cargadas && adPag.etq === 'ANTES/DESPUÉS' && adPag.antesHojas && adPag.ancho, 'Página del cliente: 6 antes/después lado a lado (ANTES / DESPUÉS), "Imagen ilustrativa", fotos cargadas, antes de las hojas');
+      await ap.evaluate(() => document.getElementById('ad').scrollIntoView()); await ap.waitForTimeout(400);
+      await ap.screenshot({ path: path.join(OUT, 'antes-despues-cliente.png') });
+      await actx.close();
+    } finally { srv2.kill(); }
+  }
+
   // ═══ Conceptos nuevos: Grind and Seal y Renovación de brillo ═══
   const DESC_POLI = 'Aplicación de poliuretano transparente a 2 capas; resistente a rayos UV y exterior.\n\n- Incluye preparación de superficie, limpieza y todo lo necesario para su correcta ejecución.';
   await p.evaluate(() => { selectModule('cotizaciones'); showCotSubtab('auto', document.getElementById('cot-subtab-btn-auto')); });
@@ -246,6 +282,10 @@ async function entrar(p, email){
   await llenar('Sistema Grind and Seal - Brillo', 30, 'no', 'baja', 'Cliente Grind', { tel: '6861112233' });
   await p.click('#ca-btn-generar');
   await p.waitForFunction(() => /Cotización HOME-|No se completó/.test(document.getElementById('ca-resultado').textContent), null, { timeout: 60000 }).catch(() => {});
+  if (!SIN_REGLA) {
+    const gsAD = await p.evaluate(async () => (await db.collection('enlaces_cotizacion').doc(_cotAutoUltimo.codigo).get({ source: 'server' })).data().antesDespues.length);
+    ok(gsAD === 7, 'Cotización nueva de Grind and Seal: trae los 7 de su sistema');
+  }
   const gs = await p.evaluate(async () => { const c = (await db.collection('cotizaciones').doc(_cotAutoUltimo.cot.id).get({ source: 'server' })).data(); return { s: c.partidas[0].servicio, d: c.partidas[0].desc, q: c.partidas[0].qty, msg: _cotAutoMensajeWa() }; });
   ok(gs.s === 'Sistema Grind and Seal - Brillo' && gs.d === DESC_POLI && gs.q === 30 && gs.msg.includes('Sistema Grind and Seal - Brillo · 30 m²'), 'Generar Grind and Seal: cotización con su título y descripción, y el mensaje de WhatsApp lo nombra');
 

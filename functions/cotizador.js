@@ -1,0 +1,506 @@
+// ═══════════════════════════════════════════════════════════════
+// COTIZADOR WEB HOME (página pública /cotiza/)
+// El cliente escribe nombre, dirección, WhatsApp y m², y elige el cambio
+// que quiere para su piso. Esta función hace, del lado del servidor, lo
+// mismo que "Cotización automática" del CRM con reparaciones = no y
+// preparación = baja:
+//   costeo HOME (receta de 5 elementos) → cotización HOME vinculada →
+//   enlace /c/#CÓDIGO → lead en Leads HOME (canal "Cotizador web").
+// Los costos y la utilidad nunca salen al navegador: el cliente solo
+// recibe lo que imprime la cotización.
+//
+// El PDF lo arma la página del cliente con el mismo generador del CRM y lo
+// manda a cotizadorHomePdf con un token de un solo uso.
+//
+// Las constantes de la receta son copia de index.html (RECETAS_HOME,
+// RECETA_HOME_TRAMOS, RECETA_HOME_REF, COT_CLAUSULAS_*). Si cambian allá,
+// hay que cambiarlas aquí; la prueba docs/pruebas/cotizador-web compara
+// el resultado de esta función con el de la Cotización automática.
+// ═══════════════════════════════════════════════════════════════
+const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const logger = require("firebase-functions/logger");
+const crypto = require("crypto");
+const { initializeApp, getApps } = require("firebase-admin/app");
+const { getFirestore, FieldValue } = require("firebase-admin/firestore");
+const { getStorage } = require("firebase-admin/storage");
+
+// Mismo motivo que en index.js: la app de admin se inicializa al llamar
+function db() {
+  if (!getApps().length) initializeApp();
+  return getFirestore();
+}
+
+const ZONA = "America/Tijuana";
+const ORIGEN = "Cotizador web";
+const OPCIONES_CORS = [
+  "https://romsaindustrial-obras.com",
+  "https://www.romsaindustrial-obras.com",
+  /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/,
+];
+// Sin "invoker": la organización de Google no permite dar acceso a allUsers
+// (Domain restricted sharing). Las 3 funciones se abrieron al público una
+// sola vez con Cloud Shell:
+//   gcloud run services update <servicio> --region=us-central1 --no-invoker-iam-check
+// Un deploy que no pide "invoker" ya no intenta cambiar ese acceso.
+const OPCIONES = { region: "us-central1", cors: OPCIONES_CORS, maxInstances: 5, memory: "256MiB" };
+
+// ── Receta (copia de index.html) ──
+const RECETA_HOME_TRAMOS = [
+  { hasta: 30,  utilMO: 100, utilMat: 100, consumibles: 500, supervisorDias: 1 },
+  { hasta: 60,  utilMO: 100, utilMat: 80,  consumibles: 800, supervisorDias: 2 },
+  { hasta: 120, utilMO: 100, utilMat: 80,  consumibles: 800, supervisorDias: 2 },
+];
+const RECETA_HOME_M2_POR_GALON = 25;
+const RECETA_HOME_SUPERVISOR_DIA = 1000;
+const RECETA_HOME_REF = {
+  mo:        { nombre: "POLIURETANO 2 MANOS - PISO ESTAMPADO", costo: 135, precio: 270 },
+  diluyente: { nombre: "DILUYENTE ESTANDAR GALON", costo: 324 },
+};
+const RECETAS_HOME = {
+  "Renovación de piso estampado - Brillo": { easy: { nombre: "EASY CLEAR GALON", costo: 1204 },
+    cot: { titulo: "Renovación de Piso Estampado - Brillo",
+           desc: "Renovación de piso estampado - Aplicación de 2 capas de poliuretano alifático transparente, resistente a rayos UV y exteriores.\n\n* Incluye preparación de superficie, limpieza y todo lo necesario para su correcta ejecución." } },
+  "Renovación de piso estampado - Color": { easy: { nombre: "EASY COLOR GALON", costo: 1204 },
+    cot: { titulo: "Renovación de Piso Estampado - Color de elección",
+           desc: "Renovación de piso estampado - Aplicación de 2 capas de poliuretano alifático pigmentado, resistente a rayos UV y exteriores.\n\n* Incluye preparación de superficie, limpieza y todo lo necesario para su correcta ejecución." } },
+  "Sistema Grind and Seal - Brillo": { easy: { nombre: "EASY CLEAR GALON", costo: 1204 },
+    cot: { titulo: "Sistema Grind and Seal - Brillo",
+           desc: "Aplicación de poliuretano transparente a 2 capas; resistente a rayos UV y exterior.\n\n- Incluye preparación de superficie, limpieza y todo lo necesario para su correcta ejecución." } },
+  "Renovación de brillo - Poliuretano clear": { easy: { nombre: "EASY CLEAR GALON", costo: 1204 },
+    cot: { titulo: "Renovación de brillo - Poliuretano clear",
+           desc: "Aplicación de poliuretano transparente a 2 capas; resistente a rayos UV y exterior.\n\n- Incluye preparación de superficie, limpieza y todo lo necesario para su correcta ejecución." } },
+};
+const RECETA_ROLES = ["mo", "easy", "diluyente", "consumibles", "supervisor"];
+
+// Opciones de la página pública → sistema de la receta y servicio del lead
+const OPCIONES_WEB = {
+  "brillo":           { sistema: "Renovación de brillo - Poliuretano clear", servicioLead: "Piso estampado" },
+  "color":            { sistema: "Renovación de piso estampado - Color",     servicioLead: "Piso estampado" },
+  "estampado-brillo": { sistema: "Renovación de piso estampado - Brillo",    servicioLead: "Piso estampado" },
+  "grind-seal":       { sistema: "Sistema Grind and Seal - Brillo",          servicioLead: "Grind and Seal / Poliuretano" },
+};
+
+// Condiciones generales HOME (COT_CLAUSULAS_STD + COT_CLAUSULAS_HOME_TEXTO;
+// Forma de pago = la que arma el anticipo de 60% del costeo)
+const CONDICIONES_HOME = {
+  condPrecioCond: "El precio de la cotización está contemplado como paquete y cualquier modificación podría afectar el precio final.",
+  condPago: "El esquema de pago será 60% anticipo y 40% contra entrega de área finalizada. Los pagos deberán realizarse en las fechas estipuladas. En caso de retraso en el pago por parte del cliente, se generará un cargo moratorio equivalente al 0.1% del saldo pendiente por cada día natural de atraso.",
+  condTiempo: "El tiempo de ejecución está considerado para 2-3 días en área libre y continua. Sujeto a disponibilidad de inventario.",
+  condAlcances: "La propuesta se formula con base en la información proporcionada por el cliente y en las condiciones visibles del área al momento de la visita técnica. Cualquier condición no prevista, defecto oculto en la losa o requerimiento adicional (humedad ascendente, contaminantes químicos, variaciones en el sustrato, etc.) no está contemplado y será cotizado como trabajo adicional. El cliente deberá asegurar que las áreas estén libres de obstrucciones, humedad excesiva, filtraciones, aceites, grasas u otros contaminantes antes de la aplicación.",
+  condResponsabilidad: "Nuestra responsabilidad se limita estrictamente al área aplicada bajo contrato y hasta por el monto total del valor de la obra. ROMSA Industrial no se hace responsable por fallas derivadas de: deficiencias estructurales de la losa, humedad ascendente no declarada, contaminación química del sustrato, movimientos sísmicos, sobrecargas no previstas, o mantenimiento inadecuado por parte del cliente.",
+  condGarantia: "ROMSA Industrial otorga garantía por un periodo de doce (12) meses a partir de la fecha de entrega formal del área, que cubre exclusivamente defectos de aplicación atribuibles a ROMSA Industrial, bajo las siguientes condiciones: (a) El cliente debe dar aviso por escrito dentro de los 30 días naturales posteriores a la detección del defecto. (b) La garantía queda sin efecto en caso de: humedad ascendente, fallas en la losa base, uso inadecuado del recubrimiento, modificaciones realizadas por terceros, o falta de mantenimiento. (c) La garantía no aplica sobre áreas donde el cliente no haya cumplido con las condiciones previas de preparación.",
+  condEntrega: "Al término de los trabajos, se realizará una entrega formal del área aplicada junto con la factura final. La recepción por parte del cliente confirmará la aceptación de los trabajos realizados.",
+};
+const NOTA_WEB = "Precio sujeto a confirmación en visita técnica (reparaciones o preparación especial)";
+const IVA_HOME = 0.08;
+
+// Antes / Después (copia de index.html, PR del Antes / Después)
+const HOME_AD_FOTOS = ["f01", "f02", "f03", "f04", "f05", "f06", "f07", "f08", "f09", "f10", "f11", "f12"];
+const HOME_AD_PARES_DEFAULT = [
+  { id: "p1", titulo: "Andador de piso estampado", antes: "f01", despues: "f02" },
+  { id: "p2", titulo: "Área de pérgola", antes: "f03", despues: "f04" },
+  { id: "p3", titulo: "Área de pérgola", antes: "", despues: "f05" },
+  { id: "p4", titulo: "Cochera", antes: "f06", despues: "f07" },
+  { id: "p5", titulo: "Kiosco", antes: "f09", despues: "f08" },
+  { id: "p6", titulo: "Interior · Grind and Seal", antes: "f11", despues: "f10" },
+  { id: "p7", titulo: "Fachada", antes: "", despues: "f12" },
+];
+
+// Límites contra abuso
+const M2_MIN = 1, M2_MAX = 500;
+// Por IP: las compañías de celular comparten una IP entre muchos clientes,
+// por eso no es más estricto
+const LIMITE_HORA_IP = 6, LIMITE_DIA_IP = 20, LIMITE_DIA_GLOBAL = 300;
+const TOKEN_MIN = 30;                 // minutos para mandar el PDF
+const PDF_MAX = 6 * 1024 * 1024;      // bytes
+const PAGINAS_MAX = 850000;           // caracteres (cabe en el documento del enlace)
+const AGENDA_MAX = 5;                 // solicitudes por enlace
+
+// ── Utilidades ──
+const r2 = (n) => Math.round(((Number(n) || 0) + Number.EPSILON) * 100) / 100;
+function sinAcentos(n) { return String(n || "").normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase().replace(/\s+/g, " "); }
+// Texto que escribe el cliente: sin caracteres de HTML (el CRM y el PDF lo
+// pintan en varias pantallas; así no se puede colar código) ni de control
+function texto(v, max) {
+  return String(v == null ? "" : v)
+    .replace(/[\u0000-\u001F\u007F]/g, " ")
+    .replace(/[<>"`\\{}]/g, "").replace(/'/g, "’").replace(/&/g, "y")
+    .replace(/\s+/g, " ").trim().slice(0, max);
+}
+function limpio(o) { return JSON.parse(JSON.stringify(o)); }   // Firestore no acepta undefined
+function fechaZona(d) {
+  // AAAA-MM-DD en Mexicali (no UTC: de noche toISOString ya da "mañana")
+  return new Intl.DateTimeFormat("en-CA", { timeZone: ZONA, year: "numeric", month: "2-digit", day: "2-digit" }).format(d || new Date());
+}
+function sumarDias(iso, n) {
+  const d = new Date(iso + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+function hash(v) { return crypto.createHash("sha256").update(String(v)).digest("hex"); }
+function codigoAzar(n) {
+  const abc = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";   // sin 0/O ni 1/I/L
+  return Array.from(crypto.randomBytes(n), (b) => abc[b % abc.length]).join("");
+}
+function ipDe(request) {
+  const raw = request.rawRequest || {};
+  const xff = String((raw.headers && raw.headers["x-forwarded-for"]) || "").split(",")[0].trim();
+  return xff || raw.ip || "sin-ip";
+}
+function telefonoMx(t) {
+  let d = String(t || "").replace(/\D/g, "");
+  if (d.length === 12 && d.startsWith("52")) d = d.slice(2);
+  if (d.length === 13 && d.startsWith("521")) d = d.slice(3);
+  return d.length === 10 ? d : "";
+}
+
+// ── Receta (misma lógica que _recetaLinea / _cotAutoSistema) ──
+function tramo(m2) {
+  const t = RECETA_HOME_TRAMOS.find((x) => (m2 || 0) <= x.hasta);
+  return t ? Object.assign({ fuera: false }, t) : Object.assign({ fuera: true }, RECETA_HOME_TRAMOS[RECETA_HOME_TRAMOS.length - 1]);
+}
+function objetivo(rol, m2, costo) {
+  const t = tramo(m2);
+  if (rol === "mo")          return { cantidad: m2 || 0, costoUnit: costo, utilPct: t.utilMO };
+  if (rol === "easy")        return { cantidad: Math.max(1, Math.ceil((m2 || 0) / RECETA_HOME_M2_POR_GALON)), costoUnit: costo, utilPct: t.utilMat };
+  if (rol === "diluyente")   return { cantidad: 1, costoUnit: costo, utilPct: t.utilMat };
+  if (rol === "consumibles") return { cantidad: 1, costoUnit: t.consumibles, utilPct: 0 };
+  return { cantidad: t.supervisorDias, costoUnit: RECETA_HOME_SUPERVISOR_DIA, utilPct: 0 };
+}
+function enCatalogo(lista, nombre) {
+  const k = sinAcentos(nombre);
+  return (lista || []).find((x) => sinAcentos(x.nombre) === k) || null;
+}
+function lineaReceta(rol, sistema, m2, cat, ahora) {
+  const receta = RECETAS_HOME[sistema];
+  let p;
+  if (rol === "mo") {
+    const mo = enCatalogo(cat.mo, RECETA_HOME_REF.mo.nombre);
+    p = { tipo: "mo", moId: mo ? mo.id : undefined, descripcion: mo ? mo.nombre : RECETA_HOME_REF.mo.nombre,
+          costoUnit: RECETA_HOME_REF.mo.costo, unidad: (mo && mo.unidad) || "m²", autoCalc: false };
+  } else if (rol === "easy" || rol === "diluyente") {
+    const ref = rol === "easy" ? receta.easy : RECETA_HOME_REF.diluyente;
+    const mat = enCatalogo(cat.materiales, ref.nombre);
+    p = { tipo: "material", matId: mat ? mat.id : "receta_" + rol + "_" + ahora, rendIdx: -1, rendNota: "",
+          descripcion: mat ? mat.nombre : ref.nombre, costoUnit: mat ? (mat.precio || 0) : ref.costo,
+          presentacion: (mat && mat.presentacion) || "galón", autoCalc: false };
+    if (!mat) p.custom = true;
+  } else if (rol === "consumibles") {
+    p = { tipo: "indirecto", descripcion: "Consumibles" };
+  } else {
+    p = { tipo: "indirecto", descripcion: "Supervisor de obra" };
+  }
+  const o = objetivo(rol, m2, p.costoUnit);
+  p.cantidad = o.cantidad;
+  p.costoUnit = o.costoUnit;
+  p.utilPct = o.utilPct;
+  p.precioUnit = Math.round(o.costoUnit * (1 + o.utilPct / 100) * 100) / 100;
+  p.autoReceta = { sistema, rol };
+  p.autoRecetaBase = { cantidad: p.cantidad, costoUnit: p.costoUnit, precioUnit: p.precioUnit, utilPct: p.utilPct, descripcion: p.descripcion };
+  return p;
+}
+function calcSistema(s) {
+  let costo = 0, precio = 0;
+  (s.partidas || []).forEach((p) => { costo += (p.cantidad || 0) * (p.costoUnit || 0); precio += (p.cantidad || 0) * (p.precioUnit || 0); });
+  return { costo, precio, utilidad: precio - costo };
+}
+function precioMostrado(precio) { return r2((Number(precio) || 0) * (1 + IVA_HOME)); }
+function totalesHome(partidas) {
+  const sub = r2(partidas.reduce((s, p) => s + (p.qty || 0) * (p.precio || 0), 0));
+  const total = r2(partidas.reduce((s, p) => s + r2((p.qty || 0) * precioMostrado(p.precio)), 0));
+  return { sub, iva: r2(total - sub), total };
+}
+
+// Sistema de costeo + partida de cotización (sin escribir nada)
+function calcularCotizacion(sistema, m2, cat, ahora) {
+  const s = { id: 1, nombre: sistema, cantidad: m2, unidad: "m²", partidas: [] };
+  RECETA_ROLES.forEach((rol) => s.partidas.push(lineaReceta(rol, sistema, m2, cat, ahora)));
+  const t = calcSistema(s);
+  const precio = m2 > 0 ? Math.round((t.precio / m2) * 100) / 100 : 0;
+  Object.assign(s, { syncPrecioUnit: precio, syncPrecioCalcBase: precio, syncAjusteManual: false, syncCantidadBase: m2, syncEnCotizacion: true });
+  const receta = RECETAS_HOME[sistema].cot;
+  const partida = { servicio: receta.titulo, tituloCustom: "", desc: receta.desc, proc: "", qty: m2, unit: "m²", precio,
+                    sistemaId: 1, syncPrecioUnit: precio, syncQty: m2 };
+  return { s, t, partida, totales: totalesHome([partida]), fuera: tramo(m2).fuera };
+}
+
+// Catálogo (solo nombres, ids y precios de los 3 elementos de la receta);
+// se guarda 10 minutos en memoria
+let _cat = null, _catTs = 0;
+async function catalogo() {
+  if (_cat && Date.now() - _catTs < 10 * 60 * 1000) return _cat;
+  const [mats, mos] = await Promise.all([
+    db().collection("costeo_catalogo_materiales").get(),
+    db().collection("costeo_catalogo_mo").get(),
+  ]);
+  _cat = {
+    materiales: mats.docs.map((d) => Object.assign({}, d.data(), { id: d.id })),
+    mo: mos.docs.map((d) => Object.assign({}, d.data(), { id: d.id })),
+  };
+  _catTs = Date.now();
+  return _cat;
+}
+
+async function antesDespues(sistema) {
+  let conf = null;
+  try {
+    const snap = await db().collection("crm_config").doc("home_antes_despues").get();
+    if (snap.exists && Array.isArray(snap.data().pares)) conf = snap.data();
+  } catch (e) { logger.warn("[Cotizador web] Antes/Después:", e.message); }
+  const pares = conf ? conf.pares : HOME_AD_PARES_DEFAULT;
+  const ids = conf ? ((conf.porSistema || {})[sistema] || []) : HOME_AD_PARES_DEFAULT.map((p) => p.id);
+  const src = (id) => (HOME_AD_FOTOS.includes(id) ? "assets/home/antes-despues/" + id + ".jpg" : "");
+  return ids.map((id) => pares.find((p) => p.id === id)).filter((p) => p && src(p.despues))
+    .map((p) => ({ titulo: p.titulo || "", antes: src(p.antes), despues: src(p.despues) }));
+}
+
+// Límite por IP (hora y día) y por día en total
+async function revisarLimite(ipHash) {
+  const ref = db().collection("cotizador_web_limites").doc(ipHash);
+  const hoy = fechaZona();
+  const glob = db().collection("cotizador_web_limites").doc("_dia_" + hoy.replace(/-/g, ""));
+  await db().runTransaction(async (tx) => {
+    const [a, g] = await Promise.all([tx.get(ref), tx.get(glob)]);
+    const ahora = Date.now();
+    const marcas = ((a.exists && a.data().marcas) || []).filter((t) => ahora - t < 24 * 3600 * 1000);
+    const enHora = marcas.filter((t) => ahora - t < 3600 * 1000).length;
+    const total = (g.exists && g.data().n) || 0;
+    if (enHora >= LIMITE_HORA_IP || marcas.length >= LIMITE_DIA_IP || total >= LIMITE_DIA_GLOBAL) {
+      throw new HttpsError("resource-exhausted", "Hiciste varias cotizaciones seguidas. Intenta más tarde o escríbenos por WhatsApp.");
+    }
+    marcas.push(ahora);
+    tx.set(ref, { marcas, ts: ahora });
+    tx.set(glob, { n: total + 1, ts: ahora });
+  });
+}
+
+// Folio HOME-AAAAMMDD-NNN: el siguiente al mayor de hoy en cotizaciones y
+// costeos (igual que _generarFolioHome). El costeo toma N y la cotización
+// N+1, como en la Cotización automática.
+async function siguienteFolio(tx) {
+  const prefijo = "HOME-" + fechaZona().replace(/-/g, "") + "-";
+  const consulta = (col) => db().collection(col).where("folio", ">=", prefijo).where("folio", "<", prefijo + "");
+  const [cots, cos] = await Promise.all([tx.get(consulta("cotizaciones")), tx.get(consulta("costeos"))]);
+  let max = 0;
+  [cots, cos].forEach((snap) => snap.docs.forEach((d) => {
+    const n = parseInt(String(d.data().folio || "").slice(prefijo.length), 10);
+    if (!isNaN(n) && n > max) max = n;
+  }));
+  return (n) => prefijo + String(max + n).padStart(3, "0");
+}
+
+// Lead abierto con el mismo teléfono → se actualiza; si no, uno nuevo
+async function leadExistente(tel10) {
+  const snap = await db().collection("home_leads").where("telefono", "in", [tel10, "52" + tel10]).get();
+  const abiertos = snap.docs.filter((d) => !["Ganado", "Perdido"].includes(d.data().etapa));
+  return abiertos.length ? abiertos[0] : null;
+}
+
+const ETAPAS = ["Nuevo", "Info enviada", "Visita agendada", "Visita realizada", "Cotización enviada", "En seguimiento", "Ganado", "Perdido"];
+
+// ═══ 1) Crear la cotización ═══
+exports.cotizadorHomeCrear = onCall(OPCIONES, async (request) => {
+  const d = request.data || {};
+  if (d.sitio) {   // campo trampa (los bots lo llenan)
+    throw new HttpsError("invalid-argument", "No se pudo procesar la solicitud.");
+  }
+  const opcion = OPCIONES_WEB[d.opcion];
+  const nombre = texto(d.nombre, 80);
+  const direccion = texto(d.direccion, 160);
+  const tel = telefonoMx(d.telefono);
+  const m2 = Math.round((parseFloat(String(d.m2 || "").replace(",", ".")) || 0) * 100) / 100;
+  const faltan = [];
+  if (!opcion) faltan.push("el cambio que quieres");
+  if (nombre.length < 2) faltan.push("tu nombre");
+  if (direccion.length < 4) faltan.push("tu dirección");
+  if (!tel) faltan.push("un WhatsApp de 10 dígitos");
+  if (!(m2 >= M2_MIN && m2 <= M2_MAX)) faltan.push("los m² (de " + M2_MIN + " a " + M2_MAX + ")");
+  if (faltan.length) throw new HttpsError("invalid-argument", "Revisa " + faltan.join(", ") + ".");
+
+  const ipHash = hash("cotizador|" + ipDe(request)).slice(0, 32);
+  await revisarLimite(ipHash);
+
+  const ahora = Date.now();
+  const iso = new Date(ahora).toISOString();
+  const hoy = fechaZona();
+  const cat = await catalogo();
+  const c = calcularCotizacion(opcion.sistema, m2, cat, ahora);
+  const titulo = RECETAS_HOME[opcion.sistema].cot.titulo;
+  const proyecto = titulo + " — " + (direccion || nombre);
+  const ad = await antesDespues(opcion.sistema);
+  const leadPrevio = await leadExistente(tel);
+
+  const cotId = ahora + "_" + codigoAzar(5).toLowerCase();
+  const costeoId = "cos_" + ahora;
+  const token = crypto.randomBytes(24).toString("base64url");
+  const cotAuto = { sistema: opcion.sistema, m2, reparacion: "no", preparacion: "baja", direccion, tel, origen: "web" };
+
+  const res = await db().runTransaction(async (tx) => {
+    const folioDe = await siguienteFolio(tx);
+    const folioCosteo = folioDe(1), folio = folioDe(2);
+    const codigo = folio + "-" + codigoAzar(4);
+    const leadRef = leadPrevio ? leadPrevio.ref : db().collection("home_leads").doc();
+
+    const costeo = {
+      id: costeoId, folio: folioCosteo, modalidad: "home", proyecto, cliente: nombre, prefijo: "", fecha: hoy, atencion: nombre,
+      sistemas: [c.s], estado: "borrador", ts: ahora, creadoPor: ORIGEN,
+      anticipo: { pct: 60, nota: "", monto: c.t.precio * 0.6, saldo: c.t.precio - c.t.precio * 0.6 },
+      costoTotal: c.t.costo, precioTotal: c.t.precio, utilidadTotal: c.t.utilidad,
+      cotAuto: Object.assign({}, cotAuto, { cotizacionId: cotId, folioCotizacion: folio }),
+      folioCotizacionGenerada: folio, cotizacionIdGenerada: cotId, origen: "web", leadId: leadRef.id,
+    };
+    const cot = {
+      id: cotId, ts: ahora, folio, modalidad: "home", proyecto, atencion: nombre, empresa: nombre, fecha: hoy,
+      ciudad: "Mexicali, Baja California", email: "", tel, rfc: "", nota: NOTA_WEB,
+      romsaTel: "686 175 4812", romsaEmail: "ventas@romsaindustrial.com", romsaWeb: "www.romsaindustrial.com", vigencia: "30",
+      ...CONDICIONES_HOME,
+      clausulasEliminadas: [], clausulasSaltos: [], clausulasCustom: [],
+      partidas: [c.partida],
+      subtotal: c.totales.sub, iva: c.totales.iva, granTotal: c.totales.total, ivaIncluido: true, ivaTasa: IVA_HOME,
+      estado: "pendiente", fechaRespuesta: "", motivoRechazo: "",
+      proyectoDesdeCosteo: proyecto, clienteId: "",
+      fechaInicioEst: "", fechaFinEst: "", fechaInicioReal: "", fechaFinReal: "", cuadrillaId: "", responsable: "",
+      costoEstimado: 0, costoReal: 0, notasSeguimiento: [], documentos: [],
+      creadoPorUid: "", creadoPor: ORIGEN, editadoPorUid: "", editadoPor: ORIGEN,
+      costeoIdOrigen: costeoId, folioCosteoOrigen: folioCosteo,
+      cotAuto, direccionCliente: direccion, origen: "web", leadId: leadRef.id,
+      enlaceCodigo: codigo, enlaceCliente: "https://romsaindustrial-obras.com/c/#" + codigo,
+    };
+    const enlace = {
+      url: "", folio, titulo, m2, total: c.totales.total, cliente: nombre, direccion, paginas: [], antesDespues: ad,
+      cotizacionId: cotId, ts: ahora, creadoPor: ORIGEN, origen: "web",
+    };
+    const notaLead = hoy + " · " + ORIGEN + ": " + folio + " · " + titulo + " · " + m2 + " m² · $" + c.totales.total.toLocaleString("es-MX", { minimumFractionDigits: 2 })
+      + (c.fuera ? " · ⚠️ más de 120 m²: revisar el costeo" : "");
+    let lead;
+    if (leadPrevio) {
+      const l = leadPrevio.data();
+      lead = { cotizacionId: cotId, cotizacionFolio: folio, actualizadoEn: iso, notas: (l.notas ? l.notas + "\n" : "") + notaLead,
+               proximoSeguimiento: hoy };
+      if (!l.direccion) lead.direccion = direccion;
+      if (ETAPAS.indexOf(l.etapa) < ETAPAS.indexOf("Cotización enviada")) {
+        lead.etapa = "Cotización enviada";
+        lead.historial = FieldValue.arrayUnion({ etapa: "Cotización enviada", fecha: iso, usuario: ORIGEN });
+      }
+      tx.set(leadRef, lead, { merge: true });
+    } else {
+      lead = {
+        nombre, telefono: tel, canal: ORIGEN, servicio: opcion.servicioLead, direccion, notas: notaLead, fechaContacto: hoy,
+        etapa: "Cotización enviada", fechaVisita: "", proximoSeguimiento: hoy, cotizacionId: cotId, cotizacionFolio: folio, motivoPerdida: "",
+        historial: [{ etapa: "Cotización enviada", fecha: iso, usuario: ORIGEN }],
+        creadoPor: ORIGEN, creadoPorUid: "", creadoEn: iso, actualizadoEn: iso, origen: "web",
+      };
+      tx.set(leadRef, lead);
+    }
+    tx.set(db().collection("costeos").doc(costeoId), limpio(costeo));
+    tx.set(db().collection("cotizaciones").doc(cotId), limpio(cot));
+    tx.set(db().collection("enlaces_cotizacion").doc(codigo), limpio(enlace));
+    // Privado (sin regla de lectura pública): token del PDF y vínculos
+    tx.set(db().collection("cotizador_web").doc(codigo), {
+      tokenHash: hash(token), expira: ahora + TOKEN_MIN * 60 * 1000, pdfSubido: false, agendas: 0,
+      cotizacionId: cotId, costeoId, leadId: leadRef.id, folio, ipHash, ts: ahora,
+    });
+    return { codigo, cot };
+  });
+
+  logger.info("[Cotizador web] Cotización creada", { folio: res.cot.folio, sistema: opcion.sistema, m2 });
+  // Lo que necesita el generador de PDF (lo mismo que imprime la cotización)
+  const cotPdf = Object.assign({}, res.cot);
+  ["costeoIdOrigen", "folioCosteoOrigen", "leadId", "cotAuto", "creadoPorUid", "editadoPorUid", "notasSeguimiento", "documentos", "costoEstimado", "costoReal"]
+    .forEach((k) => delete cotPdf[k]);
+  return { codigo: res.codigo, token, cot: cotPdf };
+});
+
+// ═══ 2) Guardar el PDF (lo genera la página con el generador del CRM) ═══
+exports.cotizadorHomePdf = onCall(Object.assign({}, OPCIONES, { memory: "512MiB" }), async (request) => {
+  const d = request.data || {};
+  const codigo = String(d.codigo || "");
+  if (!/^[A-Z0-9-]{6,40}$/.test(codigo) || typeof d.token !== "string") throw new HttpsError("invalid-argument", "Datos incompletos.");
+  const privRef = db().collection("cotizador_web").doc(codigo);
+  const priv = await privRef.get();
+  if (!priv.exists) throw new HttpsError("not-found", "No existe esa cotización.");
+  const p = priv.data();
+  if (p.tokenHash !== hash(d.token) || p.pdfSubido || Date.now() > p.expira) throw new HttpsError("permission-denied", "El enlace para guardar el PDF ya no es válido.");
+
+  const pdf = Buffer.from(String(d.pdf || ""), "base64");
+  if (pdf.length < 1000 || pdf.length > PDF_MAX || pdf.subarray(0, 5).toString("latin1") !== "%PDF-") {
+    throw new HttpsError("invalid-argument", "El PDF no es válido.");
+  }
+  let paginas = Array.isArray(d.paginas) ? d.paginas.slice(0, 10) : [];
+  if (!paginas.every((u) => typeof u === "string" && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(u))
+      || paginas.reduce((t, u) => t + u.length, 0) > PAGINAS_MAX) paginas = [];
+
+  const cotSnap = await db().collection("cotizaciones").doc(p.cotizacionId).get();
+  const cot = cotSnap.exists ? cotSnap.data() : {};
+  const folio = String(p.folio || "").replace(/[^\w-]+/g, "_");
+  const ruta = "cotizaciones_pdf/" + p.cotizacionId + "/cotizacion-" + folio + ".pdf";
+  const nombreArchivo = ("Cotización " + p.folio + " - " + String(cot.atencion || "")).replace(/[\\/:*?"<>|]+/g, " ").trim() + ".pdf";
+  const descarga = crypto.randomUUID();
+  const bucket = getStorage().bucket();
+  await bucket.file(ruta).save(pdf, {
+    resumable: false,
+    metadata: {
+      contentType: "application/pdf",
+      contentDisposition: "attachment; filename*=UTF-8''" + encodeURIComponent(nombreArchivo),
+      metadata: { firebaseStorageDownloadTokens: descarga },
+    },
+  });
+  const host = process.env.FIREBASE_STORAGE_EMULATOR_HOST
+    ? "http://" + process.env.FIREBASE_STORAGE_EMULATOR_HOST
+    : "https://firebasestorage.googleapis.com";
+  const url = host + "/v0/b/" + bucket.name + "/o/" + encodeURIComponent(ruta) + "?alt=media&token=" + descarga;
+
+  const batch = db().batch();
+  batch.set(db().collection("enlaces_cotizacion").doc(codigo), { url, paginas }, { merge: true });
+  batch.set(db().collection("cotizaciones").doc(p.cotizacionId), { pdfUrl: url, pdfRuta: ruta, pdfTs: Date.now() }, { merge: true });
+  batch.set(privRef, { pdfSubido: true, pdfTs: Date.now() }, { merge: true });
+  await batch.commit();
+  return { ok: true };
+});
+
+// ═══ 3) "Quiero continuar": visita técnica o que lo contacte un asesor ═══
+const FRANJAS = { manana: "Mañana (9 a 12)", mediodia: "Mediodía (12 a 3)", tarde: "Tarde (3 a 6)" };
+exports.cotizadorHomeAgendar = onCall(OPCIONES, async (request) => {
+  const d = request.data || {};
+  const codigo = String(d.codigo || "");
+  if (!/^[A-Z0-9-]{6,40}$/.test(codigo)) throw new HttpsError("invalid-argument", "Datos incompletos.");
+  const tipo = d.tipo === "visita" ? "visita" : (d.tipo === "contacto" ? "contacto" : "");
+  if (!tipo) throw new HttpsError("invalid-argument", "Elige cómo quieres continuar.");
+  const hoy = fechaZona();
+  let dia = "", franja = "";
+  if (tipo === "visita") {
+    dia = String(d.dia || "");
+    franja = FRANJAS[d.franja] ? d.franja : "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || dia <= hoy || dia > sumarDias(hoy, 60) || !franja) {
+      throw new HttpsError("invalid-argument", "Elige un día (a partir de mañana) y un horario.");
+    }
+    if (new Date(dia + "T12:00:00Z").getUTCDay() === 0) throw new HttpsError("invalid-argument", "Los domingos no hacemos visitas; elige otro día.");
+  }
+  const privRef = db().collection("cotizador_web").doc(codigo);
+  const iso = new Date().toISOString();
+  const r = await db().runTransaction(async (tx) => {
+    const priv = await tx.get(privRef);
+    if (!priv.exists) throw new HttpsError("not-found", "No existe esa cotización.");
+    const p = priv.data();
+    if ((p.agendas || 0) >= AGENDA_MAX) throw new HttpsError("resource-exhausted", "Ya recibimos tu solicitud. Un asesor te contactará.");
+    const leadRef = db().collection("home_leads").doc(p.leadId);
+    const lead = await tx.get(leadRef);
+    const solicitud = tipo === "visita"
+      ? "Pidió visita técnica para el " + dia + ", " + FRANJAS[franja]
+      : "Prefiere que lo contacte un asesor";
+    if (lead.exists) {
+      const l = lead.data();
+      tx.set(leadRef, {
+        notas: (l.notas ? l.notas + "\n" : "") + hoy + " · " + ORIGEN + " (" + p.folio + "): " + solicitud,
+        proximoSeguimiento: hoy, actualizadoEn: iso,
+        solicitudWeb: { tipo, dia, franja: franja ? FRANJAS[franja] : "", folio: p.folio, ts: iso },
+      }, { merge: true });
+    }
+    tx.set(privRef, { agendas: (p.agendas || 0) + 1, ultimaSolicitud: { tipo, dia, franja, ts: iso } }, { merge: true });
+    return { folio: p.folio };
+  });
+  return { ok: true, folio: r.folio, franja: franja ? FRANJAS[franja] : "" };
+});
+
+// Para la prueba (mismo cálculo sin escribir)
+exports._interno = { calcularCotizacion, OPCIONES_WEB, RECETAS_HOME, CONDICIONES_HOME, NOTA_WEB, telefonoMx };

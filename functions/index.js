@@ -396,3 +396,9 @@ exports.convertirVideoAMp4 = onObjectFinalized(
     }
   }
 );
+
+// ── Cotizador web HOME (página pública /cotiza/) ── ver cotizador.js
+const cotizador = require("./cotizador");
+exports.cotizadorHomeCrear = cotizador.cotizadorHomeCrear;
+exports.cotizadorHomePdf = cotizador.cotizadorHomePdf;
+exports.cotizadorHomeAgendar = cotizador.cotizadorHomeAgendar;
