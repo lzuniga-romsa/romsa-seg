@@ -113,6 +113,17 @@ service cloud.firestore {
       allow create, update, delete: if request.auth != null && !esSoloFotos();
     }
 
+    // ── Cotizador web HOME (/cotiza/): datos internos de la Cloud Function
+    // (token de un solo uso del PDF, vínculos y límites por IP). Solo la
+    // función escribe (con privilegios de servidor, no pasa por estas
+    // reglas); en el CRM solo un admin puede leerlos.
+    match /cotizador_web/{codigo} {
+      allow read: if esAdmin();
+    }
+    match /cotizador_web_limites/{id} {
+      allow read: if esAdmin();
+    }
+
     // ── EXCEPCIÓN: Vista pública de obras (link para clientes) ───────
     // La lectura pública (sin login) NO SE TOCA — sigue funcionando
     // exactamente igual. La escritura ya requería sesión iniciada; se le
@@ -154,6 +165,8 @@ service cloud.firestore {
         && coleccion != "usuarios"
         && coleccion != "checkins_login"
         && coleccion != "home_leads"
+        && coleccion != "cotizador_web"
+        && coleccion != "cotizador_web_limites"
         // crm_config tiene su propio bloque arriba (más abierto, salvo el
         // documento de indirectos por sistema, que es solo para admin).
         && coleccion != "crm_config";

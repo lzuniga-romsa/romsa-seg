@@ -1,0 +1,1 @@
+{"firestore":{"rules":"firestore_cotizador.rules"},"storage":{"rules":"storage.rules"},"functions":[{"source":"functions_src","codebase":"default"}],"emulators":{"auth":{"port":9099},"firestore":{"port":8085},"storage":{"port":9199},"functions":{"port":5001},"ui":{"enabled":false},"singleProjectMode":false}}

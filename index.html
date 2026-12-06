@@ -16517,7 +16517,9 @@ function generarPdfCotEnVentana(cot, winRef){
           '<div style="margin-top:14px;">'
             + _cotOpcionesPagoHtml(total)
             + '<div style="margin-top:8px;font-size:8px;color:#8A9AB8;">'
-              + '🔒 Precio Cerrado — sin cambios &nbsp;·&nbsp; 👷 Supervisión profesional durante la obra'
+              // Cotizador web: el precio está sujeto a la visita técnica (ver la
+              // nota de la cotización), así que no lleva "Precio Cerrado"
+              + (cot.origen === 'web' ? '' : '🔒 Precio Cerrado — sin cambios &nbsp;·&nbsp; ') + '👷 Supervisión profesional durante la obra'
             + '</div>'
           +'</div>'
         ))
@@ -18727,6 +18729,33 @@ function _cotHtmlPdf(cot){
     setTimeout(() => { if(window.__pdfCaptura){ window.__pdfCaptura = null; reject(new Error("No se generó el PDF")); } }, 5000);
   });
 }
+
+// PDF de una cotización para la página pública /cotiza/ (cotizador web).
+// La página carga este mismo index.html en un iframe oculto y llama esta
+// función: el PDF sale con el mismo generador que el CRM. Las opciones del
+// PDF y los datos de contacto se toman de la cotización (no de lo que tenga
+// el formulario de este iframe, que trae los de Industrial). Devuelve el
+// PDF en base64 y las hojas como JPEG para la página /c/.
+async function cotPdfPublico(cot){
+  const setV = (id, v) => { const el = document.getElementById(id); if(el) el.value = v; };
+  const setC = (id, v) => { const el = document.getElementById(id); if(el) el.checked = v; };
+  setV("cot-romsa-tel", cot.romsaTel || window._homeTel || "686 175 4812");
+  setV("cot-romsa-email", cot.romsaEmail || "ventas@romsaindustrial.com");
+  setV("cot-romsa-web", cot.romsaWeb || "www.romsaindustrial.com");
+  setV("cot-vigencia", cot.vigencia || "30");
+  ["resumen", "destinatario", "intro", "vigencia", "condiciones"].forEach(k => setC("cot-incl-" + k, true));
+  setC("cot-incl-proc", false);
+  setV("cot-page-break", "condiciones");
+  const { html } = await _cotHtmlPdf(cot);
+  const nombre = _pdfNombreArchivo("Cotización " + cot.folio + " - " + (cot.atencion || ""));
+  const canvases = [];
+  const archivo = await _pdfGenerarArchivo(_pdfDocA4(html), nombre, { paginas: canvases });
+  const buf = new Uint8Array(await archivo.arrayBuffer());
+  let bin = "";
+  for(let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  return { pdf: btoa(bin), nombre, paginas: _cotAutoPaginasJpg(canvases) };
+}
+window.cotPdfPublico = cotPdfPublico;
 
 function _cotAutoEsperar(ms){ return new Promise(r => setTimeout(r, ms)); }
 function _cotAutoProgreso(txt){
@@ -38226,7 +38255,8 @@ function _fpCierreHtml(logoBlanco, tel, email, web){
 // Messenger, Instagram y WhatsApp Business. Colección Firestore
 // `home_leads`; solo admin (window._leadsAcceso + reglas con esAdmin()).
 // ═══════════════════════════════════════════════════════════════════════
-const LH_CANALES = ["WhatsApp", "Instagram", "Messenger", "Otro"];
+// "Cotizador web": leads que entran solos desde romsaindustrial-obras.com/cotiza/
+const LH_CANALES = ["WhatsApp", "Instagram", "Messenger", "Cotizador web", "Otro"];
 const LH_SERVICIOS = ["Restauración de banquetas", "Colado", "Piso estampado", "Piso epóxico residencial", "Grind and Seal / Poliuretano", "Otro"];
 const LH_ETAPAS = ["Nuevo", "Info enviada", "Visita agendada", "Visita realizada", "Cotización enviada", "En seguimiento", "Ganado", "Perdido"];
 const LH_MOTIVOS = ["Precio", "Sin respuesta", "Eligió a otro", "No es el momento", "Otro"];
@@ -38308,6 +38338,7 @@ const LH_ICONOS = {
   WhatsApp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21l1.65-4.5A8.5 8.5 0 1 1 8 20.1L3 21Z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.2-1.8-1-1 .8a4.5 4.5 0 0 1-2.5-2.5l.8-1-1-1.8L9 9.5Z"/></svg>',
   Instagram: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6" fill="currentColor"/></svg>',
   Messenger: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3C7 3 3 6.7 3 11.3c0 2.6 1.3 4.9 3.3 6.4V21l3-1.6c.9.2 1.8.4 2.7.4 5 0 9-3.7 9-8.4S17 3 12 3Z"/><path d="m7.5 13.5 3-3.2 2 2 3-3.3"/></svg>',
+  "Cotizador web": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
   Otro: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01"/></svg>',
   wa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21l1.65-4.5A8.5 8.5 0 1 1 8 20.1L3 21Z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.2-1.8-1-1 .8a4.5 4.5 0 0 1-2.5-2.5l.8-1-1-1.8L9 9.5Z"/></svg>'
 };

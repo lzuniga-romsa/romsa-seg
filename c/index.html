@@ -60,6 +60,21 @@
   .ad-ilus{ font-size:11px; color:#8993A3; font-style:italic; text-align:right; margin:6px 2px 0; }
   .hojas{ max-width:860px; margin:18px auto 0; padding:0 12px; }
   .hojas-titulo{ font-size:11px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:var(--tx2); text-align:center; margin:0 0 10px; }
+  /* Cotizador web: "Quiero continuar" */
+  .btn-cta{ flex-direction:column; gap:3px; background:var(--cobre); color:#fff; padding:16px 14px; margin-top:18px; line-height:1.25; }
+  .btn-cta b{ font-size:16px; font-weight:800; letter-spacing:.2px; }
+  .btn-cta span{ font-size:12.5px; font-weight:600; opacity:.95; }
+  .seguir{ margin-top:16px; border:1.5px solid var(--linea); border-radius:16px; padding:16px 14px; }
+  .seguir h2{ font-size:16px; color:var(--navy); margin:0 0 12px; font-weight:800; }
+  .elegir{ display:grid; gap:8px; }
+  .chip{ display:flex; align-items:center; gap:10px; width:100%; text-align:left; background:#fff; border:2px solid var(--linea); border-radius:12px; padding:12px; font:inherit; font-size:15px; font-weight:700; color:var(--navy); cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .chip.sel{ border-color:var(--azul); background:#F1F6FD; }
+  .lbl{ display:block; font-size:13px; font-weight:700; color:var(--navy); margin:14px 0 6px; }
+  .in{ width:100%; font:inherit; font-size:16px; padding:12px 13px; border:1.5px solid #CBD3DE; border-radius:12px; background:#fff; color:var(--tx); }
+  .franjas{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+  .franjas .chip{ justify-content:center; text-align:center; font-size:13px; padding:10px 6px; flex-direction:column; gap:2px; }
+  .franjas .chip small{ font-weight:500; color:var(--tx2); font-size:11.5px; }
+  .seguir .error{ color:#B42318; font-size:13px; font-weight:600; margin:12px 0 0; }
   .hojas img{ display:block; width:100%; height:auto; background:#fff; border-radius:6px; box-shadow:0 6px 24px rgba(11,31,58,.12); margin:0 0 14px; }
 </style>
 </head>
@@ -82,8 +97,30 @@
       <div class="fila"><span>Superficie</span><strong id="m2"></strong></div>
       <div class="fila total"><span>Total</span><strong><span id="total"></span></strong></div>
       <a id="pdf" class="btn btn-pdf" href="#" target="_blank" rel="noopener">📄 Ver y descargar cotización (PDF)</a>
-      <a class="btn btn-wa js-wa" href="#" target="_blank" rel="noopener">💬 Tengo una pregunta</a>
-      <p class="nota">Precio cerrado — sin cambios · Supervisión profesional durante la obra</p>
+      <a id="btn-pregunta" class="btn btn-wa js-wa" href="#" target="_blank" rel="noopener">💬 Tengo una pregunta</a>
+      <!-- Cotizador web: continuar con el proceso (visita técnica o asesor) -->
+      <button type="button" id="cta" class="btn btn-cta oculto" aria-expanded="false" aria-controls="seguir"><b>QUIERO CONTINUAR CON EL PROCESO</b><span>Agendar una visita técnica o contactarme directamente con un asesor de HOME by ROMSA</span></button>
+      <div id="seguir" class="seguir oculto">
+        <h2>¿Cómo quieres continuar?</h2>
+        <div class="elegir" role="radiogroup" aria-label="Cómo continuar">
+          <button type="button" class="chip" data-tipo="visita" role="radio" aria-checked="false">📅 Agendar una visita técnica</button>
+          <button type="button" class="chip" data-tipo="contacto" role="radio" aria-checked="false">💬 Prefiero que me contacte un asesor</button>
+        </div>
+        <div id="agenda" class="oculto">
+          <label class="lbl" for="dia">Día que prefieres</label>
+          <input class="in" type="date" id="dia">
+          <span class="lbl">Horario</span>
+          <div class="franjas" role="radiogroup" aria-label="Horario">
+            <button type="button" class="chip" data-franja="manana" role="radio" aria-checked="false">Mañana<small>9 a 12</small></button>
+            <button type="button" class="chip" data-franja="mediodia" role="radio" aria-checked="false">Mediodía<small>12 a 3</small></button>
+            <button type="button" class="chip" data-franja="tarde" role="radio" aria-checked="false">Tarde<small>3 a 6</small></button>
+          </div>
+        </div>
+        <p id="seguir-error" class="error oculto" role="alert"></p>
+        <button type="button" id="seguir-enviar" class="btn btn-pdf" style="margin-top:14px;">Enviar y abrir WhatsApp</button>
+        <p class="nota" style="margin-top:10px;">Un asesor de HOME by ROMSA confirmará contigo el día y la hora.</p>
+      </div>
+      <p id="nota" class="nota">Precio cerrado — sin cambios · Supervisión profesional durante la obra</p>
     </section>
 
     <section id="error" class="oculto">
@@ -103,12 +140,14 @@
     <div class="hojas-titulo">Su cotización</div>
     <div id="hojas-img"></div>
     <a id="pdf2" class="btn btn-pdf" href="#" rel="noopener" style="max-width:460px;margin:4px auto 0;">⬇️ Descargar PDF</a>
+    <button type="button" id="cta2" class="btn btn-cta oculto" style="max-width:460px;margin:12px auto 0;"><b>QUIERO CONTINUAR CON EL PROCESO</b><span>Agendar una visita técnica o contactarme directamente con un asesor de HOME by ROMSA</span></button>
   </section>
 
   <div class="pie">HOME by ROMSA · Mexicali, Baja California<br>686 175 4812 · ventas@romsaindustrial.com</div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
 <script>
 (function(){
   // Lee SOLO enlaces_cotizacion/{código} (regla pública "get" en firestore.rules).
@@ -136,19 +175,76 @@
   }
   function error(){ wa("Hola, quisiera recibir mi cotización de HOME by ROMSA."); mostrar("error"); }
   if(!codigo || typeof firebase === "undefined"){ error(); return; }
+
+  // ── Cotizador web: "Quiero continuar con el proceso" ──
+  // Visita técnica (día y horario que prefiere) o que lo contacte un asesor.
+  // Se anota en su lead de Leads HOME (función cotizadorHomeAgendar) y se
+  // abre WhatsApp con HOME by ROMSA con el folio y los datos ya escritos.
+  var FRANJAS = { manana: "mañana (9 a 12)", mediodia: "mediodía (12 a 3)", tarde: "tarde (3 a 6)" };
+  function fechaLocal(d){ return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function diaBonito(iso){
+    try{ return new Date(iso + "T12:00:00").toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" }); }catch(e){ return iso; }
+  }
+  function continuar(app, d){
+    $("btn-pregunta").classList.add("oculto");
+    $("cta").classList.remove("oculto");
+    $("cta2").classList.remove("oculto");
+    $("cta2").addEventListener("click", function(){ $("cta").click(); });
+    $("nota").textContent = "Precio sujeto a confirmación en visita técnica (reparaciones o preparación especial) · Supervisión profesional durante la obra";
+    var tipo = "", franja = "";
+    var hoy = new Date(), man = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1), max = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 60);
+    $("dia").min = fechaLocal(man); $("dia").max = fechaLocal(max);
+    var errorSeguir = function(t){ $("seguir-error").textContent = t || ""; $("seguir-error").classList.toggle("oculto", !t); };
+    var marcar = function(sel, attr, val){
+      Array.prototype.forEach.call(document.querySelectorAll(sel), function(b){ var on = b.getAttribute(attr) === val; b.classList.toggle("sel", on); b.setAttribute("aria-checked", on ? "true" : "false"); });
+    };
+    $("cta").addEventListener("click", function(){
+      $("seguir").classList.remove("oculto"); this.setAttribute("aria-expanded", "true");
+      $("seguir").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-tipo]"), function(b){
+      b.addEventListener("click", function(){ tipo = b.getAttribute("data-tipo"); marcar("[data-tipo]", "data-tipo", tipo); $("agenda").classList.toggle("oculto", tipo !== "visita"); errorSeguir(""); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-franja]"), function(b){
+      b.addEventListener("click", function(){ franja = b.getAttribute("data-franja"); marcar("[data-franja]", "data-franja", franja); errorSeguir(""); });
+    });
+    var agendar = app.functions("us-central1").httpsCallable("cotizadorHomeAgendar", { timeout: 20000 });
+    $("seguir-enviar").addEventListener("click", function(){
+      var dia = $("dia").value, btn = this;
+      if(!tipo){ errorSeguir("Elige una opción."); return; }
+      if(tipo === "visita"){
+        if(!dia || dia < $("dia").min || dia > $("dia").max){ errorSeguir("Elige un día a partir de mañana."); return; }
+        if(new Date(dia + "T12:00:00").getDay() === 0){ errorSeguir("Los domingos no hacemos visitas; elige otro día."); return; }
+        if(!franja){ errorSeguir("Elige un horario."); return; }
+      }
+      var txt = "Hola, quiero continuar con el proceso de mi cotización " + (d.folio || "") + " de HOME by ROMSA.\n"
+        + (d.titulo || "") + (d.m2 ? " · " + d.m2 + " m²" : "") + "\n"
+        + "Nombre: " + (d.cliente || "") + (d.direccion ? "\nDirección: " + d.direccion : "") + "\n\n"
+        + (tipo === "visita" ? "📅 Me gustaría agendar una visita técnica el " + diaBonito(dia) + " por la " + FRANJAS[franja] + "."
+                             : "💬 Prefiero que un asesor me contacte.");
+      var url = "https://wa.me/" + TEL_HOME + "?text=" + encodeURIComponent(txt);
+      btn.disabled = true; btn.textContent = "Enviando…";
+      // Se anota en el CRM; si falla, WhatsApp se abre igual (el mensaje trae todo)
+      agendar({ codigo: codigo, tipo: tipo, dia: tipo === "visita" ? dia : "", franja: tipo === "visita" ? franja : "" })
+        .catch(function(e){ console.warn("[Agendar]", e); })
+        .then(function(){ btn.disabled = false; btn.textContent = "Enviar y abrir WhatsApp"; window.__waContinuar = url; location.href = url; });
+    });
+  }
   try{
     var app = firebase.initializeApp(CFG);
     app.firestore().collection("enlaces_cotizacion").doc(codigo).get().then(function(snap){
       if(!snap.exists){ error(); return; }
       var d = snap.data() || {};
-      if(!d.url){ error(); return; }
+      var web = d.origen === "web";   // cotizador web (romsaindustrial-obras.com/cotiza/)
+      if(!d.url && !web){ error(); return; }
       $("folio").textContent = d.folio || "";
       $("titulo").textContent = d.titulo || "Cotización";
       $("atencion").textContent = d.cliente || "—";
       if(d.direccion){ $("direccion").textContent = d.direccion; $("fila-direccion").classList.remove("oculto"); }
       $("m2").textContent = d.m2 ? (Number(d.m2).toLocaleString("es-MX") + " m²") : "—";
       $("total").textContent = peso(d.total);
-      $("pdf").href = d.url;
+      if(d.url) $("pdf").href = d.url;
+      else $("pdf").classList.add("oculto");   // el PDF no se pudo preparar: lo manda un asesor
       // Antes / Después (fotos de trabajos, "Imagen ilustrativa")
       var ad = Array.isArray(d.antesDespues) ? d.antesDespues : [];
       var okSrc = function(u){ return typeof u === "string" && /^assets\/home\/antes-despues\/[\w-]+\.jpg$/.test(u); };
@@ -181,11 +277,12 @@
         });
         $("pdf").textContent = "⬇️ Descargar PDF";
         $("pdf").removeAttribute("target");
-        $("pdf2").href = d.url;
+        if(d.url) $("pdf2").href = d.url; else $("pdf2").classList.add("oculto");
         $("hojas").classList.remove("oculto");
       }
       document.title = "Cotización " + (d.folio || "") + " · HOME by ROMSA";
       wa("Hola, tengo una pregunta sobre mi cotización " + (d.folio || "") + ".");
+      if(web) continuar(app, d);
       mostrar("ok");
     }).catch(error);
   }catch(e){ error(); }
