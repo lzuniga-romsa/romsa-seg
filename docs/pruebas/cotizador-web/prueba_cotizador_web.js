@@ -107,6 +107,13 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     await p.fill('#telefono', '555'); await p.click('#enviar'); await p.waitForTimeout(200);
     ok(/WhatsApp de 10 dígitos/.test(await p.textContent('#error')), 'Teléfono incompleto: lo marca');
     await p.fill('#telefono', '686 555 1234');
+    // Menos de 10 m²: no se cotiza, se va a WhatsApp con un asesor
+    await p.fill('#m2', '8'); await p.click('#enviar'); await p.waitForTimeout(400);
+    const peq = await p.evaluate(() => ({ vis: !document.getElementById('pequeno').hidden, href: document.getElementById('pequeno-wa').href, url: location.pathname }));
+    const peqTxt = decodeURIComponent(peq.href.split('text=')[1] || '');
+    ok(peq.vis && /^https:\/\/wa\.me\/526863513988\?/.test(peq.href) && /8 m²/.test(peqTxt) && /Ana López/.test(peqTxt) && peq.url === '/cotiza/', 'Menos de 10 m² (8): no cotiza; "Para áreas menores a 10 m² te cotizamos directo por WhatsApp" con botón a 686 351 3988');
+    await p.screenshot({ path: path.join(OUT, 'cotizador-2b-pequeno.png') });
+    await p.fill('#m2', '68');
     await p.screenshot({ path: path.join(OUT, 'cotizador-2-datos.png'), fullPage: true });
 
     // Generar
@@ -187,7 +194,15 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     await p.waitForURL(/wa\.me/, { timeout: 20000 }).catch(() => {});
     { const m = decodeURIComponent((WA[0] || '').split('text=')[1] || '');
       ok(/^Hola, me interesa mi cotización HOME-/.test(m) && m.includes(cot.folio) && m.includes('$' + cot.granTotal.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) && /¿Qué días tienen disponibles para la visita técnica sin costo\?/.test(m) && /Nombre: Ana López/.test(m), 'Agenda apagada: un toque → WhatsApp con folio, total y "¿Qué días tienen disponibles…?"');
-      console.log('   Mensaje:', m.replace(/\n/g, ' ⏎ ')); }
+      console.log('   Mensaje:', m.replace(/\n/g, ' ⏎ '));
+      ok(/^https:\/\/wa\.me\/526863513988\?/.test(WA[0] || ''), 'Por default el WhatsApp de "Apartar mi fecha" es 686 351 3988'); }
+    // Aviso a ROMSA de esta cotización (correo + WhatsApp, simulados en archivos)
+    { const dir = process.env.AVISO_PRUEBA_DIR; const leerJ = f => { try{ return JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); }catch(e){ return null; } };
+      const co = leerJ('correo-' + cot.folio + '.json'), wa1 = leerJ('whatsapp-' + cot.folio + '.json');
+      ok(co && co.para.join() === 'avisos@ejemplo.com' && co.asunto.includes(cot.folio) && co.asunto.includes('Ana López') && /Escribirle por WhatsApp/.test(co.html) && co.html.includes('wa.me/526865551234') && co.html.includes('/c/#' + codigo), 'Aviso por correo (sin configurar: a la cuenta que lo manda): folio, cliente, botón para escribirle y enlace a su cotización');
+      ok(wa1 && wa1.wa === '6863513988' && wa1.texto.includes(cot.folio) && wa1.texto.includes('686 555 1234') && /68 m²/.test(wa1.texto), 'Aviso por WhatsApp (default 686 351 3988): folio, m² y WhatsApp del cliente');
+      const priv0 = await leer(a, 'cotizador_web', codigo);
+      ok(priv0.aviso && priv0.aviso.correo === 'ok' && priv0.aviso.whatsapp === 'ok', 'El resultado del aviso queda anotado en la cotización (correo ok, WhatsApp ok)'); }
     const leadC = await leer(a, 'home_leads', priv.leadId);
     ok(leadC.solicitudWeb && leadC.solicitudWeb.tipo === 'contacto', 'Lead: se anota que pidió que lo contacten');
 
@@ -197,7 +212,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     ok(await a.isVisible('#cw-admin'), 'CRM (admin): aparece "🌐 Cotizador web — página pública"');
     await a.evaluate(() => { document.getElementById('cw-admin').open = true; }); await a.waitForSelector('#cw-panel .cw-op', { timeout: 10000 }).catch(() => {});
     ok(/romsaindustrial-obras\.com\/HOMEbyROMSA-Cotiza/.test(await a.textContent("#cw-panel")) && await a.isVisible('text=📋 Copiar enlace'), 'Editor: enlace para compartir con "Copiar enlace" y "Mandar por WhatsApp"');
-    const guardado = () => a.waitForFunction(() => /Guardado/.test(document.getElementById('cw-estado')?.textContent || ''), null, { timeout: 10000 }).catch(() => {});
+    const guardado = () => a.waitForTimeout(300);
     // Texto de la opción 1
     await a.fill(':nth-match(#cw-panel .cw-op, 1) input[placeholder="Texto de la opción"]', 'Solo brillo: mi piso se ve opaco y sin vida');
     await a.dispatchEvent(':nth-match(#cw-panel .cw-op, 1) input[placeholder="Texto de la opción"]', 'change'); await guardado();
@@ -212,13 +227,24 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     await a.waitForSelector(':nth-match(#cw-panel .cw-op, 4) .cw-sw input', { timeout: 10000 });
     await a.click(':nth-match(#cw-panel .cw-op, 4) .cw-sw input'); await a.waitForTimeout(800);
     // WhatsApp que recibe a los clientes
-    await a.fill('#cw-whatsapp', '686 351 3988'); await a.dispatchEvent('#cw-whatsapp', 'change'); await a.waitForTimeout(1000);
+    await a.fill('#cw-whatsapp', '686 222 3333'); await a.dispatchEvent('#cw-whatsapp', 'change'); await a.waitForTimeout(600);
+    // Avisos: correos y WhatsApp (CallMeBot)
+    await a.fill('#cw-aviso-correos', 'ventas@ejemplo.com, gerencia@ejemplo.com'); await a.dispatchEvent('#cw-aviso-correos', 'change'); await a.waitForTimeout(300);
+    await a.fill('#cw-aviso-wa', '686 111 2222'); await a.dispatchEvent('#cw-aviso-wa', 'change'); await a.waitForTimeout(300);
     // Prender la agenda
     await a.waitForSelector('#cw-agenda', { timeout: 10000 });
-    await a.click('#cw-agenda'); await a.waitForTimeout(1000);
+    await a.click('#cw-agenda'); await a.waitForTimeout(600);
+    // Nada se guarda hasta "💾 Guardar cambios"
+    const antes = await a.evaluate(async () => { const s = await db.collection('cotizador_publico').doc('config').get(); return s.exists; });
+    const barra = await a.evaluate(() => ({ txt: document.querySelector('#cw-panel .cw-barra').textContent, on: !document.getElementById('cw-guardar').disabled }));
+    ok(!antes && barra.on && /cambios sin guardar/.test(barra.txt), 'Cotizador web: los cambios esperan "💾 Guardar cambios" (aviso "Tienes cambios sin guardar")');
+    await a.click('#cw-guardar'); await a.waitForTimeout(1500);
     const conf = await a.evaluate(async () => (await db.collection('cotizador_publico').doc('config').get()).data());
+    const avisosConf = await a.evaluate(async () => (await db.collection('crm_config').doc('cotizador_avisos').get()).data());
+    ok(avisosConf && avisosConf.correos.join() === 'ventas@ejemplo.com,gerencia@ejemplo.com' && avisosConf.whatsapp === '6861112222', 'Se guardan los avisos: 2 correos y WhatsApp 686 111 2222');
+    ok(/Todo guardado/.test(await a.textContent('#cw-panel .cw-barra')) && await a.$eval('#cw-guardar', b => b.disabled), 'Después de guardar: "✓ Todo guardado"');
     const fotoDoc = conf && await a.evaluate(async id => { const s = await db.collection('cotizador_publico_fotos').doc(id).get(); return s.exists ? s.data().img.length : 0; }, conf.opciones[0].despues);
-    ok(conf && conf.whatsapp === '6863513988', 'Se guarda el WhatsApp que recibe a los clientes (686 351 3988)');
+    ok(conf && conf.whatsapp === '6862223333', 'Se guarda el WhatsApp que recibe a los clientes (686 222 3333)');
     ok(conf && conf.agenda === true && conf.opciones[0].titulo === 'Solo brillo: mi piso se ve opaco y sin vida' && conf.opciones[0].antes === 'f06' && /^u/.test(conf.opciones[0].despues) && conf.opciones[3].activo === false, 'Se guarda: texto, foto de galería, foto subida, opción oculta y agenda encendida');
     ok(fotoDoc > 1000 && fotoDoc <= 600000, 'Foto subida reducida a JPEG (' + Math.round(fotoDoc / 1024) + ' KB)');
     await a.screenshot({ path: path.join(OUT, 'cotizador-6-editor.png'), fullPage: false });
@@ -250,7 +276,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     await p.click('#seguir-enviar');
     await p.waitForURL(/wa\.me/, { timeout: 20000 }).catch(() => {});
     const wa = decodeURIComponent((WA[0] || '').split('text=')[1] || '');
-    ok(/^https:\/\/wa\.me\/526863513988\?text=/.test(WA[0] || '') && wa.includes(cot.folio) && /Ana López/.test(wa) && /Av\. Reforma 123/.test(wa) && /visita técnica sin costo el .+ por la tarde \(3 a 6\)/.test(wa) && /68 m²/.test(wa), 'Abre WhatsApp del número elegido en el CRM (686 351 3988) con folio, datos, día y horario');
+    ok(/^https:\/\/wa\.me\/526862223333\?text=/.test(WA[0] || '') && wa.includes(cot.folio) && /Ana López/.test(wa) && /Av\. Reforma 123/.test(wa) && /visita técnica sin costo el .+ por la tarde \(3 a 6\)/.test(wa) && /68 m²/.test(wa), 'Abre WhatsApp del número elegido en el CRM (686 222 3333) con folio, datos, día y horario');
     console.log('   Mensaje:', wa.replace(/\n/g, ' ⏎ '));
     const lead2 = await leer(a, 'home_leads', priv.leadId);
     ok(lead2.solicitudWeb && lead2.solicitudWeb.tipo === 'visita' && lead2.solicitudWeb.dia === dia && /Tarde/.test(lead2.solicitudWeb.franja) && new RegExp('Pidió visita técnica para el ' + dia).test(lead2.notas), 'Lead: se anota la visita pedida (' + dia + ', tarde)');
@@ -281,7 +307,10 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     const png2 = await a.evaluate(() => { const c = document.createElement('canvas'); c.width = 1200; c.height = 1500; const x = c.getContext('2d'); x.fillStyle = '#C36F4A'; x.fillRect(0, 0, 1200, 1500); x.fillStyle = '#fff'; x.font = 'bold 140px sans-serif'; x.fillText('ANTES', 360, 760); return c.toDataURL('image/png').split(',')[1]; });
     await a.setInputFiles(':nth-match(#ca-ad-pares .ca-ad-par, 1) label:nth-of-type(1) input[type=file]', { name: 'antes.png', mimeType: 'image/png', buffer: Buffer.from(png2, 'base64') });
     await a.waitForFunction(() => _adConfig && /^u/.test(_adConfig.pares[0].antes || ''), null, { timeout: 15000 }).catch(() => {});
-    await a.waitForTimeout(800);
+    await a.waitForTimeout(500);
+    const adAntes = await a.evaluate(async () => { const s = await db.collection('crm_config').doc('home_antes_despues').get(); return s.exists; });
+    ok(!adAntes && await a.$eval('#ad-guardar', b => !b.disabled), 'Antes / Después: la foto queda en pantalla hasta "💾 Guardar cambios"');
+    await a.click('#ad-guardar'); await a.waitForTimeout(1500);
     const adConf = await a.evaluate(async () => (await db.collection('crm_config').doc('home_antes_despues').get()).data());
     ok(adConf && /^u/.test(adConf.pares[0].antes) && (adConf.fotos || []).some(f => f.id === adConf.pares[0].antes), 'Antes / Después: la foto subida queda en el par y en la biblioteca de fotos');
     ok(await a.evaluate(() => /^data:image\/jpeg/.test((document.querySelector('#ca-ad-pares .ca-ad-par .ca-ad-fotos label img') || {}).src || '')), 'Antes / Después: se ve la miniatura de la foto subida');
@@ -298,6 +327,9 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     const lead4 = await leer(a, 'home_leads', priv.leadId);
     ok(r2.ok && priv2.leadId === priv.leadId && lead4.cotizacionFolio === r2.d.cot.folio && (lead4.notas.match(/Cotizador web: HOME-/g) || []).length === 2, 'Mismo WhatsApp (+52…): actualiza el mismo lead, no crea otro');
     ok(r2.ok && r2.d.cot.partidas[0].servicio === 'Sistema Grind and Seal - Brillo' && r2.d.cot.partidas[0].qty === 30, 'Opción concreto → Sistema Grind and Seal - Brillo');
+    { const dir = process.env.AVISO_PRUEBA_DIR; const leerJ = f => { try{ return JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); }catch(e){ return null; } };
+      const co = leerJ('correo-' + (r2.ok && r2.d.cot.folio) + '.json'), w = leerJ('whatsapp-' + (r2.ok && r2.d.cot.folio) + '.json');
+      ok(co && co.para.join() === 'ventas@ejemplo.com,gerencia@ejemplo.com' && w && w.wa === '6861112222' && /Ya estaba en Leads HOME/.test(co.texto), 'Avisos con lo configurado en el CRM: 2 correos y WhatsApp 686 111 2222 (y dice que ya estaba en Leads HOME)'); }
     const enl2 = r2.ok && await leer(a, 'enlaces_cotizacion', r2.d.codigo);
     ok(enl2 && enl2.antesDespues[0] && /^u/.test(enl2.antesDespues[0].antes) && /f02\.jpg$/.test(enl2.antesDespues[0].despues), 'Cotización web nueva: su antes / después lleva la foto subida');
     const p3 = await pagina(ctx); p3.consola = []; p3.on('console', m => p3.consola.push(m.type() + ': ' + m.text().slice(0, 150)));
@@ -321,9 +353,9 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     const malos = await Promise.all([
       llamar('cotizadorHomeCrear', { opcion: 'otra', nombre: 'Ana', direccion: 'Calle 3', telefono: '6861230000', m2: 12 }),
       llamar('cotizadorHomeCrear', { opcion: 'color', nombre: 'Ana', direccion: 'Calle 3', telefono: '12345', m2: 12 }),
-      llamar('cotizadorHomeCrear', { opcion: 'color', nombre: 'Ana', direccion: 'Calle 3', telefono: '6861230000', m2: 0 }),
+      llamar('cotizadorHomeCrear', { opcion: 'color', nombre: 'Ana', direccion: 'Calle 3', telefono: '6861230000', m2: 9.5 }),
       llamar('cotizadorHomeCrear', { opcion: 'color', nombre: 'Ana', direccion: 'Calle 3', telefono: '6861230000', m2: 501 })]);
-    ok(malos.every(r => !r.ok && /invalid-argument/.test(r.code)), 'Opción inexistente, teléfono corto, 0 m² y 501 m²: rechazados (' + malos.map(r => r.msg).join(' | ').slice(0, 120) + ')');
+    ok(malos.every(r => !r.ok && /invalid-argument/.test(r.code)), 'Opción inexistente, teléfono corto, 9.5 m² y 501 m²: rechazados (' + malos.map(r => r.msg).join(' | ').slice(0, 120) + ')');
     // Token del PDF: un solo uso, solo PDF
     const re = await llamar('cotizadorHomePdf', { codigo: r2.d.codigo, token: 'falso', pdf: 'JVBERi0=' });
     ok(!re.ok && /permission-denied/.test(re.code), 'Guardar PDF con token falso: rechazado');

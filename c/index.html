@@ -381,8 +381,10 @@
       var conf = app.firestore().collection("cotizador_publico").doc("config").get()
         .then(function(s){ return s.exists ? (s.data() || {}) : {}; }).catch(function(){ return {}; });
       Promise.race([conf, new Promise(function(r){ setTimeout(function(){ r({}); }, 5000); })]).then(function(c){
+        // Cotizaciones web: WhatsApp elegido en el CRM; por default 686 351 3988
         var tel = String(c.whatsapp || "").replace(/\D/g, "");
-        if(tel.length === 10){ TEL_HOME = "52" + tel; wa("Hola, tengo una pregunta sobre mi cotización " + (d.folio || "") + "."); }
+        TEL_HOME = "52" + (tel.length === 10 ? tel : "6863513988");
+        wa("Hola, tengo una pregunta sobre mi cotización " + (d.folio || "") + ".");
         continuar(app, d, !!c.agenda);
         mostrar("ok");
       });

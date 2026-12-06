@@ -18,6 +18,7 @@
 // el resultado de esta función con el de la Cotización automática.
 // ═══════════════════════════════════════════════════════════════
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { defineSecret } = require("firebase-functions/params");
 const logger = require("firebase-functions/logger");
 const crypto = require("crypto");
 const { initializeApp, getApps } = require("firebase-admin/app");
@@ -45,6 +46,17 @@ const OPCIONES_CORS = [
 // cotizadorHomeCrear también recibe las hojas (accion "hojas") y la agenda
 // (accion "agendar"): todo cae en la misma instancia ya encendida.
 const OPCIONES = { region: "us-central1", cors: OPCIONES_CORS, maxInstances: 5, memory: "512MiB", cpu: 1 };
+
+// ── Avisos de cotización nueva (correo + WhatsApp) ──
+// Correo: cuenta de Google de ROMSA con una "contraseña de aplicación".
+// WhatsApp: CallMeBot (gratis, no oficial; la llave se saca desde el
+// WhatsApp que recibe los avisos). Un secreto con "-" apaga ese canal.
+// Destinatarios: crm_config/cotizador_avisos (se cambian en el CRM).
+const AVISO_CORREO_USUARIO = defineSecret("AVISO_CORREO_USUARIO");
+const AVISO_CORREO_CLAVE = defineSecret("AVISO_CORREO_CLAVE");
+const CALLMEBOT_APIKEY = defineSecret("CALLMEBOT_APIKEY");
+const AVISO_WA_DEFAULT = "6863513988";
+const OPCIONES_CREAR = Object.assign({}, OPCIONES, { secrets: [AVISO_CORREO_USUARIO, AVISO_CORREO_CLAVE, CALLMEBOT_APIKEY] });
 
 // ── Receta (copia de index.html) ──
 const RECETA_HOME_TRAMOS = [
@@ -110,7 +122,8 @@ const HOME_AD_PARES_DEFAULT = [
 ];
 
 // Límites contra abuso
-const M2_MIN = 1, M2_MAX = 500;
+// Menos de 10 m²: la página manda al cliente directo a WhatsApp (no se cotiza)
+const M2_MIN = 10, M2_MAX = 500;
 // Por IP: las compañías de celular comparten una IP entre muchos clientes,
 // por eso no es más estricto
 const LIMITE_HORA_IP = 6, LIMITE_DIA_IP = 20, LIMITE_DIA_GLOBAL = 300;
@@ -304,9 +317,9 @@ async function leadExistente(tel10) {
 const ETAPAS = ["Nuevo", "Info enviada", "Visita agendada", "Visita realizada", "Cotización enviada", "En seguimiento", "Ganado", "Perdido"];
 
 // ═══ 1) Crear la cotización ═══
-exports.cotizadorHomeCrear = onCall(OPCIONES, async (request) => {
+exports.cotizadorHomeCrear = onCall(OPCIONES_CREAR, async (request) => {
   const accion = (request.data || {}).accion;
-  if (accion === "ping") return { ok: true };   // la página la despierta mientras el cliente escribe
+  if (accion === "ping") { correoTransporte(); return { ok: true }; }   // de paso abre la conexión del correo   // la página la despierta mientras el cliente escribe
   if (accion === "hojas") return guardarHojas(request);
   if (accion === "agendar") return agendar(request);
   return crear(request);
@@ -415,11 +428,109 @@ async function crear(request) {
   });
 
   logger.info("[Cotizador web] Cotización creada", { folio: res.cot.folio, sistema: opcion.sistema, m2 });
+  // Aviso a ROMSA (correo + WhatsApp). Máximo 4 s: si tarda más, la
+  // cotización sigue y el error queda anotado en cotizador_web/{código}.
+  await Promise.race([
+    avisar({ codigo: res.codigo, cot: res.cot, nombre, tel, direccion, titulo, m2, total: c.totales.total, fuera: c.fuera, leadPrevio: !!leadPrevio }),
+    new Promise((r) => setTimeout(r, 4000)),
+  ]).catch((e) => logger.warn("[Cotizador web] Aviso:", e.message));
   // Lo que necesita el generador de PDF (lo mismo que imprime la cotización)
   const cotPdf = Object.assign({}, res.cot);
   ["costeoIdOrigen", "folioCosteoOrigen", "leadId", "cotAuto", "creadoPorUid", "editadoPorUid", "notasSeguimiento", "documentos", "costoEstimado", "costoReal"]
     .forEach((k) => delete cotPdf[k]);
   return { codigo: res.codigo, token, cot: cotPdf };
+}
+
+// ── Avisos ──
+function secreto(s) {
+  try { const v = String(s.value() || "").trim(); return v && v !== "-" ? v : ""; } catch (e) { return ""; }
+}
+let _transporte = null;
+function correoTransporte() {
+  const usuario = secreto(AVISO_CORREO_USUARIO), clave = secreto(AVISO_CORREO_CLAVE).replace(/\s+/g, "");
+  if (!usuario || !clave || process.env.AVISO_PRUEBA_DIR) return null;
+  if (!_transporte) {
+    const nodemailer = require("nodemailer");
+    // pool: la conexión queda abierta (el "ping" la abre mientras el cliente escribe)
+    _transporte = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, pool: true, maxConnections: 1, auth: { user: usuario, pass: clave } });
+    _transporte.verify().catch((e) => { logger.warn("[Aviso] Correo:", e.message); _transporte = null; });
+  }
+  return _transporte;
+}
+async function configAvisos() {
+  try {
+    const s = await db().collection("crm_config").doc("cotizador_avisos").get();
+    return s.exists ? s.data() : {};
+  } catch (e) { return {}; }
+}
+function peso(n) { return "$" + Number(n || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function escHtml(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+async function avisar(d) {
+  const conf = await configAvisos();
+  const enlace = "https://romsaindustrial-obras.com/c/#" + d.codigo;
+  const telBonito = d.tel.slice(0, 3) + " " + d.tel.slice(3, 6) + " " + d.tel.slice(6);
+  const lineas = [
+    "🏠 Nueva cotización web " + d.cot.folio,
+    d.titulo + " · " + d.m2 + " m² · " + peso(d.total),
+    "Cliente: " + d.nombre,
+    "WhatsApp: " + telBonito + " (wa.me/52" + d.tel + ")",
+    "Dirección: " + d.direccion,
+    d.fuera ? "⚠️ Más de 149 m²: revisar el costeo" : "",
+    d.leadPrevio ? "Ya estaba en Leads HOME (se actualizó su lead)" : "Lead nuevo en Leads HOME",
+    "Ver cotización: " + enlace,
+  ].filter(Boolean);
+  const texto = lineas.join("\n");
+  const tareas = [];
+  const resultado = {};
+
+  // Correo
+  const usuario = secreto(AVISO_CORREO_USUARIO);
+  const para = (Array.isArray(conf.correos) && conf.correos.length ? conf.correos : [usuario]).filter((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x || ""));
+  const asunto = "🏠 Cotización web " + d.cot.folio + " · " + d.nombre + " · " + peso(d.total);
+  const html = '<div style="font-family:Arial,sans-serif;font-size:15px;color:#1B2430;max-width:560px;">'
+    + '<div style="background:#0B1F3A;color:#fff;padding:16px 18px;border-radius:12px 12px 0 0;"><b style="font-size:17px;">Nueva cotización web</b><br><span style="opacity:.8;">' + escHtml(d.cot.folio) + "</span></div>"
+    + '<div style="border:1px solid #E3E8EF;border-top:0;padding:16px 18px;border-radius:0 0 12px 12px;">'
+    + '<p style="margin:0 0 6px;font-size:13px;color:#5B6672;">' + escHtml(d.titulo) + " · " + d.m2 + " m²</p>"
+    + '<p style="margin:0 0 14px;font-size:24px;font-weight:bold;color:#0B1F3A;">' + peso(d.total) + "</p>"
+    + "<p style=\"margin:0 0 4px;\"><b>Cliente:</b> " + escHtml(d.nombre) + "</p>"
+    + "<p style=\"margin:0 0 4px;\"><b>WhatsApp:</b> " + escHtml(telBonito) + "</p>"
+    + "<p style=\"margin:0 0 12px;\"><b>Dirección:</b> " + escHtml(d.direccion) + "</p>"
+    + (d.fuera ? '<p style="margin:0 0 12px;color:#92400E;">⚠️ Más de 149 m²: revisar el costeo.</p>' : "")
+    + '<p style="margin:0 0 12px;color:#5B6672;font-size:13px;">' + (d.leadPrevio ? "Ya estaba en Leads HOME (se actualizó su lead)." : "Lead nuevo en Leads HOME.") + "</p>"
+    + '<a href="https://wa.me/52' + d.tel + '" style="display:inline-block;background:#1DA851;color:#fff;text-decoration:none;font-weight:bold;padding:11px 16px;border-radius:10px;margin:0 8px 8px 0;">Escribirle por WhatsApp</a>'
+    + '<a href="' + enlace + '" style="display:inline-block;background:#0B1F3A;color:#fff;text-decoration:none;font-weight:bold;padding:11px 16px;border-radius:10px;margin:0 0 8px;">Ver su cotización</a>'
+    + "</div></div>";
+  if (para.length && usuario) {
+    if (process.env.AVISO_PRUEBA_DIR) {
+      tareas.push(Promise.resolve().then(() => { require("fs").writeFileSync(require("path").join(process.env.AVISO_PRUEBA_DIR, "correo-" + d.cot.folio + ".json"), JSON.stringify({ de: usuario, para, asunto, texto, html })); resultado.correo = "ok"; }));
+    } else {
+      const t = correoTransporte();
+      if (t) tareas.push(t.sendMail({ from: '"HOME by ROMSA · Cotizador web" <' + usuario + ">", to: para.join(", "), subject: asunto, text: texto, html })
+        .then(() => { resultado.correo = "ok"; }).catch((e) => { resultado.correo = "error: " + e.message; _transporte = null; }));
+    }
+  }
+
+  // WhatsApp (CallMeBot)
+  const apikey = secreto(CALLMEBOT_APIKEY);
+  const wa = String(conf.whatsapp || AVISO_WA_DEFAULT).replace(/\D/g, "").slice(-10);
+  if (apikey && wa.length === 10) {
+    // México: se prueba +52 y, si CallMeBot no lo acepta, +521 (formato anterior de WhatsApp)
+    const url = (pre) => "https://api.callmebot.com/whatsapp.php?phone=%2B" + pre + wa + "&text=" + encodeURIComponent(texto) + "&apikey=" + encodeURIComponent(apikey);
+    const enviar = (pre) => fetch(url(pre), { signal: AbortSignal.timeout(3800) }).then(async (r) => {
+      const cuerpo = (await r.text()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+      return { ok: r.ok && /queued|sent|enviad/i.test(cuerpo), cuerpo: r.status + ": " + cuerpo.slice(0, 120) };
+    });
+    if (process.env.AVISO_PRUEBA_DIR) {
+      tareas.push(Promise.resolve().then(() => { require("fs").writeFileSync(require("path").join(process.env.AVISO_PRUEBA_DIR, "whatsapp-" + d.cot.folio + ".json"), JSON.stringify({ wa, texto })); resultado.whatsapp = "ok"; }));
+    } else {
+      tareas.push(enviar("52").then((r) => (r.ok ? r : enviar("521"))).then((r) => { resultado.whatsapp = r.ok ? "ok" : "error " + r.cuerpo; })
+        .catch((e) => { resultado.whatsapp = "error: " + e.message; }));
+    }
+  }
+  await Promise.all(tareas);
+  await db().collection("cotizador_web").doc(d.codigo).set({ aviso: Object.assign({ ts: Date.now() }, resultado) }, { merge: true }).catch(() => {});
+  if (Object.values(resultado).some((v) => v !== "ok")) logger.warn("[Aviso] Resultado:", resultado);
+  return resultado;
 }
 
 // ── PDF armado aquí con las hojas (JPEG) que genera la página ──

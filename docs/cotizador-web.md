@@ -13,9 +13,9 @@ En **Cotizaciones → 🏠 Cotización automática → 🌐 Cotizador web — p�
   `HOMEbyROMSA-Cotiza/` lleva a `/cotiza/` y trae la vista previa para WhatsApp.
   `404.html` también acepta `homebyromsa-cotiza` en minúsculas. Sirve para
   WhatsApp, Messenger, Instagram, etc.
-- **Elegir el WhatsApp que recibe a los clientes** ("Quiero continuar" y
-  "Tengo una pregunta" de las cotizaciones web). Por default es el de HOME,
-  686 175 4812.
+- **Elegir el WhatsApp que recibe a los clientes** ("Apartar mi fecha",
+  "Tengo una pregunta" y los de menos de 10 m²). Por default es 686 351 3988.
+- **Copiar el mensaje sugerido** para mandar el enlace a quien pide información.
 - **Prender o apagar la agenda de visita técnica.** Viene apagada.
   - Apagada: el botón "Quiero continuar" abre WhatsApp directo con un asesor.
   - Prendida: el cliente elige día y horario, o que lo contacten.
@@ -43,6 +43,47 @@ Sin configuración guardada, la página usa la de fábrica:
 - agenda apagada;
 - "Solo brillo" sin fotos;
 - las otras 3 opciones con sus antes / después.
+
+## Guardar cambios
+
+En 🌐 Cotizador web y en 📸 Antes / Después nada se guarda hasta tocar
+**💾 Guardar cambios**. La barra de abajo avisa "⚠️ Tienes cambios sin guardar".
+Las fotos subidas se guardan al momento en la biblioteca, pero se asignan a la
+opción o al par hasta que se guardan los cambios.
+
+## Menos de 10 m²
+
+No se cotiza en automático. La página muestra "Para áreas menores a 10 m² te
+cotizamos directo por WhatsApp", con un botón al WhatsApp que recibe a los
+clientes. La función también rechaza menos de 10 m².
+
+## Avisos de cotización nueva (correo + WhatsApp)
+
+Cada cotización web manda un aviso con folio, cliente, WhatsApp, dirección,
+sistema, m² y total, y botones para escribirle al cliente y para ver su
+cotización. El aviso espera como máximo 4 s. El resultado queda en
+`cotizador_web/{código}.aviso` ("ok" o el error).
+
+- **Correo**: sale por Gmail (smtp.gmail.com) con una *contraseña de
+  aplicación*. Los secretos son `AVISO_CORREO_USUARIO` (la cuenta) y
+  `AVISO_CORREO_CLAVE` (la contraseña de aplicación).
+- **WhatsApp**: sale por CallMeBot, un servicio gratis pero no oficial. La
+  llave se saca desde el WhatsApp que recibe los avisos y va en el secreto
+  `CALLMEBOT_APIKEY`.
+- Un secreto con `-` apaga ese canal.
+- Los destinatarios se cambian en el CRM y se guardan en
+  `crm_config/cotizador_avisos`, que no es público. Si no hay correos, el aviso
+  llega a la misma cuenta que lo manda. El WhatsApp por default es 686 351 3988.
+
+Para dar de alta los secretos (una sola vez, en la carpeta del repo):
+
+```
+firebase functions:secrets:set AVISO_CORREO_USUARIO --project romsa-industrial
+firebase functions:secrets:set AVISO_CORREO_CLAVE --project romsa-industrial
+firebase functions:secrets:set CALLMEBOT_APIKEY --project romsa-industrial
+```
+
+Después se vuelven a desplegar las funciones.
 
 ## Cómo funciona
 

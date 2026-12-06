@@ -244,10 +244,12 @@ async function entrar(p, email){
     // Administración: título y foto de antes de un par
     await p.evaluate(() => { document.getElementById('ca-ad-admin').open = true; }); await p.waitForTimeout(600);
     await p.fill('#ca-ad-pares .ca-ad-par[data-par="p1"] .ca-input', 'Andador residencial'); await p.dispatchEvent('#ca-ad-pares .ca-ad-par[data-par="p1"] .ca-input', 'change'); await p.waitForTimeout(600);
-    await p.selectOption('#ca-ad-pares .ca-ad-par[data-par="p3"] .ca-ad-fotos label:nth-child(1) select', 'f03'); await p.waitForTimeout(800);
+    await p.selectOption('#ca-ad-pares .ca-ad-par[data-par="p3"] .ca-ad-fotos label:nth-child(1) select', 'f03'); await p.waitForTimeout(400);
+    await p.click('#ad-guardar'); await p.waitForTimeout(1000);   // "💾 Guardar cambios"
     cfg = await leer('crm_config', 'home_antes_despues');
     ok(cfg.pares.find(x => x.id === 'p1').titulo === 'Andador residencial' && cfg.pares.find(x => x.id === 'p3').antes === 'f03', 'Administración: cambiar título y foto de "antes" se guarda');
-    await p.evaluate(() => { const c = document.querySelectorAll('#ca-ad-pares .ca-ad-par[data-par="p7"] .ca-ad-sis input'); c[1].click(); }); await p.waitForTimeout(800);
+    await p.evaluate(() => { const c = document.querySelectorAll('#ca-ad-pares .ca-ad-par[data-par="p7"] .ca-ad-sis input'); c[1].click(); }); await p.waitForTimeout(400);
+    await p.click('#ad-guardar'); await p.waitForTimeout(1000);
     cfg = await leer('crm_config', 'home_antes_despues');
     ok(!cfg.porSistema[COLOR].includes('p7') && cfg.porSistema[BRILLO].includes('p7'), 'Administración: desmarcar "Fachada" en Color la quita solo de Color');
     // Página del cliente
