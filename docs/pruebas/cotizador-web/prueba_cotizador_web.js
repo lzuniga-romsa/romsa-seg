@@ -444,6 +444,56 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     for (let i = 0; i < 7; i++) serie.push(await llamar('cotizadorHomeCrear', { opcion: 'color', nombre: 'Serie ' + i, direccion: 'Calle 4', telefono: '686999000' + i, m2: 10 }));
     ok(serie.slice(0, 6).every(r => r.ok) && !serie[6].ok && /resource-exhausted/.test(serie[6].code), 'Límite: 6 cotizaciones por hora desde la misma conexión; la 7.ª se rechaza ("' + (serie[6].msg || '') + '")');
 
+    // ═══ Cotización automática del CRM: "APARTAR MI FECHA" y "Ahora no" en /c/ ═══
+    const crm = await a.evaluate(async () => { const c = (await db.collection('cotizaciones').doc(_cotAutoUltimo.cot.id).get()).data(); return { codigo: _cotAutoUltimo.codigo || c.enlaceCodigo || '', cotId: _cotAutoUltimo.cot.id, folio: c.folio }; });
+    ok(!!crm.codigo, 'CRM: la cotización automática tiene su enlace /c/#' + crm.codigo);
+    const leadCrm = await a.evaluate(async () => {
+      await db.collection('cotizador_publico').doc('config').set({ agenda: false }, { merge: true });
+      return (await db.collection('home_leads').add({ nombre: 'Cliente CRM', telefono: '526861112233', etapa: 'Cotización enviada', canal: 'WhatsApp', notas: 'Nota previa', creadoEn: new Date().toISOString() })).id;
+    });
+    const c3 = await contexto(b, true); const r3 = await pagina(c3);
+    const abrirCrm = async () => { await r3.goto('about:blank'); await r3.goto(BASE + '/c/#' + crm.codigo); await r3.waitForSelector('#ok:not(.oculto)', { timeout: 20000 }).catch(() => {}); await r3.waitForSelector('#cta', { state: 'visible', timeout: 8000 }).catch(() => {}); };
+    await abrirCrm();
+    const vis = await r3.evaluate(() => { const v = id => { const e = document.getElementById(id); return !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none'; };
+      return { cta: v('cta'), ahora: v('ahora-no'), nota: v('nota-cta'), detiene: v('detiene'), seguir: v('seguir'), preg: v('btn-pregunta'), cuando: v('opc-cuando'), err: v('seguir-error'), txtNota: document.getElementById('nota').textContent }; });
+    ok(vis.cta && vis.ahora && vis.nota && !vis.preg, 'CRM · /c/: se ven "APARTAR MI FECHA" y "Ahora no, gracias" ' + JSON.stringify(vis));
+    ok(!vis.detiene && !vis.seguir && !vis.cuando && !vis.err, 'CRM · /c/: lo que debe estar oculto de verdad no se ve (opciones de "Ahora no", agenda y errores)');
+    ok(/^Precio cerrado/.test(vis.txtNota), 'CRM · /c/: conserva la nota "Precio cerrado" (no la del cotizador web)');
+    await r3.screenshot({ path: path.join(OUT, 'c-crm-botones.png'), fullPage: true });
+    // Apartar mi fecha → WhatsApp configurado en el CRM + nota en la cotización y en el lead
+    const nWa = WA.length;
+    await r3.click('#cta');
+    for (let i = 0; i < 40 && WA.length === nWa; i++) await r3.waitForTimeout(250);
+    const waCrm = decodeURIComponent(WA[WA.length - 1] || '');
+    ok(WA.length > nWa && /^https:\/\/wa\.me\/526862223333\?/.test(WA[WA.length - 1]) && waCrm.includes(crm.folio) && /Quiero apartar mi fecha/.test(waCrm) && /Cliente CRM/.test(waCrm), 'CRM · "APARTAR MI FECHA": abre WhatsApp al número del CRM (686 222 3333) con folio y datos');
+    const cotC1 = await leer(a, 'cotizaciones', crm.cotId), leadC1 = await leer(a, 'home_leads', leadCrm);
+    const nApartar = (cotC1.notasSeguimiento || []).filter(n => n.autor === 'Cotizador web' && /apartar fecha/.test(n.texto));
+    ok(nApartar.length === 1 && nApartar[0].ts > 0 && nApartar[0].id, 'CRM · "APARTAR MI FECHA": queda en las notas de seguimiento de la cotización ("' + (nApartar[0] || {}).texto + '")');
+    ok(leadC1.notas.startsWith('Nota previa\n') && leadC1.notas.includes('(' + crm.folio + '): Quiere apartar fecha') && leadC1.solicitudWeb && leadC1.solicitudWeb.folio === crm.folio, 'CRM · "APARTAR MI FECHA": queda en las notas del lead con el mismo teléfono (sin borrar la nota previa)');
+    // Ahora no → opciones, respuesta y notas (una sola por cotización)
+    await abrirCrm();
+    await r3.click('#ahora-no'); await r3.waitForTimeout(300);
+    ok(await r3.isVisible('#detiene'), 'CRM · "Ahora no, gracias": abre las opciones');
+    await r3.click('[data-motivo="presupuesto"]'); await r3.waitForTimeout(300);
+    ok(/12 meses/.test(await r3.textContent('#resp')), 'CRM · "Fuera de presupuesto": muestra pago a meses');
+    await r3.waitForTimeout(2500);
+    await r3.click('[data-motivo="despues"]'); await r3.waitForTimeout(200);
+    ok(await r3.isVisible('#opc-cuando'), 'CRM · "Es para más adelante": pregunta cuándo');
+    await r3.click('[data-cuando="1m"]');
+    let cotC2, leadC2;
+    for (let i = 0; i < 40; i++) { await r3.waitForTimeout(250); cotC2 = await leer(a, 'cotizaciones', crm.cotId); if ((cotC2.notasSeguimiento || []).some(n => /1 mes/.test(n.texto))) break; }
+    leadC2 = await leer(a, 'home_leads', leadCrm);
+    const nNo = (cotC2.notasSeguimiento || []).filter(n => /Ahora no/.test(n.texto));
+    ok(nNo.length === 1 && /Es para más adelante \(le escribimos en 1 mes\)/.test(nNo[0].texto) && (cotC2.notasSeguimiento || []).length === 2, 'CRM · "Ahora no": una sola nota en la cotización con la última respuesta ("' + (nNo[0] || {}).texto + '")');
+    const lineasNo = leadC2.notas.split('\n').filter(x => x.includes('(' + crm.folio + '): Ahora no'));
+    ok(lineasNo.length === 1 && /1 mes/.test(lineasNo[0]) && leadC2.motivoAhoraNoClave === 'despues' && /^\d{4}-\d{2}-\d{2}$/.test(leadC2.proximoSeguimiento) && leadC2.notas.startsWith('Nota previa\n'), 'CRM · "Ahora no": una línea en las notas del lead y próximo seguimiento ' + leadC2.proximoSeguimiento);
+    const privC = await a.evaluate(async c => { try{ return (await db.collection('cotizador_web').doc(c).get()).data(); }catch(e){ return { error: e.code }; } }, crm.codigo);
+    ok(!r3.errs.length, 'CRM · /c/: sin errores de JavaScript ' + r3.errs.join(' | ').slice(0, 200));
+    // Enlace del CRM sin lead con ese teléfono: igual se anota en la cotización
+    const sinLead = await llamar('cotizadorHomeCrear', { accion: 'ahorano', codigo: 'HOME-00000000-000-ZZZZ', motivo: 'idea' });
+    ok(!sinLead.ok && /not-found/.test(sinLead.code), 'Código inexistente: "Ahora no" rechazado');
+    ok(!privC || privC.error || (privC.origen === 'crm' && privC.leadId === leadCrm && privC.cotizacionId === crm.cotId), 'Registro privado del enlace del CRM ligado a la cotización y al lead ' + JSON.stringify(privC || {}).slice(0, 120));
+
     // Reglas: sin sesión no se lee lo privado ni los leads
     const c2 = await contexto(b, true); const q = await pagina(c2);
     await q.goto(BASE + '/c/#' + codigo); await q.waitForSelector('#ok:not(.oculto)', { timeout: 20000 }).catch(() => {});

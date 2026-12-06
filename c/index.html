@@ -48,7 +48,7 @@
   .nota{ font-size:12px; color:var(--tx2); text-align:center; line-height:1.5; margin:14px 0 0; }
   .cargando{ text-align:center; color:var(--tx2); font-size:14px; padding:18px 0; }
   .pie{ text-align:center; font-size:11.5px; color:#8993A3; padding:22px 16px 34px; line-height:1.6; }
-  .oculto{ display:none; }
+  .oculto{ display:none !important; }   /* gana a .btn / .btn-cta / .ahora-no */
   .ad{ max-width:860px; margin:22px auto 0; padding:0 12px; }
   .ad-item{ background:#fff; border-radius:16px; box-shadow:0 6px 24px rgba(11,31,58,.10); padding:12px; margin:0 0 14px; }
   .ad-tit{ font-size:14px; font-weight:700; color:var(--navy); margin:2px 2px 10px; }
@@ -239,7 +239,7 @@
   }
   // agenda: la prende o apaga un admin en el CRM (cotizador_publico/config).
   // Apagada, el botón abre directo WhatsApp con un asesor.
-  function continuar(app, d, agenda){
+  function continuar(app, d, agenda, web){
     $("btn-pregunta").classList.add("oculto");
     $("cta").classList.remove("oculto");
     $("cta2").classList.remove("oculto");
@@ -249,7 +249,8 @@
     if(!agenda){
       Array.prototype.forEach.call(document.querySelectorAll(".btn-cta span"), function(s){ s.textContent = "Visita técnica sin costo · te confirmamos por WhatsApp"; });
     }
-    $("nota").textContent = "Precio sujeto a confirmación en visita técnica (reparaciones o preparación especial) · Supervisión profesional durante la obra";
+    // Las del CRM ya traen precio cerrado; las del cotizador web se confirman en la visita
+    if(web) $("nota").textContent = "Precio sujeto a confirmación en visita técnica (reparaciones o preparación especial) · Supervisión profesional durante la obra";
     var tipo = "", franja = "";
     var hoy = new Date(), man = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1), max = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 60);
     $("dia").min = fechaLocal(man); $("dia").max = fechaLocal(max);
@@ -541,16 +542,18 @@
       }
       document.title = "Cotización " + (d.folio || "") + " · HOME by ROMSA";
       wa("Hola, tengo una pregunta sobre mi cotización " + (d.folio || "") + ".");
-      if(!web){ mostrar("ok"); return; }
-      // Agenda y WhatsApp que recibe a los clientes (se cambian en el CRM)
+      // Enlaces viejos sin cotización ligada: solo PDF y "Tengo una pregunta"
+      if(!web && !d.cotizacionId){ mostrar("ok"); return; }
+      // Agenda y WhatsApp que recibe a los clientes (se cambian en el CRM);
+      // también para las cotizaciones automáticas generadas desde el CRM
       var conf = app.firestore().collection("cotizador_publico").doc("config").get()
         .then(function(s){ return s.exists ? (s.data() || {}) : {}; }).catch(function(){ return {}; });
       Promise.race([conf, new Promise(function(r){ setTimeout(function(){ r({}); }, 5000); })]).then(function(c){
-        // Cotizaciones web: WhatsApp elegido en el CRM; por default 686 351 3988
+        // WhatsApp elegido en el CRM; por default 686 351 3988
         var tel = String(c.whatsapp || "").replace(/\D/g, "");
         TEL_HOME = "52" + (tel.length === 10 ? tel : "6863513988");
         wa("Hola, tengo una pregunta sobre mi cotización " + (d.folio || "") + ".");
-        continuar(app, d, !!c.agenda);
+        continuar(app, d, !!c.agenda, web);
         mostrar("ok");
       });
     }).catch(error);

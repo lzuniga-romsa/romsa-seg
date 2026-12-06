@@ -93,8 +93,27 @@ Debajo de "Apartar mi fecha" en `/c/` aparece "Ahora no, gracias". Abre
 revisa en Leads HOME. Hay una sola línea de "Ahora no" por cotización; si el
 cliente cambia de opción, se reemplaza.
 
+También queda en **Notas de seguimiento** de la cotización (autor
+"Cotizador web"), una sola nota de "Ahora no" por cotización.
+
 Avisos por correo y WhatsApp: solo de **cotización web nueva** y de
 **prospecto de menos de 10 m²**.
+
+### Cotizaciones automáticas hechas en el CRM
+
+Sus enlaces `/c/` también tienen **APARTAR MI FECHA** y **Ahora no,
+gracias** (los enlaces viejos sin cotización ligada solo tienen el PDF y
+"Tengo una pregunta"):
+
+- El WhatsApp es el mismo que se elige en el CRM para el cotizador web
+  (por default 686 351 3988), y la agenda también se prende o apaga ahí.
+- La nota de abajo sigue diciendo "Precio cerrado".
+- La respuesta se anota en las notas de seguimiento de la cotización y en
+  las notas del lead: el que tiene ligada esa cotización o, si no hay, uno
+  abierto con el mismo teléfono. Si no hay lead, solo queda en la cotización.
+- La primera respuesta crea `cotizador_web/{código}` con `origen: "crm"`
+  (contadores, cotización y lead). Ese registro no tiene token, así que no
+  sirve para subir PDF.
 
 | Respuesta | Lo que ve el cliente | Próximo seguimiento |
 |---|---|---|
