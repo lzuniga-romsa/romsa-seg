@@ -18938,7 +18938,10 @@ function _cotAutoMensajeWa(){
   const u = _cotAutoUltimo;
   if(!u) return "";
   const total = _cotTotalesDe(u.cot.partidas, true).total;
-  const enlace = u.enlace || u.url;
+  // Solo el enlace con el dominio (romsaindustrial-obras.com/c/#…). Nunca la
+  // dirección de Firebase Storage: si no hay enlace corto, el mensaje va sin
+  // enlace y el PDF se manda con "Compartir PDF".
+  const enlace = u.enlace || "";
   // Texto definido por HOME (sin total ni IVA en el mensaje)
   return "Hola " + u.d.nombre + ", te compartimos tu cotización " + u.cot.folio + " de HOME by ROMSA:\n"
     + _recetaDe(u.d.sistema).cot.titulo + " · " + u.d.m2 + " m²"
@@ -18949,7 +18952,7 @@ function _cotAutoMensajeWa(){
 // Documento enlaces_cotizacion/{código} (solo lo necesario para la página
 // pública /c/: PDF, folio, concepto, m², total y nombre). Los clientes lo leen
 // sin sesión por la regla de Firestore; si esa regla todavía no está
-// publicada, se manda el enlace largo de Storage (nunca un enlace roto).
+// publicada, el mensaje va sin enlace (nunca la dirección de Storage).
 const COT_ENLACE_DOMINIO = "https://romsaindustrial-obras.com";
 function _cotAutoCodigo(){
   const abc = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";   // sin 0/O ni 1/I/L
@@ -18998,7 +19001,7 @@ async function _cotAutoCrearEnlace(cot, d, url){
     creadoPor: (currentUserProfile && currentUserProfile.email) || (currentUser && currentUser.email) || ""
   });
   if(!(await _cotEnlacePublicoOk(codigo))){
-    _cotAutoUltimo.avisoEnlace = "El enlace corto todavía no se puede abrir sin sesión (falta publicar las reglas de Firestore); se manda el enlace largo.";
+    _cotAutoUltimo.avisoEnlace = "El enlace corto todavía no se puede abrir sin sesión (falta publicar las reglas de Firestore).";
     return "";
   }
   const enlace = _cotEnlaceBase() + "/c/#" + codigo;
@@ -19018,10 +19021,10 @@ function _cotAutoRenderResultado(){
     + '<div class="ca-res-total">$' + fmtPeso(total) + '</div>'
     + '<div class="ca-nota" style="margin-top:0;">' + escapeHtml(u.d.nombre) + ' · ' + u.d.m2 + ' m² · IVA incluido</div>'
     + '<label class="ca-campo" style="margin-top:12px;"><span class="ca-label">WhatsApp del cliente</span><input id="ca-res-tel" class="ca-input" type="tel" inputmode="tel" value="' + escapeHtml(u.d.tel) + '" placeholder="686 123 4567" oninput="_cotAutoActualizarWa()"></label>'
-    + '<a id="ca-res-wa" class="ca-res-btn ca-res-wa' + (wa ? '' : ' ca-off') + '" href="' + (wa || '#') + '" target="_blank" rel="noopener">📲 Enviar por WhatsApp' + (u.url ? '' : ' (sin enlace)') + '</a>'
+    + '<a id="ca-res-wa" class="ca-res-btn ca-res-wa' + (wa ? '' : ' ca-off') + '" href="' + (wa || '#') + '" target="_blank" rel="noopener">📲 Enviar por WhatsApp' + (u.enlace ? '' : ' (sin enlace)') + '</a>'
     + (u.url ? '' : '<div class="ca-aviso">No se pudo subir el PDF para mandarlo como enlace (' + escapeHtml(String(u.errorSubida || "")) + '). Usa <strong>Compartir PDF</strong> para mandarlo como archivo.</div>')
     + (u.enlace ? '<div class="ca-nota">Enlace para el cliente: <a href="' + escapeHtml(u.enlace) + '" target="_blank" rel="noopener">' + escapeHtml(u.enlace.replace(/^https?:\/\//, "")) + '</a></div>' : '')
-    + (u.url && !u.enlace && u.avisoEnlace ? '<div class="ca-aviso">' + escapeHtml(u.avisoEnlace) + '</div>' : '')
+    + (u.url && !u.enlace ? '<div class="ca-aviso">' + escapeHtml(u.avisoEnlace || "No se pudo crear el enlace para el cliente.") + ' El mensaje de WhatsApp va sin enlace: manda el PDF con <strong>Compartir PDF</strong>.</div>' : '')
     + '<button type="button" class="ca-res-btn ca-res-share" onclick="cotAutoCompartir()">📤 Compartir PDF</button>'
     + '<div class="ca-res-fila">'
       + '<button type="button" class="ca-res-btn ca-res-sec" onclick="cotAutoDescargar()">⬇️ Descargar</button>'

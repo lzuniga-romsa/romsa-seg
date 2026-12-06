@@ -408,8 +408,13 @@
       var u = URL.createObjectURL(f), a = document.createElement("a");
       a.href = u; a.download = f.name; document.body.appendChild(a); a.click();
       setTimeout(function(){ URL.revokeObjectURL(u); a.remove(); }, 60000);
-    }).catch(function(){ location.href = PDF.url; })
-      .then(function(){ btn.textContent = antes; });
+      btn.textContent = /No se pudo/.test(antes) ? "⬇️ Descargar PDF" : antes;
+    }).catch(function(e){
+      // Sin respaldo a la dirección de Firebase: se avisa y se puede reintentar
+      console.warn("[PDF]", e);
+      PDF.archivo = null;
+      btn.textContent = "⚠️ No se pudo descargar. Toca para intentar de nuevo";
+    });
   }
   $("pdf").addEventListener("click", descargarPdf);
   $("pdf2").addEventListener("click", descargarPdf);

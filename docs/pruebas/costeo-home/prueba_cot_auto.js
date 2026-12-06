@@ -112,7 +112,7 @@ async function entrar(p, email){
   const descarga = await p.evaluate(async u => { const r = await fetch(u); const bl = await r.blob(); return { st: r.status, tipo: bl.type, size: bl.size }; }, res.u.url);
   ok(descarga.st === 200 && descarga.size === res.u.size && descarga.size > 20000, 'El enlace descarga el PDF (' + descarga.size + ' bytes)');
   const wa = decodeURIComponent(res.wa);
-  ok(res.wa.startsWith('https://wa.me/526861234567?text=') && wa.includes(cot.folio) && wa.includes('Ana Ruiz') && wa.includes(await p.evaluate(() => _cotAutoUltimo.enlace || _cotAutoUltimo.url)) && !/IVA incluido|Total:/.test(wa), 'Botón WhatsApp: número 52 686 123 4567 con mensaje, folio, total y enlace');
+  ok(res.wa.startsWith('https://wa.me/526861234567?text=') && wa.includes(cot.folio) && wa.includes('Ana Ruiz') && wa.includes(await p.evaluate(() => _cotAutoUltimo.enlace || '')) && !/firebasestorage|:9199\//.test(wa) && !/IVA incluido|Total:/.test(wa), 'Botón WhatsApp: número 52 686 123 4567 con mensaje, folio y enlace del dominio (nunca la dirección de Firebase)');
   await p.fill('#ca-res-tel', '6869998877'); await p.waitForTimeout(100);
   ok((await p.evaluate(() => document.getElementById('ca-res-wa').href)).startsWith('https://wa.me/526869998877?'), 'Cambiar el número en el resultado actualiza el botón de WhatsApp');
   await p.screenshot({ path: path.join(OUT, 'cot-auto-resultado.png'), fullPage: false });
@@ -155,7 +155,7 @@ async function entrar(p, email){
   const meta = await p.evaluate(async () => { const r = storage.ref().child((await db.collection('cotizaciones').doc(_cotAutoUltimo.cot.id).get({ source: 'server' })).data().pdfRuta); const m = await r.getMetadata(); return { ruta: m.fullPath, disp: m.contentDisposition }; });
   ok(/^cotizaciones_pdf\/[\w-]+\/cotizacion-HOME-\d{8}-\d{3}\.pdf$/.test(meta.ruta) && decodeURIComponent(meta.disp.split("''")[1] || '') === 'Cotización ' + cot.folio + ' - Ana Ruiz.pdf', 'PDF en Storage: ruta sin acentos y nombre de descarga con acentos ("' + decodeURIComponent(meta.disp.split("''")[1] || '') + '")');
   if (SIN_REGLA) {
-    ok(!enl.enlace && /enlace largo/.test(enl.aviso) && enl.msg.includes(res.u.url) && /enlace largo/.test(enl.txt), 'Sin la regla publicada: se manda el enlace largo y se avisa (nunca un enlace roto)');
+    ok(!enl.enlace && !enl.msg.includes(res.u.url) && !/firebasestorage|:9199\//.test(enl.msg) && /va sin enlace/.test(enl.txt) && /Compartir PDF/.test(enl.txt), 'Sin la regla publicada: el mensaje va sin enlace (nunca la dirección de Firebase) y avisa usar "Compartir PDF"');
   } else {
     const m = enl.enlace.match(/^https:\/\/romsaindustrial-obras\.com\/c\/#((HOME-\d{8}-\d{3})-[2-9A-HJ-NP-Z]{4})$/);
     ok(!!m && m[2] === cot.folio, 'Enlace con el folio + 4 caracteres al azar: ' + enl.enlace);
