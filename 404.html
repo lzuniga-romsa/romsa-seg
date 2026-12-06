@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Página no encontrada · HOME by ROMSA</title>
+<script>
+// El enlace del cotizador escrito con otras mayúsculas o minúsculas
+// (homebyromsa-cotiza, HOMEBYROMSA-COTIZA…) también lleva al cotizador.
+(function(){
+  var p = location.pathname.replace(/\/+$/, "").toLowerCase();
+  if(p === "/homebyromsa-cotiza" || p === "/homebyromsa" || p === "/cotizar" || p === "/home-cotiza") location.replace("/cotiza/");
+})();
+</script>
+<style>body{margin:0;background:#F3F6FA;color:#1B2430;font-family:-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:20px;box-sizing:border-box;}h1{font-size:20px;color:#0B1F3A;}a{display:inline-block;margin-top:10px;background:#0B1F3A;color:#fff;text-decoration:none;font-weight:700;padding:14px 20px;border-radius:12px;}</style>
+</head>
+<body>
+<div>
+  <h1>No encontramos esta página</h1>
+  <p>Revisa que el enlace esté completo.</p>
+  <a href="/cotiza/">Cotiza tu piso con HOME by ROMSA</a>
+</div>
+</body>
+</html>

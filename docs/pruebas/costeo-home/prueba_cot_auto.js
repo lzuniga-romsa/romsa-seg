@@ -68,16 +68,16 @@ async function entrar(p, email){
   // ═══ Cálculo ═══
   await llenar(BRILLO, 68, 'no', 'baja');
   let n = await nums();
-  ok(n.costo === 15916 && n.precio === 28244.8 && n.util === 12328.8 && n.m2 === 415.36 && n.n === 5, 'Brillo 68 m², sin reparaciones, preparación baja: igual a tu costeo (costo $15,916 · precio $28,244.80 · $415.36/m² sin IVA)');
+  ok(n.costo === 15916 && n.precio === 27851.2 && n.util === 11935.2 && n.m2 === 409.58 && n.n === 5, 'Brillo 68 m², sin reparaciones, preparación baja: igual a tu costeo (costo $15,916 · precio $27,851.20 · $409.58/m² sin IVA)');
   const prev = await p.evaluate(() => document.getElementById('ca-preview').textContent);
-  ok(n.m2Cli === 448.59 && Math.abs(n.total - 30504.12) < 0.01 && /448\.59/.test(prev) && /30,504\.12/.test(prev) && /12,328\.80/.test(prev), 'Vista previa: $448.59/m² con IVA, total cliente $30,504.12, utilidad $12,328.80');
+  ok(n.m2Cli === 442.35 && Math.abs(n.total - 30079.8) < 0.01 && /442\.35/.test(prev) && /30,079\.80/.test(prev) && /11,935\.20/.test(prev), 'Vista previa: $442.35/m² con IVA, total cliente $30,079.80, utilidad $11,935.20');
   await p.screenshot({ path: path.join(OUT, (ESC ? 'esc-' : '') + 'cot-auto-formulario.png'), fullPage: true });
   await p.click('#ca-prep .ca-op[data-v="moderada"]'); n = await nums();
-  ok(n.costo === 15916 && n.precio === 28244.8, 'Preparación moderada: sin cambios');
+  ok(n.costo === 15916 && n.precio === 27851.2, 'Preparación moderada: sin cambios');
   await p.click('#ca-rep .ca-op[data-v="1"]'); n = await nums();
-  ok(n.costo === 16516 && n.precio === 28844.8 && n.rs.cantidad === 1 && n.rs.costoUnit === 600 && n.rs.precioUnit === 600 && n.mo.costoUnit === 135 && n.mo.precioUnit === 270, '1 saco de Rapid Set: +$600 al costo y al precio; MO sigue $135 / $270');
+  ok(n.costo === 16516 && n.precio === 28451.2 && n.rs.cantidad === 1 && n.rs.costoUnit === 600 && n.rs.precioUnit === 600 && n.mo.costoUnit === 135 && n.mo.precioUnit === 270, '1 saco de Rapid Set: +$600 al costo y al precio; MO sigue $135 / $270');
   await p.click('#ca-rep .ca-op[data-v="2"]'); n = await nums();
-  ok(n.rs.cantidad === 2 && n.mo.costoUnit === 150 && n.mo.precioUnit === 285 && n.costo === 15916 + 1200 + 68 * 15 && n.precio === 28244.8 + 1200 + 68 * 15, '2 sacos: +$1,200 y MO $150 / $285 por m² (costo $' + n.costo + ', precio $' + n.precio + ')');
+  ok(n.rs.cantidad === 2 && n.mo.costoUnit === 150 && n.mo.precioUnit === 285 && n.costo === 15916 + 1200 + 68 * 15 && n.precio === 27851.2 + 1200 + 68 * 15, '2 sacos: +$1,200 y MO $150 / $285 por m² (costo $' + n.costo + ', precio $' + n.precio + ')');
   await p.click('#ca-prep .ca-op[data-v="detallada"]'); const n2 = await nums();
   ok(n2.costo === n.costo && n2.precio === n.precio && n2.mo.costoUnit === 150, '2 sacos + preparación muy detallada: la MO se queda en $150 / $285 (no se suma)');
   await p.click('#ca-rep .ca-op[data-v="no"]'); n = await nums();
@@ -274,7 +274,7 @@ async function entrar(p, email){
     const nn = await nums();
     const easyN = nn.s ? null : null;
     const lin = await p.evaluate(() => _cotAutoNumeros(_cotAutoDatos()).s.partidas.map(x => x.descripcion + '|' + x.cantidad + '|' + x.costoUnit + '|' + x.precioUnit));
-    ok(nn.costo === 15916 && nn.precio === 28244.8 && nn.m2 === 415.36 && lin.some(l => l.startsWith('EASY CLEAR GALON|3|1204|2167.2')) && lin.some(l => /POLIURETANO 2 MANOS - PISO ESTAMPADO\|68\|135\|270/.test(l)), sis + ': misma receta que piso estampado con Easy Clear (68 m² → costo $15,916, precio $28,244.80)');
+    ok(nn.costo === 15916 && nn.precio === 27851.2 && nn.m2 === 409.58 && lin.some(l => l.startsWith('EASY CLEAR GALON|3|1204|2046.8')) && lin.some(l => /POLIURETANO 2 MANOS - PISO ESTAMPADO\|68\|135\|270/.test(l)), sis + ': misma receta que piso estampado con Easy Clear (68 m² → costo $15,916, precio $27,851.20)');
     await p.click('#ca-rep .ca-op[data-v="2"]'); await p.click('#ca-prep .ca-op[data-v="detallada"]');
     const n3 = await nums();
     ok(n3.rs && n3.rs.cantidad === 2 && n3.mo.costoUnit === 150 && n3.mo.precioUnit === 285, sis + ': las 2 preguntas aplican igual (Rapid Set y MO $150 / $285)');

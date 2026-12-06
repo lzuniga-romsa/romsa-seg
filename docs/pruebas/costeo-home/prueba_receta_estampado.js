@@ -51,23 +51,23 @@ const BRILLO = 'Renovación de piso estampado - Brillo', COLOR = 'Renovación de
   ok(ls.length === 5 && ls.map(x => x.rol).join() === 'mo,easy,diluyente,consumibles,supervisor', 'Brillo 68 m²: se cargan solos los 5 elementos, en orden');
   const mo = rol(ls, 'mo'), easy = rol(ls, 'easy'), dil = rol(ls, 'diluyente'), con = rol(ls, 'consumibles'), sup = rol(ls, 'supervisor');
   ok(mo.t === 'mo' && mo.d === 'POLIURETANO 2 MANOS - PISO ESTAMPADO' && mo.q === 68 && mo.c === 135 && mo.u === 100 && mo.pu === 270 && mo.cat === 'mo_pol2', 'MO: 68 × $135, 100% → $270 aunque el catálogo diga $160 (ligada al catálogo por nombre)');
-  ok(easy.t === 'material' && easy.d === 'EASY CLEAR GALON' && easy.q === 3 && easy.c === 1204 && easy.u === 80 && easy.pu === 2167.2 && easy.cat === 'mat_easy_clear', 'Easy Clear: 3 galones × $1,204, 80% → $2,167.20');
-  ok(dil.d === 'DILUYENTE ESTANDAR GALON' && dil.q === 1 && dil.c === 324 && dil.u === 80 && dil.pu === 583.2 && dil.custom, 'Diluyente: 1 galón × $324, 80% → $583.20 (no está en el catálogo: CUSTOM, se puede guardar)');
+  ok(easy.t === 'material' && easy.d === 'EASY CLEAR GALON' && easy.q === 3 && easy.c === 1204 && easy.u === 70 && easy.pu === 2046.8 && easy.cat === 'mat_easy_clear', 'Easy Clear: 3 galones × $1,204, 70% (41–80 m²) → $2,046.80');
+  ok(dil.d === 'DILUYENTE ESTANDAR GALON' && dil.q === 1 && dil.c === 324 && dil.u === 70 && dil.pu === 550.8 && dil.custom, 'Diluyente: 1 galón × $324, 70% → $550.80 (no está en el catálogo: CUSTOM, se puede guardar)');
   ok(con.t === 'indirecto' && con.q === 1 && con.c === 800 && con.pu === 800 && sup.d === 'Supervisor de obra' && sup.q === 2 && sup.c === 1000 && sup.pu === 1000, 'Consumibles $800 y supervisor 2 × $1,000, al costo');
-  ok(t.costo === 15916 && t.precio === 28244.8 && t.util === 12328.8, 'Totales iguales a tu captura: costo $15,916 · precio $28,244.80 · utilidad $12,328.80 (' + JSON.stringify(t) + ')');
+  ok(t.costo === 15916 && t.precio === 27851.2 && t.util === 11935.2, 'Totales con la tabla nueva: costo $15,916 · precio $27,851.20 · utilidad $11,935.20 (' + JSON.stringify(t) + ')');
   await p.locator('#ce-sistemas-wrap .cos-sistema').first().screenshot({ path: path.join(__dirname, 'capturas/receta-brillo-68m2.png') }).catch(e => console.log('captura', e.message));
   const ui = await p.evaluate(() => ({ html: document.getElementById('ce-sistemas-wrap').textContent, precio: document.querySelector('input[data-sidx="0"][data-pidx="1"][data-campo="precioUnit"]').value }));
-  ok(/415\.36/.test(ui.html) && (ui.html.match(/RECETA/g) || []).length === 5, 'Precio por m² $415.36; las 5 líneas marcadas "RECETA"');
-  ok(ui.precio === '2167.2', 'El precio unitario se ve "2167.2" (antes "2167.2000000…")');
+  ok(/409\.58/.test(ui.html) && (ui.html.match(/RECETA/g) || []).length === 5, 'Precio por m² $409.58; las 5 líneas marcadas "RECETA"');
+  ok(ui.precio === '2046.8', 'El precio unitario se ve "2046.8" (sin decimales de más)');
   // Volver a elegir: sin duplicados
   await p.evaluate(() => onSistemaNombreSelect(0, 'Renovación de piso estampado - Brillo'));
   ok((await lineas()).length === 5, 'Volver a elegir Brillo: sin duplicados');
 
   // ═══ Tramos ═══
   const casos = [
-    [20, { easyQ: 1, mat: 100, con: 500, sup: 1 }], [25, { easyQ: 1, mat: 100, con: 500, sup: 1 }], [26, { easyQ: 2, mat: 100, con: 500, sup: 1 }],
-    [30, { easyQ: 2, mat: 100, con: 500, sup: 1 }], [31, { easyQ: 2, mat: 80, con: 800, sup: 2 }], [60, { easyQ: 3, mat: 80, con: 800, sup: 2 }],
-    [61, { easyQ: 3, mat: 80, con: 800, sup: 2 }], [120, { easyQ: 5, mat: 80, con: 800, sup: 2 }]
+    [1, { easyQ: 1, mat: 100, con: 500, sup: 1 }], [19, { easyQ: 1, mat: 100, con: 500, sup: 1 }], [20, { easyQ: 1, mat: 80, con: 800, sup: 2 }],
+    [26, { easyQ: 2, mat: 80, con: 800, sup: 2 }], [40, { easyQ: 2, mat: 80, con: 800, sup: 2 }], [41, { easyQ: 2, mat: 70, con: 800, sup: 2 }],
+    [80, { easyQ: 4, mat: 70, con: 800, sup: 2 }], [81, { easyQ: 4, mat: 50, con: 1000, sup: 3 }], [149, { easyQ: 6, mat: 50, con: 1000, sup: 3 }]
   ];
   for (const [m2, e] of casos) {
     await p.evaluate(m2 => updSistema(0, 'cantidad', m2), m2);
@@ -80,15 +80,15 @@ const BRILLO = 'Renovación de piso estampado - Brillo', COLOR = 'Renovación de
   await p.evaluate(() => updSistema(0, 'cantidad', 150));
   ls = await lineas();
   const nota = await p.evaluate(() => document.getElementById('ce-sistemas-wrap').textContent);
-  ok(rol(ls, 'easy').q === 6 && rol(ls, 'easy').u === 80 && rol(ls, 'consumibles').c === 800 && rol(ls, 'supervisor').q === 2 && /fuera de los rangos de la receta/.test(nota), '150 m²: valores de 61–120 + aviso de fuera de rango en el sistema');
+  ok(rol(ls, 'easy').q === 6 && rol(ls, 'easy').u === 50 && rol(ls, 'consumibles').c === 1000 && rol(ls, 'supervisor').q === 3 && /fuera de los rangos de la receta/.test(nota) && /81–149/.test(nota), '150 m²: valores de 81–149 + aviso de fuera de rango en el sistema');
 
   // ═══ Ediciones ═══
   await p.evaluate(() => updSistema(0, 'cantidad', 68));
   // Precio del Easy editado a mano (+50%): al cambiar m² se queda el precio, la cantidad sí sigue
   await p.evaluate(() => { const s = _ceCosteo.sistemas[0]; const i = s.partidas.findIndex(x => x.autoReceta && x.autoReceta.rol === 'easy'); onUtilChange(0, i, 50); });
-  await p.evaluate(() => updSistema(0, 'cantidad', 20));
+  await p.evaluate(() => updSistema(0, 'cantidad', 10));
   ls = await lineas();
-  ok(rol(ls, 'easy').u === 50 && rol(ls, 'easy').q === 1 && rol(ls, 'diluyente').u === 100, 'Easy con % editado (50%): al pasar a 20 m² conserva su 50%, la cantidad baja a 1 y el diluyente sí pasa a 100%');
+  ok(rol(ls, 'easy').u === 50 && rol(ls, 'easy').q === 1 && rol(ls, 'diluyente').u === 100, 'Easy con % editado (50%): al pasar a 10 m² conserva su 50%, la cantidad baja a 1 y el diluyente sí pasa a 100%');
   // Cantidad del supervisor editada: se queda
   await p.evaluate(() => { const s = _ceCosteo.sistemas[0]; const i = s.partidas.findIndex(x => x.autoReceta && x.autoReceta.rol === 'supervisor'); updPartida(0, i, 'cantidad', 3); });
   await p.evaluate(() => updSistema(0, 'cantidad', 45));
@@ -100,7 +100,7 @@ const BRILLO = 'Renovación de piso estampado - Brillo', COLOR = 'Renovación de
   const ds = ls.map(x => x.d);
   ok(ls.length === 6 && ds.includes('Easy Color Galón') && ds.includes('EASY CLEAR GALON') && ds.filter(d => d === 'Supervisor de obra').length === 1 && ds.filter(d => /POLIURETANO/.test(d)).length === 1,
     'Brillo → Color: entra Easy Color; el Easy Clear editado se queda (para que lo quites si quieres); supervisor editado y MO no se duplican');
-  ok(rol(ls.filter(x => x.d === 'Easy Color Galón'), 'easy').q === 2 && rol(ls.filter(x => x.d === 'Easy Color Galón'), 'easy').u === 80, 'Easy Color con los valores del tramo (45 m² → 2 galones, 80%)');
+  ok(rol(ls.filter(x => x.d === 'Easy Color Galón'), 'easy').q === 2 && rol(ls.filter(x => x.d === 'Easy Color Galón'), 'easy').u === 70, 'Easy Color con los valores del tramo (45 m² → 2 galones, 70%)');
   // Recargar la receta desde "⚡ Kit / plantilla"
   await p.evaluate(() => abrirKitsYPlantillas(0));
   ok(await p.evaluate(() => /Volver a cargar los 5 elementos/.test(document.querySelector('.cos-modal-ov').textContent)), '"⚡ Kit / plantilla" ofrece volver a cargar los 5 elementos');
@@ -121,29 +121,29 @@ const BRILLO = 'Renovación de piso estampado - Brillo', COLOR = 'Renovación de
   await p.evaluate(() => guardarCosteoActual()); await p.waitForTimeout(2000);
   const cid = await p.evaluate(() => _ceCosteo.id);
   const guardado = await p.evaluate(async id => (await db.collection('costeos').doc(id).get({ source: 'server' })).data(), cid);
-  ok(guardado.sistemas[0].partidas.length === 5 && Math.abs(guardado.costoTotal - 15916) < 0.01 && Math.abs(guardado.precioTotal - 28244.8) < 0.01, 'Costeo Color guardado: 5 líneas, costo $15,916, precio $28,244.80');
-  // Simula un costeo guardado con otra regla (Easy al 70%) y lo abre: no cambia
+  ok(guardado.sistemas[0].partidas.length === 5 && Math.abs(guardado.costoTotal - 15916) < 0.01 && Math.abs(guardado.precioTotal - 27851.2) < 0.01, 'Costeo Color guardado: 5 líneas, costo $15,916, precio $27,851.20');
+  // Simula un costeo guardado con otra regla (Easy al 60%) y lo abre: no cambia
   await p.evaluate(async id => {
     const ref = db.collection('costeos').doc(id); const d = (await ref.get()).data();
     const e = d.sistemas[0].partidas.find(x => x.autoReceta && x.autoReceta.rol === 'easy');
-    e.utilPct = 70; e.precioUnit = 2046.8; e.autoRecetaBase.utilPct = 70; e.autoRecetaBase.precioUnit = 2046.8; d.ts = 5;
+    e.utilPct = 60; e.precioUnit = 1926.4; e.autoRecetaBase.utilPct = 60; e.autoRecetaBase.precioUnit = 1926.4; d.ts = 5;
     await ref.set(d);
   }, cid);
   await p.waitForTimeout(1500);
   await p.evaluate(() => { _ceCosteo = null; goScreen('costeo'); });
   await p.evaluate(id => abrirCosteo(id), cid); await p.waitForTimeout(1500);
   const ab = await p.evaluate(() => ({ e: _ceCosteo.sistemas[0].partidas.find(x => x.autoReceta && x.autoReceta.rol === 'easy'), n: _ceCosteo.sistemas[0].partidas.length, sucio: _ceHayCambios() }));
-  ok(ab.e.utilPct === 70 && ab.e.precioUnit === 2046.8 && ab.n === 5 && !ab.sucio, 'Abrir un costeo guardado: no se recalcula con la regla actual (se queda en 70%) ni se agrega nada');
+  ok(ab.e.utilPct === 60 && ab.e.precioUnit === 1926.4 && ab.n === 5 && !ab.sucio, 'Abrir un costeo guardado: no se recalcula con la regla actual (se queda en 60%) ni se agrega nada');
 
   // ═══ Cotización ═══
-  await p.evaluate(async id => { const ref = db.collection('costeos').doc(id); const d = (await ref.get()).data(); const e = d.sistemas[0].partidas.find(x => x.autoReceta && x.autoReceta.rol === 'easy'); e.utilPct = 80; e.precioUnit = 2167.2; e.autoRecetaBase.utilPct = 80; e.autoRecetaBase.precioUnit = 2167.2; d.ts = 6; await ref.set(d); }, cid);
+  await p.evaluate(async id => { const ref = db.collection('costeos').doc(id); const d = (await ref.get()).data(); const e = d.sistemas[0].partidas.find(x => x.autoReceta && x.autoReceta.rol === 'easy'); e.utilPct = 70; e.precioUnit = 2046.8; e.autoRecetaBase.utilPct = 70; e.autoRecetaBase.precioUnit = 2046.8; d.ts = 6; await ref.set(d); }, cid);
   await p.waitForTimeout(1500);
   await p.evaluate(() => { _ceCosteo = null; goScreen('costeo'); });
   await p.evaluate(id => abrirCosteo(id), cid); await p.waitForTimeout(1500);
   await p.evaluate(() => generarCotizacionDesdeCosteo()); await p.waitForTimeout(2000);
   const cot = await p.evaluate(() => ({ s: _cotPartidas[0].servicio, q: _cotPartidas[0].qty, u: _cotPartidas[0].unit, pr: _cotPartidas[0].precio, mostrado: _cotPrecioMostrado(_cotPartidas[0], _cotIvaInclActivo()), mod: _cotModalidad, sub: getComputedStyle(document.getElementById('cot-fila-subtotal')).display }));
-  ok(cot.s === 'Renovación de Piso Estampado - Color de elección' && cot.q === 68 && cot.u === 'm²' && cot.pr === 415.36 && cot.mod === 'home', 'Cotización: "' + cot.s + '", 68 m², $415.36 sin IVA');
-  ok(cot.mostrado === Math.round(415.36 * 1.08 * 100) / 100 && cot.sub === 'none', 'HOME: precio mostrado $' + cot.mostrado + ' (8% incluido), solo Gran Total');
+  ok(cot.s === 'Renovación de Piso Estampado - Color de elección' && cot.q === 68 && cot.u === 'm²' && cot.pr === 409.58 && cot.mod === 'home', 'Cotización: "' + cot.s + '", 68 m², $409.58 sin IVA');
+  ok(cot.mostrado === Math.round(409.58 * 1.08 * 100) / 100 && cot.sub === 'none', 'HOME: precio mostrado $' + cot.mostrado + ' (8% incluido), solo Gran Total');
 
   const errs = p.errs.filter(e => !/ResizeObserver/.test(e));
   ok(errs.length === 0, 'Sin errores de JavaScript (' + errs.join(' | ') + ')');

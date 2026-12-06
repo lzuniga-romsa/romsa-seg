@@ -8,8 +8,14 @@ nombre, dirección, WhatsApp y m², y recibe su cotización al momento.
 En **Cotizaciones → 🏠 Cotización automática → 🌐 Cotizador web — página pública**
 (solo admin) se puede:
 
-- **Copiar el enlace** o mandarlo por WhatsApp. Sirve para WhatsApp, Messenger,
-  Instagram, etc.
+- **Copiar el enlace** o mandarlo por WhatsApp. El enlace con nombre es
+  **romsaindustrial-obras.com/HOMEbyROMSA-Cotiza**: la carpeta
+  `HOMEbyROMSA-Cotiza/` lleva a `/cotiza/` y trae la vista previa para WhatsApp.
+  `404.html` también acepta `homebyromsa-cotiza` en minúsculas. Sirve para
+  WhatsApp, Messenger, Instagram, etc.
+- **Elegir el WhatsApp que recibe a los clientes** ("Quiero continuar" y
+  "Tengo una pregunta" de las cotizaciones web). Por default es el de HOME,
+  686 175 4812.
 - **Prender o apagar la agenda de visita técnica.** Viene apagada.
   - Apagada: el botón "Quiero continuar" abre WhatsApp directo con un asesor.
   - Prendida: el cliente elige día y horario, o que lo contacten.
@@ -24,6 +30,10 @@ En **Cotizaciones → 🏠 Cotización automática → 🌐 Cotizador web — p�
 Cada opción cotiza siempre su sistema (lo decide la función de Firebase); el
 editor solo cambia cómo se ve.
 
+En **📸 Antes / Después** (los pares que salen en la página del cliente) también
+se pueden subir fotos. Las fotos subidas en cualquiera de los dos paneles quedan
+disponibles en los dos.
+
 Se guarda en `cotizador_publico/config`. Las fotos subidas van en
 `cotizador_publico_fotos/{id}`. Cualquiera las lee sin sesión, documento por
 documento, y solo un admin las cambia.
@@ -36,7 +46,8 @@ Sin configuración guardada, la página usa la de fábrica:
 
 ## Cómo funciona
 
-1. **`/cotiza/`** (página pública). Hay 4 opciones, cada una con su antes / después:
+1. **`/cotiza/`** (página pública). Hay 4 opciones en un mosaico de 2 × 2,
+   cada una con su antes / después:
 
    | Opción | Sistema |
    |---|---|
@@ -56,18 +67,35 @@ Sin configuración guardada, la página usa la de fábrica:
 
    Los costos nunca salen al navegador.
 
-3. La página arma el PDF con **el mismo generador del CRM**: carga `index.html`
-   en un iframe oculto y llama `cotPdfPublico`. Después lo manda a
-   **`cotizadorHomePdf`**, que lo guarda en Storage. Para eso usa un token de un
-   solo uso que vence en 30 minutos.
+3. En cuanto se crea la cotización (1 a 2 segundos), la página abre
+   **`/c/#código`**. El cliente ya ve su total, el antes / después y el botón
+   **QUIERO CONTINUAR CON EL PROCESO**.
+4. Mientras, en esa misma página, se arman las hojas con **el mismo generador
+   del CRM**: se carga `index.html` en un iframe oculto y se llama
+   `cotHojasPublico`. Las hojas son JPEG de 1240 px y se mandan a
+   `cotizadorHomeCrear` con `accion: "hojas"` y un token de un solo uso que
+   vence en 30 minutos. El servidor arma con ellas el PDF y lo guarda en
+   Storage; luego aparecen las hojas y el botón de descarga.
 
-4. La página redirige a **`/c/#código`**. Ahí el cliente ve, descarga y tiene el
-   botón **QUIERO CONTINUAR CON EL PROCESO**: visita técnica (día y horario) o
-   que lo contacte un asesor.
+   `/cotiza/` le pasa a `/c/` el token y la cotización por `sessionStorage`,
+   así que solo funciona en esa misma pestaña. Si el cliente cierra la página
+   antes de que termine, la cotización queda sin PDF. Se puede sacar el PDF
+   desde el CRM.
+5. **"Quiero continuar"** (`accion: "agendar"`) anota la solicitud en el lead:
+   notas, `solicitudWeb` y próximo seguimiento = hoy. Después abre WhatsApp de
+   HOME (686 175 4812) con el folio y los datos ya escritos.
 
-5. **`cotizadorHomeAgendar`** anota la solicitud en el lead (notas,
-   `solicitudWeb` y próximo seguimiento = hoy). Después abre WhatsApp de HOME
-   (686 175 4812) con el folio y los datos ya escritos.
+### Para que responda rápido
+
+- En cuanto el cliente toca la página, se manda `accion: "ping"` para despertar
+  la función mientras escribe sus datos.
+- Al mismo tiempo se baja el generador de PDF (`/index.html`) al caché del
+  navegador.
+- Las hojas y la agenda pasan por la misma función (`cotizadorHomeCrear`), que
+  ya está encendida.
+- La función lee en paralelo el límite, el catálogo, el antes / después y el lead.
+- `cotizadorHomePdf` y `cotizadorHomeAgendar` siguen existiendo para páginas
+  viejas que estén en caché.
 
 ### Protecciones
 
@@ -82,6 +110,34 @@ Sin configuración guardada, la página usa la de fábrica:
 - La función nunca regresa costos ni utilidad.
 - Las colecciones `cotizador_web` (token y vínculos) y `cotizador_web_limites`
   solo las puede leer un admin en el CRM.
+
+### Rangos de la receta (por m²)
+
+| m² | Materiales (Easy y diluyente) | Consumibles | Supervisor ($1,000/día) |
+|---|---|---|---|
+| 1–19 | 100% | $500 | 1 día |
+| 20–40 | 80% | $800 | 2 días |
+| 41–80 | 70% | $800 | 2 días |
+| 81–149 | 50% | $1,000 | 3 días |
+| más de 149 | se usan los de 81–149 y el lead queda marcado "⚠️ revisar el costeo" | | |
+
+La mano de obra está fija en $135 de costo y $270 de precio.
+
+### Botón para cerrar
+
+En `/c/`, el botón verde **APARTAR MI FECHA** dice "Visita técnica sin costo ·
+te confirmamos por WhatsApp" (o "· elige día y horario" si la agenda está
+prendida). Debajo dice "Sin compromiso · Precio válido 30 días".
+
+El mensaje que llega a WhatsApp trae folio, concepto, m² y total, y pregunta por
+fechas para la visita técnica sin costo.
+
+### Etiquetas en el CRM
+
+En las listas de Costeos y Cotizaciones aparece:
+
+- **🌐 Cotización web** si la pidió el cliente en `/cotiza/`;
+- **⚡ Cotización automática** si se hizo en el CRM.
 
 ### Si cambia la receta
 
@@ -104,6 +160,8 @@ automática del CRM.
    cd ..
    firebase deploy --only functions:cotizadorHomeCrear,functions:cotizadorHomePdf,functions:cotizadorHomeAgendar --project romsa-industrial
    ```
+   Un deploy de funciones que ya existen no cambia su acceso público. Ese
+   acceso solo se configura con los comandos de Cloud Shell de abajo.
    Las tres funciones tienen que quedar **públicas**. La organización de Google
    no permite dar acceso a `allUsers` (Domain restricted sharing), así que se
    abrieron con Cloud Shell, un comando por función. Ya está hecho; solo se
