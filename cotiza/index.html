@@ -42,6 +42,10 @@
   .op-fotos img{ display:block; width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:10px; background:#EEF2F7; }
   .etq{ position:absolute; left:6px; top:6px; font-size:9.5px; font-weight:800; letter-spacing:1.4px; padding:3px 7px; border-radius:6px; color:#fff; background:rgba(11,31,58,.78); }
   .etq.desp{ background:rgba(30,91,168,.92); }
+  .op-sinfoto .op-txt{ padding:6px 4px; }
+  .ops-cargando{ display:grid; gap:12px; }
+  .ops-cargando div{ height:120px; border-radius:16px; background:linear-gradient(90deg,#EEF2F7 0%,#F6F8FB 50%,#EEF2F7 100%); background-size:200% 100%; animation:brillo 1.2s linear infinite; }
+  @keyframes brillo{ to{ background-position:-200% 0; } }
   .op-txt{ display:flex; gap:10px; align-items:flex-start; padding:10px 4px 2px; }
   .op-emoji{ font-size:22px; line-height:1; flex:0 0 auto; margin-top:1px; }
   .op-kicker{ display:block; font-size:10.5px; font-weight:700; letter-spacing:1.6px; text-transform:uppercase; color:var(--cobre); margin-bottom:2px; }
@@ -93,8 +97,8 @@
     <section class="bloque" aria-labelledby="t-paso1">
       <div class="paso">Paso 1</div>
       <h2 id="t-paso1">Elige el cambio que quieres para tu piso</h2>
-      <div class="ops" id="ops" role="radiogroup" aria-labelledby="t-paso1"></div>
-      <div class="ilus">Imágenes ilustrativas</div>
+      <div class="ops" id="ops" role="radiogroup" aria-labelledby="t-paso1"><div class="ops-cargando" aria-hidden="true"><div></div><div></div></div></div>
+      <div class="ilus" id="ilus" hidden>Imágenes ilustrativas</div>
     </section>
 
     <form class="bloque" id="forma" novalidate aria-labelledby="t-paso2">
@@ -133,6 +137,7 @@
   </div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
 <script>
 (function(){
@@ -144,34 +149,87 @@
     messagingSenderId: "123562811640",
     appId: "1:123562811640:web:88b8ebe51f5c326fcadb0d"
   };
-  // Opción → sistema (lo resuelve la función de Firebase con la misma clave)
-  var OPCIONES = [
-    { id: "brillo", emoji: "✨", kicker: "Piso estampado", tit: "Solo brillo, mi piso se ve opaco", antes: "f09", despues: "f08" },
-    { id: "color", emoji: "🎨", kicker: "Piso estampado", tit: "Cambiar el color, se ve deslavado o descascarado", antes: "f03", despues: "f04" },
-    { id: "estampado-brillo", emoji: "🔁", kicker: "Piso estampado", tit: "Renovar mi piso estampado con brillo", antes: "f01", despues: "f02" },
-    { id: "grind-seal", emoji: "🏠", kicker: "Concreto", tit: "Piso de concreto interior o exterior", antes: "f11", despues: "f10" }
-  ];
+  // Cómo se ve cada opción: lo edita un admin en el CRM (Cotización
+  // automática → 🌐 Cotizador web) y se guarda en cotizador_publico/config.
+  // Sin configuración (o sin red) se usa esto. El sistema que cotiza cada
+  // opción lo decide la función de Firebase por el id, no esta página.
+  var DEFAULT = { agenda: false, opciones: [
+    { id: "brillo", activo: true, emoji: "✨", kicker: "Piso estampado", titulo: "Solo brillo, mi piso se ve opaco", antes: "", despues: "" },
+    { id: "color", activo: true, emoji: "🎨", kicker: "Piso estampado", titulo: "Cambiar el color, se ve deslavado o descascarado", antes: "f03", despues: "f04" },
+    { id: "estampado-brillo", activo: true, emoji: "🔁", kicker: "Piso estampado", titulo: "Renovar mi piso estampado con brillo", antes: "f01", despues: "f02" },
+    { id: "grind-seal", activo: true, emoji: "🏠", kicker: "Concreto", titulo: "Piso de concreto interior o exterior", antes: "f11", despues: "f10" }
+  ] };
+  var IDS = ["brillo", "color", "estampado-brillo", "grind-seal"];
   var $ = function(id){ return document.getElementById(id); };
+  var esc = function(t){ return String(t == null ? "" : t).replace(/[&<>"']/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var elegida = "";
 
+  var app = firebase.initializeApp(CFG);
+  var fs = app.firestore();
+  var fns = app.functions("us-central1");
+  var crear = fns.httpsCallable("cotizadorHomeCrear", { timeout: 60000 });
+  var guardarPdf = fns.httpsCallable("cotizadorHomePdf", { timeout: 120000 });
+
+  // Foto: de la galería (fNN) o subida desde el CRM (documento con el JPEG)
+  function fotoSrc(ref){
+    if(/^f\d{2}$/.test(ref || "")) return Promise.resolve("/assets/home/antes-despues/" + ref + ".jpg");
+    if(!/^u[a-z0-9]{4,30}$/.test(ref || "")) return Promise.resolve("");
+    return fs.collection("cotizador_publico_fotos").doc(ref).get().then(function(snap){
+      var img = snap.exists ? String((snap.data() || {}).img || "") : "";
+      return /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(img) ? img : "";
+    }).catch(function(){ return ""; });
+  }
+  function conTiempo(p, ms, valor){ return Promise.race([p, new Promise(function(r){ setTimeout(function(){ r(valor); }, ms); })]); }
+  function leerConfig(){
+    var p = fs.collection("cotizador_publico").doc("config").get().then(function(snap){
+      var d = snap.exists ? snap.data() : null;
+      if(!d || !Array.isArray(d.opciones)) return DEFAULT;
+      return { agenda: !!d.agenda, opciones: IDS.map(function(id){
+        var base = DEFAULT.opciones.filter(function(o){ return o.id === id; })[0];
+        var o = d.opciones.filter(function(x){ return x && x.id === id; })[0];
+        return o ? { id: id, activo: o.activo !== false, emoji: o.emoji || "", kicker: o.kicker || "", titulo: o.titulo || base.titulo, antes: o.antes || "", despues: o.despues || "" } : base;
+      }) };
+    }).catch(function(){ return DEFAULT; });
+    return conTiempo(p, 6000, DEFAULT);
+  }
+
   // ── Opciones con su antes / después ──
-  OPCIONES.forEach(function(o){
-    var b = document.createElement("button");
-    b.type = "button"; b.className = "op"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", "false"); b.dataset.op = o.id;
-    var foto = function(id, etq, desp){
-      return '<figure><img src="/assets/home/antes-despues/' + id + '.jpg" alt="' + etq + '" loading="lazy" width="380" height="285"><span class="etq' + (desp ? ' desp' : '') + '">' + etq + '</span></figure>';
-    };
-    b.innerHTML = '<div class="op-fotos">' + foto(o.antes, "ANTES") + foto(o.despues, "DESPUÉS", true) + '</div>'
-      + '<div class="op-txt"><span class="op-emoji" aria-hidden="true">' + o.emoji + '</span><span><span class="op-kicker">' + o.kicker + '</span><span class="op-tit">' + o.tit + '</span></span><span class="op-check" aria-hidden="true">✓</span></div>';
-    b.addEventListener("click", function(){
-      elegida = o.id;
-      Array.prototype.forEach.call(document.querySelectorAll(".op"), function(x){ var on = x === b; x.classList.toggle("sel", on); x.setAttribute("aria-checked", on ? "true" : "false"); });
-      ocultarError();
-      cargarGenerador();   // se adelanta la carga del generador de PDF
-      if(!$("nombre").value) setTimeout(function(){ $("forma").scrollIntoView({ behavior: "smooth", block: "start" }); }, 150);
+  function pintarOpciones(conf){
+    var ops = conf.opciones.filter(function(o){ return o.activo !== false; });
+    if(!ops.length) ops = DEFAULT.opciones;
+    return Promise.all(ops.map(function(o){
+      return Promise.all([fotoSrc(o.antes), fotoSrc(o.despues)]).then(function(f){ return { o: o, antes: f[0], despues: f[1] }; });
+    })).then(function(lista){
+      $("ops").innerHTML = "";
+      var hayFotos = false;
+      lista.forEach(function(x){
+        var o = x.o;
+        var b = document.createElement("button");
+        b.type = "button"; b.className = "op"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", "false"); b.dataset.op = o.id;
+        var foto = function(src, etq, desp){
+          return '<figure><img src="' + esc(src) + '" alt="' + etq + '" loading="lazy" width="380" height="285"><span class="etq' + (desp ? ' desp' : '') + '">' + etq + '</span></figure>';
+        };
+        var fotos = "";
+        if(x.despues){
+          hayFotos = true;
+          fotos = '<div class="op-fotos"' + (x.antes ? '' : ' style="grid-template-columns:1fr;"') + '>' + (x.antes ? foto(x.antes, "ANTES") : '') + foto(x.despues, "DESPUÉS", true) + '</div>';
+        } else b.classList.add("op-sinfoto");
+        b.innerHTML = fotos
+          + '<div class="op-txt">' + (o.emoji ? '<span class="op-emoji" aria-hidden="true">' + esc(o.emoji) + '</span>' : '')
+          + '<span>' + (o.kicker ? '<span class="op-kicker">' + esc(o.kicker) + '</span>' : '') + '<span class="op-tit">' + esc(o.titulo) + '</span></span><span class="op-check" aria-hidden="true">✓</span></div>';
+        b.addEventListener("click", function(){
+          elegida = o.id;
+          Array.prototype.forEach.call(document.querySelectorAll(".op"), function(y){ var on = y === b; y.classList.toggle("sel", on); y.setAttribute("aria-checked", on ? "true" : "false"); });
+          ocultarError();
+          cargarGenerador();   // se adelanta la carga del generador de PDF
+          if(!$("nombre").value) setTimeout(function(){ $("forma").scrollIntoView({ behavior: "smooth", block: "start" }); }, 150);
+        });
+        $("ops").appendChild(b);
+      });
+      $("ilus").hidden = !hayFotos;
     });
-    $("ops").appendChild(b);
-  });
+  }
+  leerConfig().then(pintarOpciones);
 
   // ── Largo × ancho ──
   $("abrir-calc").addEventListener("click", function(){
@@ -221,11 +279,6 @@
     generador.catch(function(){ generador = null; });
     return generador;
   }
-
-  var app = firebase.initializeApp(CFG);
-  var fns = app.functions("us-central1");
-  var crear = fns.httpsCallable("cotizadorHomeCrear", { timeout: 60000 });
-  var guardarPdf = fns.httpsCallable("cotizadorHomePdf", { timeout: 120000 });
 
   function espera(on, txt, sub){
     $("espera").classList.toggle("on", !!on);

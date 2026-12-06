@@ -185,11 +185,16 @@
   function diaBonito(iso){
     try{ return new Date(iso + "T12:00:00").toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" }); }catch(e){ return iso; }
   }
-  function continuar(app, d){
+  // agenda: la prende o apaga un admin en el CRM (cotizador_publico/config).
+  // Apagada, el botón abre directo WhatsApp con un asesor.
+  function continuar(app, d, agenda){
     $("btn-pregunta").classList.add("oculto");
     $("cta").classList.remove("oculto");
     $("cta2").classList.remove("oculto");
     $("cta2").addEventListener("click", function(){ $("cta").click(); });
+    if(!agenda){
+      Array.prototype.forEach.call(document.querySelectorAll(".btn-cta span"), function(s){ s.textContent = "Contactarme directamente con un asesor de HOME by ROMSA"; });
+    }
     $("nota").textContent = "Precio sujeto a confirmación en visita técnica (reparaciones o preparación especial) · Supervisión profesional durante la obra";
     var tipo = "", franja = "";
     var hoy = new Date(), man = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1), max = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 60);
@@ -198,7 +203,25 @@
     var marcar = function(sel, attr, val){
       Array.prototype.forEach.call(document.querySelectorAll(sel), function(b){ var on = b.getAttribute(attr) === val; b.classList.toggle("sel", on); b.setAttribute("aria-checked", on ? "true" : "false"); });
     };
+    var agendar = app.functions("us-central1").httpsCallable("cotizadorHomeAgendar", { timeout: 20000 });
+    // Anota la solicitud en el CRM y abre WhatsApp; si la anotación falla,
+    // WhatsApp se abre igual (el mensaje trae todo)
+    function enviar(tipo, dia, franja, btn, textoBtn){
+      var txt = "Hola, quiero continuar con el proceso de mi cotización " + (d.folio || "") + " de HOME by ROMSA.\n"
+        + (d.titulo || "") + (d.m2 ? " · " + d.m2 + " m²" : "") + "\n"
+        + "Nombre: " + (d.cliente || "") + (d.direccion ? "\nDirección: " + d.direccion : "") + "\n\n"
+        + (tipo === "visita" ? "📅 Me gustaría agendar una visita técnica el " + diaBonito(dia) + " por la " + FRANJAS[franja] + "."
+                             : "💬 Prefiero que un asesor me contacte.");
+      var url = "https://wa.me/" + TEL_HOME + "?text=" + encodeURIComponent(txt);
+      btn.disabled = true;
+      var antes = btn.innerHTML;
+      if(textoBtn) btn.textContent = textoBtn;
+      agendar({ codigo: codigo, tipo: tipo, dia: tipo === "visita" ? dia : "", franja: tipo === "visita" ? franja : "" })
+        .catch(function(e){ console.warn("[Agendar]", e); })
+        .then(function(){ btn.disabled = false; btn.innerHTML = antes; location.href = url; });
+    }
     $("cta").addEventListener("click", function(){
+      if(!agenda){ enviar("contacto", "", "", this, "Abriendo WhatsApp…"); return; }
       $("seguir").classList.remove("oculto"); this.setAttribute("aria-expanded", "true");
       $("seguir").scrollIntoView({ behavior: "smooth", block: "start" });
     });
@@ -208,26 +231,15 @@
     Array.prototype.forEach.call(document.querySelectorAll("[data-franja]"), function(b){
       b.addEventListener("click", function(){ franja = b.getAttribute("data-franja"); marcar("[data-franja]", "data-franja", franja); errorSeguir(""); });
     });
-    var agendar = app.functions("us-central1").httpsCallable("cotizadorHomeAgendar", { timeout: 20000 });
     $("seguir-enviar").addEventListener("click", function(){
-      var dia = $("dia").value, btn = this;
+      var dia = $("dia").value;
       if(!tipo){ errorSeguir("Elige una opción."); return; }
       if(tipo === "visita"){
         if(!dia || dia < $("dia").min || dia > $("dia").max){ errorSeguir("Elige un día a partir de mañana."); return; }
         if(new Date(dia + "T12:00:00").getDay() === 0){ errorSeguir("Los domingos no hacemos visitas; elige otro día."); return; }
         if(!franja){ errorSeguir("Elige un horario."); return; }
       }
-      var txt = "Hola, quiero continuar con el proceso de mi cotización " + (d.folio || "") + " de HOME by ROMSA.\n"
-        + (d.titulo || "") + (d.m2 ? " · " + d.m2 + " m²" : "") + "\n"
-        + "Nombre: " + (d.cliente || "") + (d.direccion ? "\nDirección: " + d.direccion : "") + "\n\n"
-        + (tipo === "visita" ? "📅 Me gustaría agendar una visita técnica el " + diaBonito(dia) + " por la " + FRANJAS[franja] + "."
-                             : "💬 Prefiero que un asesor me contacte.");
-      var url = "https://wa.me/" + TEL_HOME + "?text=" + encodeURIComponent(txt);
-      btn.disabled = true; btn.textContent = "Enviando…";
-      // Se anota en el CRM; si falla, WhatsApp se abre igual (el mensaje trae todo)
-      agendar({ codigo: codigo, tipo: tipo, dia: tipo === "visita" ? dia : "", franja: tipo === "visita" ? franja : "" })
-        .catch(function(e){ console.warn("[Agendar]", e); })
-        .then(function(){ btn.disabled = false; btn.textContent = "Enviar y abrir WhatsApp"; window.__waContinuar = url; location.href = url; });
+      enviar(tipo, dia, franja, this, "Enviando…");
     });
   }
   try{
@@ -282,8 +294,13 @@
       }
       document.title = "Cotización " + (d.folio || "") + " · HOME by ROMSA";
       wa("Hola, tengo una pregunta sobre mi cotización " + (d.folio || "") + ".");
-      if(web) continuar(app, d);
-      mostrar("ok");
+      if(!web){ mostrar("ok"); return; }
+      var conf = app.firestore().collection("cotizador_publico").doc("config").get()
+        .then(function(s){ return !!(s.exists && (s.data() || {}).agenda); }).catch(function(){ return false; });
+      Promise.race([conf, new Promise(function(r){ setTimeout(function(){ r(false); }, 5000); })]).then(function(agenda){
+        continuar(app, d, agenda);
+        mostrar("ok");
+      });
     }).catch(error);
   }catch(e){ error(); }
 })();

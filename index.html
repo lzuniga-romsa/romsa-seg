@@ -1846,6 +1846,20 @@ body.in-plantrabajo #app, body.in-leadshome #app{
 .ca-ad-opc input{width:18px;height:18px;flex-shrink:0;}
 .ca-ad-opc img{width:44px;height:44px;object-fit:cover;border-radius:6px;flex-shrink:0;}
 .ca-cos{background:#fff;border:1px solid var(--g1);border-radius:16px;padding:14px;margin-top:14px;}
+.cw-enlace{background:#F5F8FD;border:1px solid #D6E2F3;border-radius:12px;padding:12px;margin-bottom:12px;}
+.cw-url{font-size:14px;font-weight:800;color:#1E5BA8;word-break:break-all;margin:2px 0 8px;}
+.cw-fila{display:flex;gap:8px;flex-wrap:wrap;}
+.cw-fila>*{flex:1 1 120px;margin-top:0!important;}
+.cw-sw{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700;color:var(--navy);cursor:pointer;padding:10px 0;}
+.cw-sw input{width:20px;height:20px;flex-shrink:0;accent-color:#1E5BA8;}
+.cw-sw small{display:block;font-weight:500;color:var(--tx2);font-size:11px;line-height:1.35;margin-top:1px;}
+.cw-op{border:1px solid var(--g1);border-radius:12px;padding:10px;margin-bottom:10px;background:#FAFBFD;}
+.cw-op.cw-off{opacity:.6;}
+.cw-op-sis{font-size:10.5px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#C36F4A;margin-bottom:6px;}
+.cw-txt{display:grid;grid-template-columns:64px 1fr;gap:8px;margin-bottom:8px;}
+.cw-txt .ca-input{font-size:14px;padding:9px 11px;}
+.cw-subir{display:block;text-align:center;font-size:11.5px;font-weight:700;color:#1E5BA8;border:1px dashed #9CC3F5;border-radius:8px;padding:6px;cursor:pointer;letter-spacing:0;}
+.cw-subir input{display:none;}
 .ca-cos-tit{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px;font-weight:800;color:var(--navy);margin-bottom:10px;}
 .ca-cos-tit span{font-size:11px;font-weight:600;color:var(--tx2);}
 .ca-cos-linea{border:1px solid var(--g1);border-radius:12px;padding:10px;margin-bottom:9px;background:#FAFBFD;}
@@ -3013,6 +3027,12 @@ body.in-plantrabajo #app, body.in-leadshome #app{
             <summary>📸 Antes / Después — fotos para el cliente</summary>
             <div class="ca-nota" style="margin:0 0 10px;">Arma los pares (antes + después, o solo después) y marca en qué sistemas salen por default. En la página del cliente salen lado a lado con la leyenda "Imagen ilustrativa".</div>
             <div id="ca-ad-pares"></div>
+          </details>
+
+          <details class="ca-ad-admin" id="cw-admin" style="display:none;" ontoggle="if(this.open) cwRenderAdmin()">
+            <summary>🌐 Cotizador web — página pública</summary>
+            <div class="ca-nota" style="margin:0 0 10px;">La página donde el cliente se cotiza solo. Aquí cambias las fotos, los textos, qué opciones se muestran y si se puede agendar la visita técnica. Los cambios salen en la página en cuanto se guardan.</div>
+            <div id="cw-panel"></div>
           </details>
         </div>
       </div>
@@ -11492,6 +11512,10 @@ function showCotSubtab(tab, btnEl){
     if(typeof cargarCuadrillas === "function") cargarCuadrillas();
   } else if(tab === "calendario"){
     if(typeof renderCalendario === "function") renderCalendario();
+  } else if(tab === "auto"){
+    // Editor del cotizador web: solo admin (las reglas solo le dejan guardar a él)
+    var cw = document.getElementById("cw-admin");
+    if(cw) cw.style.display = window.isAdmin ? "" : "none";
   }
 }
 
@@ -19306,6 +19330,186 @@ function adAgregar(){
   c.pares.push({ id: "p" + Date.now().toString(36), titulo: "", antes: "", despues: "" });
   adRenderAdmin();
 }
+
+// ═══════════════════════════════════════════════════════════════
+// ── COTIZADOR WEB: editor de la página pública (romsaindustrial-obras.com/cotiza/) ──
+// Cotizaciones → 🏠 Cotización automática → 🌐 Cotizador web (solo admin).
+// Se guarda en cotizador_publico/config (lectura pública, escritura admin):
+//   { opciones: [{ id, activo, emoji, kicker, titulo, antes, despues }],
+//     agenda: bool, fotos: [{ id, nombre }] }
+// Fotos: las de la galería (fNN, assets/home/antes-despues/) o subidas desde
+// aquí: se reducen a JPEG y cada una va en cotizador_publico_fotos/{id}.
+// Cada opción cotiza siempre su sistema (lo decide la función de Firebase
+// por el id); aquí solo cambia cómo se ve. Sin configuración guardada la
+// página usa COTWEB_DEFAULT (agenda apagada).
+// ═══════════════════════════════════════════════════════════════
+const COTWEB_URL = "https://romsaindustrial-obras.com/cotiza/";
+const COTWEB_DEFAULT = {
+  agenda: false,
+  fotos: [],
+  opciones: [
+    { id: "brillo",           activo: true, emoji: "✨", kicker: "Piso estampado", titulo: "Solo brillo, mi piso se ve opaco",                 antes: "",    despues: ""    },
+    { id: "color",            activo: true, emoji: "🎨", kicker: "Piso estampado", titulo: "Cambiar el color, se ve deslavado o descascarado", antes: "f03", despues: "f04" },
+    { id: "estampado-brillo", activo: true, emoji: "🔁", kicker: "Piso estampado", titulo: "Renovar mi piso estampado con brillo",             antes: "f01", despues: "f02" },
+    { id: "grind-seal",       activo: true, emoji: "🏠", kicker: "Concreto",       titulo: "Piso de concreto interior o exterior",             antes: "f11", despues: "f10" }
+  ]
+};
+// Sistema que cotiza cada opción (igual que OPCIONES_WEB en functions/cotizador.js)
+const COTWEB_SISTEMA = {
+  "brillo": "Renovación de brillo - Poliuretano clear",
+  "color": "Renovación de piso estampado - Color",
+  "estampado-brillo": "Renovación de piso estampado - Brillo",
+  "grind-seal": "Sistema Grind and Seal - Brillo"
+};
+const COTWEB_FOTO_MAX = 600000;   // caracteres del JPEG (cabe de sobra en un documento)
+var _cwConfig = null;
+var _cwFotosImg = {};             // id subida → dataURL (para las miniaturas)
+function _cwRef(){ return db.collection("cotizador_publico").doc("config"); }
+async function cwCargar(){
+  try{
+    const snap = await _cwRef().get();
+    const d = snap.exists ? snap.data() : null;
+    if(d && Array.isArray(d.opciones)){
+      // Opciones que falten (o nuevas en el código) se completan con el default
+      const ops = COTWEB_DEFAULT.opciones.map(o => Object.assign({}, o, d.opciones.find(x => x.id === o.id) || {}));
+      _cwConfig = { agenda: !!d.agenda, fotos: Array.isArray(d.fotos) ? d.fotos : [], opciones: ops };
+    } else {
+      _cwConfig = JSON.parse(JSON.stringify(COTWEB_DEFAULT));
+      _cwConfig.esDefault = true;
+    }
+  }catch(e){
+    console.warn("[Cotizador web] No se pudo leer la configuración:", e);
+    _cwConfig = _cwConfig || Object.assign(JSON.parse(JSON.stringify(COTWEB_DEFAULT)), { esDefault: true });
+  }
+  return _cwConfig;
+}
+async function _cwGuardar(){
+  const c = _cwConfig;
+  const limpio = {
+    agenda: !!c.agenda,
+    fotos: c.fotos.map(f => ({ id: f.id, nombre: String(f.nombre || "").slice(0, 60) })),
+    opciones: c.opciones.map(o => ({ id: o.id, activo: o.activo !== false, emoji: String(o.emoji || "").slice(0, 8),
+      kicker: String(o.kicker || "").trim().slice(0, 40), titulo: String(o.titulo || "").trim().slice(0, 120),
+      antes: _cwFotoValida(o.antes) ? o.antes : "", despues: _cwFotoValida(o.despues) ? o.despues : "" })),
+    ts: Date.now(), editadoPor: (currentUserProfile && currentUserProfile.nombre) || ""
+  };
+  await _cwRef().set(limpio);
+  c.esDefault = false;
+}
+function _cwFotoValida(ref){ return !!ref && (!!_adSrc(ref) || (_cwConfig && _cwConfig.fotos.some(f => f.id === ref))); }
+async function _cwCambio(repintar){
+  const est = document.getElementById("cw-estado");
+  try{ await _cwGuardar(); showToast("✓ Cotizador web guardado"); if(est) est.textContent = "✓ Guardado · ya se ve así en la página"; }
+  catch(e){ showToast("⚠️ No se guardó: " + (e.code === "permission-denied" ? "faltan las reglas de Firestore o no eres admin" : e.message)); }
+  if(repintar) cwRenderAdmin();
+}
+async function _cwMiniatura(ref){
+  if(!ref) return "";
+  if(_adSrc(ref)) return _adSrc(ref);
+  if(_cwFotosImg[ref]) return _cwFotosImg[ref];
+  try{
+    const snap = await db.collection("cotizador_publico_fotos").doc(ref).get();
+    if(snap.exists) _cwFotosImg[ref] = snap.data().img || "";
+  }catch(e){}
+  return _cwFotosImg[ref] || "";
+}
+async function cwRenderAdmin(){
+  const el = document.getElementById("cw-panel");
+  if(!el) return;
+  await cwCargar();
+  const c = _cwConfig;
+  const opcFotos = sel => '<option value="">— Sin foto —</option>'
+    + HOME_AD_FOTOS.map((f, i) => '<option value="' + f.id + '"' + (f.id === sel ? ' selected' : '') + '>Foto ' + (i + 1) + ' · ' + escapeHtml(f.nombre) + '</option>').join("")
+    + (c.fotos.length ? '<optgroup label="Subidas">' + c.fotos.map(f => '<option value="' + escapeHtml(f.id) + '"' + (f.id === sel ? ' selected' : '') + '>' + escapeHtml(f.nombre || "Foto subida") + '</option>').join("") + '</optgroup>' : '');
+  const lado = (i, o, k, etq) => '<label><span>' + etq + '</span><div class="ca-ad-vacio" data-cw-mini="' + escapeHtml(o[k] || "") + '">Sin foto</div>'
+    + '<select onchange="cwCampo(' + i + ',\'' + k + '\',this.value)">' + opcFotos(o[k]) + '</select>'
+    + '<span class="cw-subir">📷 Subir foto<input type="file" accept="image/*" onchange="cwSubir(' + i + ',\'' + k + '\',this)"></span></label>';
+  const wa = "https://wa.me/?text=" + encodeURIComponent("Cotiza tu piso en 1 minuto con HOME by ROMSA: " + COTWEB_URL);
+  el.innerHTML = '<div class="cw-enlace"><div class="ca-label">Enlace para compartir (WhatsApp, Messenger, Instagram…)</div>'
+      + '<div class="cw-url">' + COTWEB_URL.replace(/^https:\/\//, "") + '</div>'
+      + '<div class="cw-fila"><button type="button" class="ca-res-btn ca-res-share" onclick="cwCopiar()">📋 Copiar enlace</button>'
+      + '<a class="ca-res-btn ca-res-wa" href="' + wa + '" target="_blank" rel="noopener">📲 Mandar por WhatsApp</a>'
+      + '<a class="ca-res-btn ca-res-sec" href="' + COTWEB_URL + '" target="_blank" rel="noopener">👁️ Ver página</a></div></div>'
+    + '<label class="cw-sw"><input type="checkbox" id="cw-agenda"' + (c.agenda ? ' checked' : '') + ' onchange="cwAgenda(this.checked)"><span>📅 Agenda de visita técnica ' + (c.agenda ? '<b style="color:#059669;">encendida</b>' : '<b style="color:#B42318;">apagada</b>')
+      + '<small>' + (c.agenda ? 'El cliente elige día y horario para la visita, o pide que lo contacte un asesor.' : 'El botón "Quiero continuar" abre WhatsApp directo con un asesor (sin elegir día).') + '</small></span></label>'
+    + c.opciones.map((o, i) => '<div class="cw-op' + (o.activo === false ? ' cw-off' : '') + '">'
+        + '<div class="cw-op-sis">Cotiza: ' + escapeHtml((_recetaDe(COTWEB_SISTEMA[o.id]) || { cot: { titulo: COTWEB_SISTEMA[o.id] } }).cot.titulo) + '</div>'
+        + '<label class="cw-sw" style="padding-top:0;"><input type="checkbox"' + (o.activo !== false ? ' checked' : '') + ' onchange="cwCampo(' + i + ',\'activo\',this.checked)"><span>Mostrar en la página</span></label>'
+        + '<div class="cw-txt"><input class="ca-input" value="' + escapeHtml(o.emoji || "") + '" aria-label="Emoji" maxlength="8" onchange="cwCampo(' + i + ',\'emoji\',this.value)">'
+          + '<input class="ca-input" value="' + escapeHtml(o.kicker || "") + '" placeholder="Etiqueta (ej. Piso estampado)" maxlength="40" onchange="cwCampo(' + i + ',\'kicker\',this.value)"></div>'
+        + '<input class="ca-input" style="font-size:14px;padding:9px 11px;margin-bottom:8px;" value="' + escapeHtml(o.titulo || "") + '" placeholder="Texto de la opción" maxlength="120" onchange="cwCampo(' + i + ',\'titulo\',this.value)">'
+        + '<div class="ca-ad-fotos">' + lado(i, o, "antes", "ANTES") + lado(i, o, "despues", "DESPUÉS") + '</div>'
+        + (!o.antes && !o.despues ? '<div class="ca-nota">Sin fotos: en la página sale solo el texto.</div>' : (!o.despues ? '<div class="ca-nota">⚠️ Falta la foto de DESPUÉS: sin ella no se muestran fotos.</div>' : ''))
+      + '</div>').join("")
+    + '<div id="cw-estado" class="ca-nota">' + (c.esDefault ? 'Así se ve la página por default. Se guarda en cuanto cambies algo.' : '') + '</div>';
+  // Miniaturas (las subidas se leen de Firestore)
+  el.querySelectorAll("[data-cw-mini]").forEach(async div => {
+    const src = await _cwMiniatura(div.getAttribute("data-cw-mini"));
+    if(src){ const img = document.createElement("img"); img.src = src; img.alt = ""; div.replaceWith(img); }
+  });
+}
+function cwCampo(i, campo, valor){
+  const o = _cwConfig && _cwConfig.opciones[i];
+  if(!o) return;
+  if(campo === "activo" && !valor && _cwConfig.opciones.filter(x => x.activo !== false).length <= 1){
+    showToast("⚠️ Tiene que quedar al menos una opción en la página"); cwRenderAdmin(); return;
+  }
+  o[campo] = valor;
+  _cwCambio(campo === "activo" || campo === "antes" || campo === "despues");
+}
+function cwAgenda(on){
+  if(!_cwConfig) return;
+  _cwConfig.agenda = !!on;
+  _cwCambio(true);
+}
+// Foto desde el teléfono o la computadora → JPEG de máx. 900 px
+function _cwReducir(file){
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const k = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight));
+      const cv = document.createElement("canvas");
+      cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+      for(const q of [0.82, 0.72, 0.6, 0.5, 0.4]){
+        const d = cv.toDataURL("image/jpeg", q);
+        if(d.length <= COTWEB_FOTO_MAX) return resolve(d);
+      }
+      reject(new Error("La foto es demasiado pesada"));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("No se pudo leer la imagen")); };
+    img.src = url;
+  });
+}
+async function cwSubir(i, campo, input){
+  const file = input.files && input.files[0];
+  const o = _cwConfig && _cwConfig.opciones[i];
+  if(!file || !o) return;
+  try{
+    showToast("⏳ Subiendo foto…");
+    const img = await _cwReducir(file);
+    const id = "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const nombre = (o.titulo || "Foto").slice(0, 30) + " · " + (campo === "antes" ? "antes" : "después");
+    await db.collection("cotizador_publico_fotos").doc(id).set({ img, nombre, ts: Date.now() });
+    _cwFotosImg[id] = img;
+    _cwConfig.fotos.push({ id, nombre });
+    o[campo] = id;
+    await _cwCambio(true);
+  }catch(e){
+    showToast("⚠️ " + (e.code === "permission-denied" ? "Sin permiso para subir (reglas de Firestore)" : e.message));
+  }finally{ input.value = ""; }
+}
+function cwCopiar(){
+  const listo = () => showToast("📋 Enlace copiado: " + COTWEB_URL);
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(COTWEB_URL).then(listo, () => prompt("Copia el enlace:", COTWEB_URL));
+  else prompt("Copia el enlace:", COTWEB_URL);
+}
+window.cwRenderAdmin = cwRenderAdmin;
+window.cwCampo = cwCampo;
+window.cwAgenda = cwAgenda;
+window.cwSubir = cwSubir;
+window.cwCopiar = cwCopiar;
 
 // ── Elección para la cotización generada (resultado) ──
 function _cotAutoRenderAD(){

@@ -123,6 +123,18 @@ service cloud.firestore {
     match /cotizador_web_limites/{id} {
       allow read: if esAdmin();
     }
+    // Cómo se ve la página /cotiza/ (opciones, textos, fotos y agenda) y las
+    // fotos subidas desde el CRM. La página la lee sin sesión, documento por
+    // documento (sin listar); solo un admin la cambia (Cotización automática
+    // → 🌐 Cotizador web).
+    match /cotizador_publico/{doc} {
+      allow get: if true;
+      allow write: if esAdmin();
+    }
+    match /cotizador_publico_fotos/{foto} {
+      allow get: if true;
+      allow write: if esAdmin();
+    }
 
     // ── EXCEPCIÓN: Vista pública de obras (link para clientes) ───────
     // La lectura pública (sin login) NO SE TOCA — sigue funcionando
@@ -167,6 +179,8 @@ service cloud.firestore {
         && coleccion != "home_leads"
         && coleccion != "cotizador_web"
         && coleccion != "cotizador_web_limites"
+        && coleccion != "cotizador_publico"
+        && coleccion != "cotizador_publico_fotos"
         // crm_config tiene su propio bloque arriba (más abierto, salvo el
         // documento de indirectos por sistema, que es solo para admin).
         && coleccion != "crm_config";

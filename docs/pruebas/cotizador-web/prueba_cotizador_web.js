@@ -79,13 +79,14 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     await limpiarLimites();
     const ctx = await contexto(b, true);
     const p = await pagina(ctx);
-    await p.goto(BASE + '/cotiza/'); await p.waitForTimeout(800);
-    ok((await p.$$('.op')).length === 4, 'Página /cotiza/: 4 opciones con antes / después');
+    await p.goto(BASE + '/cotiza/'); await p.waitForSelector('.op', { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(500);
+    ok((await p.$$('.op')).length === 4, 'Página /cotiza/ (sin configuración guardada): 4 opciones');
     const textos = await p.$$eval('.op', els => els.map(e => e.textContent));
     ok(/Solo brillo, mi piso se ve opaco/.test(textos[0]) && /Cambiar el color, se ve deslavado o descascarado/.test(textos[1]) && /Renovar mi piso estampado con brillo/.test(textos[2]) && /Piso de concreto interior o exterior/i.test(textos[3]), 'Textos de las 4 opciones');
     const imgs = await p.$$eval('.op img', els => els.map(e => e.getAttribute('src')));
     const imgsOk = await p.evaluate(async srcs => (await Promise.all(srcs.map(s => fetch(s).then(r => r.ok)))).every(Boolean), imgs);
-    ok(imgs.length === 8 && imgsOk, 'Las 8 fotos existen (' + imgs.map(s => s.split('/').pop()).join(', ') + ')');
+    ok(imgs.length === 6 && imgsOk && !imgs.some(s => /f0[89]\.jpg/.test(s)), 'Default: la opción "Solo brillo" va sin fotos (sin el piso rojo); las otras 3 con sus 6 fotos (' + imgs.map(s => s.split('/').pop()).join(', ') + ')');
+    ok(await p.$eval('.op[data-op="brillo"]', e => e.classList.contains('op-sinfoto') && !e.querySelector('img')), 'Opción sin fotos: tarjeta solo con texto');
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Celular 390 px: sin desplazamiento horizontal');
     await p.screenshot({ path: path.join(OUT, 'cotizador-1-opciones.png'), fullPage: true });
 
@@ -157,7 +158,58 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     ok(/Precio Cerrado — sin cambios/.test(htmlCrm), 'PDF de la Cotización automática del CRM: sigue con "Precio Cerrado — sin cambios"');
     ok(/686 175 4812/.test(htmlPdf) && !/686 138 3117/.test(htmlPdf), 'PDF del cotizador web con el teléfono de HOME');
 
-    // ═══ Quiero continuar → visita técnica ═══
+    // ═══ Agenda apagada (default): el botón abre WhatsApp directo ═══
+    ok(/Contactarme directamente con un asesor/.test(await p.textContent('#cta')) && !/visita técnica/i.test(await p.textContent('#cta')), 'Agenda apagada: el botón dice "Contactarme directamente con un asesor" (sin visita)');
+    WA.length = 0;
+    await p.click('#cta');
+    await p.waitForURL(/wa\.me/, { timeout: 20000 }).catch(() => {});
+    ok(/Prefiero que un asesor me contacte/.test(decodeURIComponent(WA[0] || '')) && decodeURIComponent(WA[0] || '').includes(cot.folio), 'Agenda apagada: un toque → WhatsApp de HOME con folio y "Prefiero que un asesor me contacte"');
+    const leadC = await leer(a, 'home_leads', priv.leadId);
+    ok(leadC.solicitudWeb && leadC.solicitudWeb.tipo === 'contacto', 'Lead: se anota que pidió que lo contacten');
+
+    // ═══ Editor del cotizador web en el CRM (admin) ═══
+    await a.evaluate(() => { selectModule('cotizaciones'); }); await a.waitForTimeout(400);
+    await a.click('#cot-subtab-btn-auto'); await a.waitForTimeout(300);
+    ok(await a.isVisible('#cw-admin'), 'CRM (admin): aparece "🌐 Cotizador web — página pública"');
+    await a.evaluate(() => { document.getElementById('cw-admin').open = true; }); await a.waitForSelector('#cw-panel .cw-op', { timeout: 10000 }).catch(() => {});
+    ok(/romsaindustrial-obras\.com\/cotiza\//.test(await a.textContent('#cw-panel')) && await a.isVisible('text=📋 Copiar enlace'), 'Editor: enlace para compartir con "Copiar enlace" y "Mandar por WhatsApp"');
+    const guardado = () => a.waitForFunction(() => /Guardado/.test(document.getElementById('cw-estado')?.textContent || ''), null, { timeout: 10000 }).catch(() => {});
+    // Texto de la opción 1
+    await a.fill(':nth-match(#cw-panel .cw-op, 1) input[placeholder="Texto de la opción"]', 'Solo brillo: mi piso se ve opaco y sin vida');
+    await a.dispatchEvent(':nth-match(#cw-panel .cw-op, 1) input[placeholder="Texto de la opción"]', 'change'); await guardado();
+    // Foto subida para el DESPUÉS de la opción 1 (imagen generada)
+    const png = await a.evaluate(() => { const c = document.createElement('canvas'); c.width = 1600; c.height = 1200; const x = c.getContext('2d'); x.fillStyle = '#1E5BA8'; x.fillRect(0, 0, 1600, 1200); x.fillStyle = '#fff'; x.font = 'bold 160px sans-serif'; x.fillText('SUBIDA', 420, 650); return c.toDataURL('image/png').split(',')[1]; });
+    await a.setInputFiles(':nth-match(#cw-panel .cw-op, 1) .ca-ad-fotos label:nth-of-type(2) input[type=file]', { name: 'despues.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+    await a.waitForFunction(() => _cwConfig && /^u/.test(_cwConfig.opciones[0].despues || ''), null, { timeout: 15000 }).catch(() => {});
+    // Antes = foto de la galería f06
+    await a.waitForSelector(':nth-match(#cw-panel .cw-op, 1) .ca-ad-fotos label:nth-of-type(1) select', { timeout: 10000 });
+    await a.selectOption(':nth-match(#cw-panel .cw-op, 1) .ca-ad-fotos label:nth-of-type(1) select', 'f06'); await a.waitForTimeout(800);
+    // Ocultar la opción de concreto
+    await a.waitForSelector(':nth-match(#cw-panel .cw-op, 4) .cw-sw input', { timeout: 10000 });
+    await a.click(':nth-match(#cw-panel .cw-op, 4) .cw-sw input'); await a.waitForTimeout(800);
+    // Prender la agenda
+    await a.waitForSelector('#cw-agenda', { timeout: 10000 });
+    await a.click('#cw-agenda'); await a.waitForTimeout(1000);
+    const conf = await a.evaluate(async () => (await db.collection('cotizador_publico').doc('config').get()).data());
+    const fotoDoc = conf && await a.evaluate(async id => { const s = await db.collection('cotizador_publico_fotos').doc(id).get(); return s.exists ? s.data().img.length : 0; }, conf.opciones[0].despues);
+    ok(conf && conf.agenda === true && conf.opciones[0].titulo === 'Solo brillo: mi piso se ve opaco y sin vida' && conf.opciones[0].antes === 'f06' && /^u/.test(conf.opciones[0].despues) && conf.opciones[3].activo === false, 'Se guarda: texto, foto de galería, foto subida, opción oculta y agenda encendida');
+    ok(fotoDoc > 1000 && fotoDoc <= 600000, 'Foto subida reducida a JPEG (' + Math.round(fotoDoc / 1024) + ' KB)');
+    await a.screenshot({ path: path.join(OUT, 'cotizador-6-editor.png'), fullPage: false });
+    await a.evaluate(() => document.getElementById('cw-admin').scrollIntoView());
+    await a.screenshot({ path: path.join(OUT, 'cotizador-6-editor.png') });
+    // La página pública lo refleja
+    const p2 = await pagina(ctx);
+    await p2.goto(BASE + '/cotiza/'); await p2.waitForSelector('.op', { timeout: 15000 }).catch(() => {}); await p2.waitForTimeout(800);
+    const pub = await p2.evaluate(() => ({ n: document.querySelectorAll('.op').length, ids: Array.from(document.querySelectorAll('.op')).map(e => e.dataset.op),
+      t1: document.querySelector('.op').textContent, srcs: Array.from(document.querySelectorAll('.op[data-op="brillo"] img')).map(i => i.getAttribute('src').slice(0, 40)) }));
+    ok(pub.n === 3 && !pub.ids.includes('grind-seal') && /mi piso se ve opaco y sin vida/.test(pub.t1), 'Página pública: 3 opciones (concreto oculta) y el texto nuevo');
+    ok(pub.srcs.length === 2 && /f06\.jpg/.test(pub.srcs[0]) && /^data:image\/jpeg;base64,/.test(pub.srcs[1]), 'Página pública: antes de la galería y después subido desde el CRM');
+    await p2.screenshot({ path: path.join(OUT, 'cotizador-7-editado.png'), fullPage: false });
+    await p2.close();
+
+    // ═══ Agenda encendida: Quiero continuar → visita técnica ═══
+    await p.goto(BASE + '/c/#' + codigo); await p.waitForSelector('#ok:not(.oculto)', { timeout: 20000 }).catch(() => {});
+    ok(/Agendar una visita técnica/.test(await p.textContent('#cta')), 'Agenda encendida: el botón ofrece visita técnica o asesor');
     await p.click('#cta'); await p.waitForTimeout(400);
     ok(await p.isVisible('#seguir'), 'Abre "¿Cómo quieres continuar?"');
     await p.click('#seguir-enviar'); ok(/Elige una opción/.test(await p.textContent('#seguir-error')), 'Sin opción: lo pide');
@@ -245,8 +297,11 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     await q.goto(BASE + '/c/#' + codigo); await q.waitForSelector('#ok:not(.oculto)', { timeout: 20000 }).catch(() => {});
     const lect = await q.evaluate(async ([cod, lid]) => {
       const db = firebase.app().firestore(); const t = async f => { try{ await f(); return 'leído'; }catch(e){ return e.code; } };
-      return { priv: await t(() => db.collection('cotizador_web').doc(cod).get()), lead: await t(() => db.collection('home_leads').doc(lid).get()), cot: await t(() => db.collection('cotizaciones').get()) };
+      return { priv: await t(() => db.collection('cotizador_web').doc(cod).get()), lead: await t(() => db.collection('home_leads').doc(lid).get()), cot: await t(() => db.collection('cotizaciones').get()),
+        confGet: await t(() => db.collection('cotizador_publico').doc('config').get()), confSet: await t(() => db.collection('cotizador_publico').doc('config').set({ agenda: false })),
+        fotoSet: await t(() => db.collection('cotizador_publico_fotos').doc('uhack').set({ img: 'x' })), confList: await t(() => db.collection('cotizador_publico').get()) };
     }, [codigo, priv.leadId]);
+    ok(lect.confGet === 'leído' && lect.confSet === 'permission-denied' && lect.fotoSet === 'permission-denied' && lect.confList === 'permission-denied', 'Configuración pública: se lee sin sesión, pero no se cambia ni se lista (' + [lect.confGet, lect.confSet, lect.fotoSet, lect.confList].join(', ') + ')');
     ok(lect.priv === 'permission-denied' && lect.lead === 'permission-denied' && lect.cot === 'permission-denied', 'Sin sesión: no se leen el registro privado, los leads ni las cotizaciones (' + JSON.stringify(lect) + ')');
 
     ok(!p.errs.length && !q.errs.length, 'Sin errores de JavaScript en las páginas públicas ' + (p.errs.concat(q.errs).join(' | ').slice(0, 200)));

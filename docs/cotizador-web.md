@@ -3,6 +3,37 @@
 Página pública donde el cliente elige el cambio que quiere para su piso, escribe
 nombre, dirección, WhatsApp y m², y recibe su cotización al momento.
 
+## Editar la página desde el CRM
+
+En **Cotizaciones → 🏠 Cotización automática → 🌐 Cotizador web — página pública**
+(solo admin) se puede:
+
+- **Copiar el enlace** o mandarlo por WhatsApp. Sirve para WhatsApp, Messenger,
+  Instagram, etc.
+- **Prender o apagar la agenda de visita técnica.** Viene apagada.
+  - Apagada: el botón "Quiero continuar" abre WhatsApp directo con un asesor.
+  - Prendida: el cliente elige día y horario, o que lo contacten.
+- **Editar cada opción:**
+  - mostrarla u ocultarla;
+  - cambiar el emoji, la etiqueta y el texto;
+  - escoger las fotos de ANTES y DESPUÉS de la galería o **subir una foto**
+    desde el teléfono o la computadora (se reduce sola a JPEG).
+
+  Sin foto de DESPUÉS, la opción sale solo con texto.
+
+Cada opción cotiza siempre su sistema (lo decide la función de Firebase); el
+editor solo cambia cómo se ve.
+
+Se guarda en `cotizador_publico/config`. Las fotos subidas van en
+`cotizador_publico_fotos/{id}`. Cualquiera las lee sin sesión, documento por
+documento, y solo un admin las cambia.
+
+Sin configuración guardada, la página usa la de fábrica:
+
+- agenda apagada;
+- "Solo brillo" sin fotos;
+- las otras 3 opciones con sus antes / después.
+
 ## Cómo funciona
 
 1. **`/cotiza/`** (página pública). Hay 4 opciones, cada una con su antes / después:
