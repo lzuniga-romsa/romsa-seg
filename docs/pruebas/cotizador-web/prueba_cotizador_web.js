@@ -167,7 +167,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
       nota: document.getElementById('nota').textContent, cta: !document.getElementById('cta').classList.contains('oculto'), preg: !document.getElementById('btn-pregunta').classList.contains('oculto'),
       hojas: document.querySelectorAll('#hojas-img img').length, ad: document.querySelectorAll('#ad-items .ad-item').length, hscroll: document.documentElement.scrollWidth > window.innerWidth + 1 }));
     ok(vista.folio === cot.folio && vista.tit === 'Renovación de Piso Estampado - Brillo' && vista.total === '$' + cot.granTotal.toLocaleString('es-MX', { minimumFractionDigits: 2 }), 'Página /c/: folio, concepto y total ' + vista.total);
-    ok(vista.cta && !vista.preg && /Precio sujeto a confirmación/.test(vista.nota) && !/Precio cerrado/i.test(vista.nota), 'Página /c/: botón "QUIERO CONTINUAR CON EL PROCESO" y nota de precio sujeto a visita (sin "Precio cerrado")');
+    ok(vista.cta && !vista.preg && /Precio sujeto a confirmación/.test(vista.nota) && !/Precio cerrado/i.test(vista.nota), 'Página /c/: botón "APARTAR MI FECHA" y nota de precio sujeto a visita (sin "Precio cerrado")');
     ok(vista.hojas >= 2 && vista.ad === 7 && !vista.hscroll, 'Página /c/: ' + vista.hojas + ' hojas de la cotización y 7 antes / después, sin desplazamiento horizontal');
     await p.screenshot({ path: path.join(OUT, 'cotizador-3-cotizacion.png'), fullPage: false });
     // La hoja 1 no lleva "Precio Cerrado" (OCR no: se revisa el HTML del PDF)
@@ -181,11 +181,13 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     const verde = await p.$eval('#cta', e => getComputedStyle(e).backgroundImage + ' ' + getComputedStyle(e).backgroundColor);
     ok(/37, 211, 102|29, 168, 81/.test(verde) && await p.$eval('#cta svg', e => !!e), 'Botón "Quiero continuar" verde WhatsApp con su ícono');
     await p.screenshot({ path: path.join(OUT, 'cotizador-3b-boton.png') });
-    ok(/Contactarme directamente con un asesor/.test(await p.textContent('#cta')) && !/visita técnica/i.test(await p.textContent('#cta')), 'Agenda apagada: el botón dice "Contactarme directamente con un asesor" (sin visita)');
+    ok(/APARTAR MI FECHA/.test(await p.textContent('#cta')) && /Visita técnica sin costo · te confirmamos por WhatsApp/.test(await p.textContent('#cta')) && /Sin compromiso · Precio válido 30 días/.test(await p.textContent('#nota-cta')) && await p.isVisible('#nota-cta'), 'Agenda apagada: "APARTAR MI FECHA · Visita técnica sin costo · te confirmamos por WhatsApp" y "Sin compromiso · Precio válido 30 días"');
     WA.length = 0;
     await p.click('#cta');
     await p.waitForURL(/wa\.me/, { timeout: 20000 }).catch(() => {});
-    ok(/Prefiero que un asesor me contacte/.test(decodeURIComponent(WA[0] || '')) && decodeURIComponent(WA[0] || '').includes(cot.folio), 'Agenda apagada: un toque → WhatsApp de HOME con folio y "Prefiero que un asesor me contacte"');
+    { const m = decodeURIComponent((WA[0] || '').split('text=')[1] || '');
+      ok(/^Hola, me interesa mi cotización HOME-/.test(m) && m.includes(cot.folio) && m.includes('$' + cot.granTotal.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) && /¿Qué días tienen disponibles para la visita técnica sin costo\?/.test(m) && /Nombre: Ana López/.test(m), 'Agenda apagada: un toque → WhatsApp con folio, total y "¿Qué días tienen disponibles…?"');
+      console.log('   Mensaje:', m.replace(/\n/g, ' ⏎ ')); }
     const leadC = await leer(a, 'home_leads', priv.leadId);
     ok(leadC.solicitudWeb && leadC.solicitudWeb.tipo === 'contacto', 'Lead: se anota que pidió que lo contacten');
 
@@ -234,7 +236,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
 
     // ═══ Agenda encendida: Quiero continuar → visita técnica ═══
     await p.goto(BASE + '/c/#' + codigo); await p.waitForSelector('#ok:not(.oculto)', { timeout: 20000 }).catch(() => {});
-    ok(/Agendar una visita técnica/.test(await p.textContent('#cta')), 'Agenda encendida: el botón ofrece visita técnica o asesor');
+    ok(/elige día y horario/.test(await p.textContent('#cta')), 'Agenda encendida: "Visita técnica sin costo · elige día y horario"');
     await p.click('#cta'); await p.waitForTimeout(400);
     ok(await p.isVisible('#seguir'), 'Abre "¿Cómo quieres continuar?"');
     await p.click('#seguir-enviar'); ok(/Elige una opción/.test(await p.textContent('#seguir-error')), 'Sin opción: lo pide');
@@ -248,7 +250,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     await p.click('#seguir-enviar');
     await p.waitForURL(/wa\.me/, { timeout: 20000 }).catch(() => {});
     const wa = decodeURIComponent((WA[0] || '').split('text=')[1] || '');
-    ok(/^https:\/\/wa\.me\/526863513988\?text=/.test(WA[0] || '') && wa.includes(cot.folio) && /Ana López/.test(wa) && /Av\. Reforma 123/.test(wa) && /visita técnica el .+ por la tarde \(3 a 6\)/.test(wa) && /68 m²/.test(wa), 'Abre WhatsApp del número elegido en el CRM (686 351 3988) con folio, datos, día y horario');
+    ok(/^https:\/\/wa\.me\/526863513988\?text=/.test(WA[0] || '') && wa.includes(cot.folio) && /Ana López/.test(wa) && /Av\. Reforma 123/.test(wa) && /visita técnica sin costo el .+ por la tarde \(3 a 6\)/.test(wa) && /68 m²/.test(wa), 'Abre WhatsApp del número elegido en el CRM (686 351 3988) con folio, datos, día y horario');
     console.log('   Mensaje:', wa.replace(/\n/g, ' ⏎ '));
     const lead2 = await leer(a, 'home_leads', priv.leadId);
     ok(lead2.solicitudWeb && lead2.solicitudWeb.tipo === 'visita' && lead2.solicitudWeb.dia === dia && /Tarde/.test(lead2.solicitudWeb.franja) && new RegExp('Pidió visita técnica para el ' + dia).test(lead2.notas), 'Lead: se anota la visita pedida (' + dia + ', tarde)');
@@ -257,9 +259,9 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     await p.goto(BASE + '/c/#' + codigo); await p.waitForSelector('#ok:not(.oculto)', { timeout: 20000 }).catch(() => {});
     await p.click('#cta2'); await p.click('[data-tipo="contacto"]'); WA.length = 0; await p.click('#seguir-enviar');
     await p.waitForURL(/wa\.me/, { timeout: 20000 }).catch(() => {});
-    ok(/Prefiero que un asesor me contacte/.test(decodeURIComponent(WA[0] || '')), 'Opción "Prefiero que me contacte un asesor" → WhatsApp');
+    ok(/Qué días tienen disponibles/.test(decodeURIComponent(WA[0] || '')), 'Opción "Prefiero que me contacte un asesor" → WhatsApp pidiendo fechas');
     const lead3 = await leer(a, 'home_leads', priv.leadId);
-    ok(lead3.solicitudWeb.tipo === 'contacto' && /Prefiere que lo contacte un asesor/.test(lead3.notas), 'Lead: se anota que prefiere que lo contacten');
+    ok(lead3.solicitudWeb.tipo === 'contacto' && /pidió que lo contacte un asesor/.test(lead3.notas), 'Lead: se anota que prefiere que lo contacten');
 
     // ═══ Leads HOME en el CRM ═══
     await a.evaluate(() => selectModule('leadshome')); await a.waitForTimeout(1500);
