@@ -111,6 +111,34 @@ Sin configuración guardada, la página usa la de fábrica:
 - Las colecciones `cotizador_web` (token y vínculos) y `cotizador_web_limites`
   solo las puede leer un admin en el CRM.
 
+### Rangos de la receta (por m²)
+
+| m² | Materiales (Easy y diluyente) | Consumibles | Supervisor ($1,000/día) |
+|---|---|---|---|
+| 1–19 | 100% | $500 | 1 día |
+| 20–40 | 80% | $800 | 2 días |
+| 41–80 | 70% | $800 | 2 días |
+| 81–149 | 50% | $1,000 | 3 días |
+| más de 149 | se usan los de 81–149 y el lead queda marcado "⚠️ revisar el costeo" | | |
+
+La mano de obra está fija en $135 de costo y $270 de precio.
+
+### Botón para cerrar
+
+En `/c/`, el botón verde **APARTAR MI FECHA** dice "Visita técnica sin costo ·
+te confirmamos por WhatsApp" (o "· elige día y horario" si la agenda está
+prendida). Debajo dice "Sin compromiso · Precio válido 30 días".
+
+El mensaje que llega a WhatsApp trae folio, concepto, m² y total, y pregunta por
+fechas para la visita técnica sin costo.
+
+### Etiquetas en el CRM
+
+En las listas de Costeos y Cotizaciones aparece:
+
+- **🌐 Cotización web** si la pidió el cliente en `/cotiza/`;
+- **⚡ Cotización automática** si se hizo en el CRM.
+
 ### Si cambia la receta
 
 Las constantes de la receta están copiadas en `functions/cotizador.js`:

@@ -48,9 +48,10 @@ const OPCIONES = { region: "us-central1", cors: OPCIONES_CORS, maxInstances: 5, 
 
 // ── Receta (copia de index.html) ──
 const RECETA_HOME_TRAMOS = [
-  { hasta: 30,  utilMO: 100, utilMat: 100, consumibles: 500, supervisorDias: 1 },
-  { hasta: 60,  utilMO: 100, utilMat: 80,  consumibles: 800, supervisorDias: 2 },
-  { hasta: 120, utilMO: 100, utilMat: 80,  consumibles: 800, supervisorDias: 2 },
+  { hasta: 19,  utilMO: 100, utilMat: 100, consumibles: 500,  supervisorDias: 1 },
+  { hasta: 40,  utilMO: 100, utilMat: 80,  consumibles: 800,  supervisorDias: 2 },
+  { hasta: 80,  utilMO: 100, utilMat: 70,  consumibles: 800,  supervisorDias: 2 },
+  { hasta: 149, utilMO: 100, utilMat: 50,  consumibles: 1000, supervisorDias: 3 },
 ];
 const RECETA_HOME_M2_POR_GALON = 25;
 const RECETA_HOME_SUPERVISOR_DIA = 1000;
@@ -381,7 +382,7 @@ async function crear(request) {
       cotizacionId: cotId, ts: ahora, creadoPor: ORIGEN, origen: "web",
     };
     const notaLead = hoy + " · " + ORIGEN + ": " + folio + " · " + titulo + " · " + m2 + " m² · $" + c.totales.total.toLocaleString("es-MX", { minimumFractionDigits: 2 })
-      + (c.fuera ? " · ⚠️ más de 120 m²: revisar el costeo" : "");
+      + (c.fuera ? " · ⚠️ más de 149 m²: revisar el costeo" : "");
     let lead;
     if (leadPrevio) {
       const l = leadPrevio.data();
@@ -572,7 +573,7 @@ async function agendar(request) {
     const lead = await tx.get(leadRef);
     const solicitud = tipo === "visita"
       ? "Pidió visita técnica para el " + dia + ", " + FRANJAS[franja]
-      : "Prefiere que lo contacte un asesor";
+      : "Quiere apartar fecha (pidió que lo contacte un asesor)";
     if (lead.exists) {
       const l = lead.data();
       tx.set(leadRef, {
