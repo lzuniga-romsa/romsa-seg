@@ -89,7 +89,12 @@ Después se vuelven a desplegar las funciones.
 
 Debajo de "Apartar mi fecha" en `/c/` aparece "Ahora no, gracias". Abre
 "¿Qué te detiene?" (`accion: "ahorano"`). Cada respuesta queda en el lead
-(`motivoAhoraNo`, notas y próximo seguimiento) y manda un aviso corto a ROMSA.
+(`motivoAhoraNo`, notas y próximo seguimiento). **No manda aviso**: se
+revisa en Leads HOME. Hay una sola línea de "Ahora no" por cotización; si el
+cliente cambia de opción, se reemplaza.
+
+Avisos por correo y WhatsApp: solo de **cotización web nueva** y de
+**prospecto de menos de 10 m²**.
 
 | Respuesta | Lo que ve el cliente | Próximo seguimiento |
 |---|---|---|

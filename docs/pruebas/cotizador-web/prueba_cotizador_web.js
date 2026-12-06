@@ -242,7 +242,9 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     ok(/cuando la necesites/.test(await p.textContent('#resp')) && lA.proximoSeguimiento === '' && /Ahora no — Es para más adelante \(él \/ ella nos busca\)/.test(lA.notas), '"Yo los busco": sin seguimiento programado (no invasivo)');
     await p.screenshot({ path: path.join(OUT, 'cotizador-9b-despues.png') });
     await p.goto('about:blank');
-    { const f = path.join(process.env.AVISO_PRUEBA_DIR, 'whatsapp-ahorano-' + cot.folio + '.json'); ok(fs.existsSync(f) && /Ahora no/.test(JSON.parse(fs.readFileSync(f, 'utf8')).texto), 'Llega el aviso de "Ahora no" a ROMSA'); }
+    { const sinAviso = !fs.readdirSync(process.env.AVISO_PRUEBA_DIR).some(f => /ahorano/.test(f));
+      const lineas = (lA.notas.match(new RegExp('\\(' + cot.folio + '\\): Ahora no — ', 'g')) || []).length;
+      ok(sinAviso && lineas === 1, '"Ahora no" no manda aviso a ROMSA y deja una sola línea en las notas del lead aunque toque 4 opciones'); }
 
     // ═══ Editor del cotizador web en el CRM (admin) ═══
     await a.evaluate(() => { selectModule('cotizaciones'); }); await a.waitForTimeout(400);
