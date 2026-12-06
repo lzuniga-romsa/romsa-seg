@@ -74,6 +74,10 @@
   .btn{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; border:none; border-radius:14px; padding:17px 16px; font:inherit; font-size:16.5px; font-weight:800; cursor:pointer; background:var(--navy); color:#fff; -webkit-tap-highlight-color:transparent; }
   .btn:disabled{ opacity:.6; cursor:default; }
   .error{ color:var(--error); font-size:13.5px; font-weight:600; margin:0 0 12px; line-height:1.45; }
+  .pequeno{ background:#F0FBF4; border:1.5px solid #A7E9BF; border-radius:14px; padding:14px; margin:0 0 12px; }
+  .pequeno b{ display:block; color:#0B6B33; font-size:15px; line-height:1.3; }
+  .pequeno span{ display:block; color:var(--tx2); font-size:13px; margin:4px 0 10px; line-height:1.4; }
+  .btn-wa{ background:linear-gradient(180deg,#25D366 0%,#1DA851 100%); color:#fff; text-decoration:none; }
   .nota{ font-size:12px; color:var(--tx2); text-align:center; line-height:1.5; margin:12px 0 0; }
   .pie{ text-align:center; font-size:11.5px; color:#8993A3; padding:8px 16px 34px; line-height:1.6; }
   .pie a{ color:inherit; }
@@ -126,6 +130,11 @@
       </div>
       <div class="trampa" aria-hidden="true"><label>Sitio web <input id="sitio" name="sitio" tabindex="-1" autocomplete="off"></label></div>
       <p class="error" id="error" role="alert" hidden></p>
+      <div class="pequeno" id="pequeno" role="alert" hidden>
+        <b>Para áreas menores a 10 m² te cotizamos directo por WhatsApp</b>
+        <span>Un asesor te da el precio exacto; la visita técnica es sin costo.</span>
+        <a id="pequeno-wa" class="btn btn-wa" href="#" target="_blank" rel="noopener">Escribir por WhatsApp</a>
+      </div>
       <button class="btn" id="enviar" type="submit">Ver mi cotización</button>
       <p class="nota">Precio sujeto a confirmación en visita técnica (reparaciones o preparación especial).</p>
     </form>
@@ -186,7 +195,7 @@
     var p = fs.collection("cotizador_publico").doc("config").get().then(function(snap){
       var d = snap.exists ? snap.data() : null;
       if(!d || !Array.isArray(d.opciones)) return DEFAULT;
-      return { agenda: !!d.agenda, opciones: IDS.map(function(id){
+      return { agenda: !!d.agenda, whatsapp: String(d.whatsapp || ""), opciones: IDS.map(function(id){
         var base = DEFAULT.opciones.filter(function(o){ return o.id === id; })[0];
         var o = d.opciones.filter(function(x){ return x && x.id === id; })[0];
         return o ? { id: id, activo: o.activo !== false, emoji: o.emoji || "", kicker: o.kicker || "", titulo: o.titulo || base.titulo, antes: o.antes || "", despues: o.despues || "" } : base;
@@ -233,7 +242,13 @@
       $("ilus").hidden = !hayFotos;
     });
   }
-  leerConfig().then(pintarOpciones);
+  // WhatsApp que atiende a los clientes (se cambia en el CRM; por default 686 351 3988)
+  var WA_ASESOR = "526863513988";
+  leerConfig().then(function(conf){
+    var t = String(conf.whatsapp || "").replace(/\D/g, "");
+    if(t.length === 10) WA_ASESOR = "52" + t;
+    return pintarOpciones(conf);
+  });
 
   // ── Largo × ancho ──
   $("abrir-calc").addEventListener("click", function(){
@@ -256,7 +271,16 @@
     if(d.length === 13 && d.indexOf("521") === 0) d = d.slice(3);
     return d.length === 10 ? d : "";
   }
-  function ocultarError(){ $("error").hidden = true; }
+  function ocultarError(){ $("error").hidden = true; $("pequeno").hidden = true; }
+  function pequeno(datos){
+    var op = (document.querySelector('.op[data-op="' + datos.opcion + '"] .op-tit') || {}).textContent || "";
+    var txt = "Hola, quiero cotizar un área pequeña con HOME by ROMSA:\n"
+      + (op ? op + "\n" : "") + datos.m2 + " m²\n\nNombre: " + datos.nombre + "\nDirección: " + datos.direccion;
+    $("pequeno-wa").href = "https://wa.me/" + WA_ASESOR + "?text=" + encodeURIComponent(txt);
+    $("error").hidden = true;
+    $("pequeno").hidden = false;
+    $("pequeno").scrollIntoView({ behavior: "smooth", block: "center" });
+  }
   function mostrarError(txt){ $("error").textContent = txt; $("error").hidden = false; }
   function marcar(id, mal){ $(id).setAttribute("aria-invalid", mal ? "true" : "false"); }
 
@@ -294,14 +318,16 @@
     marcar("nombre", datos.nombre.length < 2); if(datos.nombre.length < 2) faltan.push("tu nombre");
     marcar("direccion", datos.direccion.length < 4); if(datos.direccion.length < 4) faltan.push("tu dirección");
     marcar("telefono", !telefono10(datos.telefono)); if(!telefono10(datos.telefono)) faltan.push("tu WhatsApp de 10 dígitos");
-    var m2ok = datos.m2 >= 1 && datos.m2 <= 500;
-    marcar("m2", !m2ok); if(!m2ok) faltan.push("los m² (de 1 a 500)");
+    var m2ok = datos.m2 > 0 && datos.m2 <= 500;
+    marcar("m2", !m2ok); if(!m2ok) faltan.push("los m² (hasta 500)");
     if(!elegida){
       mostrarError("Elige primero el cambio que quieres para tu piso (Paso 1).");
       $("ops").scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
     if(faltan.length){ mostrarError("Falta " + faltan.join(", ") + "."); return; }
+    // Menos de 10 m²: no se cotiza en automático; lo atiende un asesor por WhatsApp
+    if(datos.m2 < 10){ pequeno(datos); return; }
     ocultarError();
     $("enviar").disabled = true;
     espera(true, "Calculando tu cotización…", "Unos segundos.");

@@ -1856,9 +1856,14 @@ body.in-plantrabajo #app, body.in-leadshome #app{
 .cw-sw small{display:block;font-weight:500;color:var(--tx2);font-size:11px;line-height:1.35;margin-top:1px;}
 .cw-op{border:1px solid var(--g1);border-radius:12px;padding:10px;margin-bottom:10px;background:#FAFBFD;}
 .cw-op.cw-off{opacity:.6;}
+.cw-avisos{border:1px solid #D6E2F3;border-radius:12px;padding:10px;margin-bottom:10px;background:#F5F8FD;}
 .cw-op-sis{font-size:10.5px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#C36F4A;margin-bottom:6px;}
 .cw-txt{display:grid;grid-template-columns:64px 1fr;gap:8px;margin-bottom:8px;}
 .cw-txt .ca-input{font-size:14px;padding:9px 11px;}
+.cw-barra{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#fff;border:1px solid var(--g1);border-radius:12px;padding:10px 12px;margin-top:12px;box-shadow:0 -4px 16px rgba(11,31,58,.06);font-size:12.5px;font-weight:700;color:#059669;}
+.cw-barra-sucia{border-color:#FCD34D;background:#FFFBEB;color:#92400E;}
+.cw-guardar{background:#1E5BA8;color:#fff;border:none;border-radius:10px;padding:11px 16px;font-size:14px;font-weight:800;font-family:var(--font);cursor:pointer;}
+.cw-guardar:disabled{background:#CBD5E1;cursor:default;}
 .cw-subir{display:block;text-align:center;font-size:11.5px;font-weight:700;color:#1E5BA8;border:1px dashed #9CC3F5;border-radius:8px;padding:6px;cursor:pointer;letter-spacing:0;}
 .cw-subir input{display:none;}
 .ca-cos-tit{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px;font-weight:800;color:var(--navy);margin-bottom:10px;}
@@ -3032,7 +3037,7 @@ body.in-plantrabajo #app, body.in-leadshome #app{
 
           <details class="ca-ad-admin" id="cw-admin" style="display:none;" ontoggle="if(this.open) cwRenderAdmin()">
             <summary>🌐 Cotizador web — página pública</summary>
-            <div class="ca-nota" style="margin:0 0 10px;">La página donde el cliente se cotiza solo. Aquí cambias las fotos, los textos, qué opciones se muestran y si se puede agendar la visita técnica. Los cambios salen en la página en cuanto se guardan.</div>
+            <div class="ca-nota" style="margin:0 0 10px;">La página donde el cliente se cotiza solo. Aquí cambias las fotos, los textos, qué opciones se muestran y si se puede agendar la visita técnica. Los cambios salen en la página en cuanto tocas <b>💾 Guardar cambios</b>.</div>
             <div id="cw-panel"></div>
           </details>
         </div>
@@ -19333,6 +19338,7 @@ async function _adGuardar(){
     ts: Date.now(), editadoPor: (currentUserProfile && currentUserProfile.nombre) || "" };
   await db.collection("crm_config").doc(HOME_AD_DOC).set(limpio);
   c.esDefault = false;
+  c.sucio = false;
 }
 // Pares (con fotos válidas) en el formato que guarda el enlace
 function _adGaleria(ids){
@@ -19367,9 +19373,31 @@ async function adRenderAdmin(){
       + '<div class="ca-ad-sis">' + COSTEO_SISTEMAS_HOME.map(n => '<label><input type="checkbox"' + (((c.porSistema || {})[n] || []).includes(p.id) ? ' checked' : '') + ' onchange="adSistema(' + i + ',' + COSTEO_SISTEMAS_HOME.indexOf(n) + ',this.checked)"> ' + escapeHtml(_recetaDe(n).cot.titulo) + '</label>').join("") + '</div>'
     + '</div>').join("")
     + '<button type="button" class="ca-res-btn ca-res-sec" onclick="adAgregar()">＋ Nuevo par</button>'
-    + (c.esDefault ? '<div class="ca-nota">Estos son los pares sugeridos. Se guardan en cuanto cambies algo.</div>' : '');
+    + (c.esDefault ? '<div class="ca-nota">Estos son los pares sugeridos.</div>' : '')
+    + _barraGuardar("ad-guardar", "adGuardarCambios()", c.sucio);
   _fotoMiniLlenar(el);
 }
+// Barra fija con "💾 Guardar cambios" (Antes / Después y Cotizador web)
+function _barraGuardar(id, accion, sucio){
+  return '<div class="cw-barra' + (sucio ? ' cw-barra-sucia' : '') + '"><span>' + (sucio ? '⚠️ Tienes cambios sin guardar' : '✓ Todo guardado') + '</span>'
+    + '<button type="button" id="' + id + '" class="cw-guardar"' + (sucio ? '' : ' disabled') + ' onclick="' + accion + '">💾 Guardar cambios</button></div>';
+}
+function _barraMarcar(id, sucio){
+  const b = document.getElementById(id);
+  if(!b) return;
+  b.disabled = !sucio;
+  const barra = b.closest(".cw-barra");
+  barra.classList.toggle("cw-barra-sucia", !!sucio);
+  barra.querySelector("span").textContent = sucio ? "⚠️ Tienes cambios sin guardar" : "✓ Todo guardado";
+}
+async function adGuardarCambios(){
+  const b = document.getElementById("ad-guardar");
+  if(b){ b.disabled = true; b.textContent = "Guardando…"; }
+  try{ await _adGuardar(); showToast("✓ Antes / Después guardado"); }
+  catch(e){ showToast("⚠️ No se guardó: " + (e.code === "permission-denied" ? "sin permiso" : e.message)); }
+  adRenderAdmin();
+}
+window.adGuardarCambios = adGuardarCambios;
 async function adSubir(i, campo, input){
   const file = input.files && input.files[0];
   const p = _adConfig && _adConfig.pares[i];
@@ -19386,10 +19414,11 @@ async function adSubir(i, campo, input){
   }finally{ input.value = ""; }
 }
 window.adSubir = adSubir;
+// Los cambios se quedan en pantalla hasta "💾 Guardar cambios"
 async function _adCambio(repintar){
-  try{ await _adGuardar(); showToast("✓ Antes / Después guardado"); }
-  catch(e){ showToast("⚠️ No se guardó: " + e.message); }
-  if(repintar) adRenderAdmin();
+  if(!_adConfig) return;
+  _adConfig.sucio = true;
+  if(repintar) adRenderAdmin(); else _barraMarcar("ad-guardar", true);
 }
 function adPar(i, campo, valor){
   const p = _adConfig && _adConfig.pares[i];
@@ -19418,7 +19447,7 @@ function adAgregar(){
   const c = _adConfig;
   if(!c) return;
   c.pares.push({ id: "p" + Date.now().toString(36), titulo: "", antes: "", despues: "" });
-  adRenderAdmin();
+  _adCambio(true);
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -19435,7 +19464,10 @@ function adAgregar(){
 // ═══════════════════════════════════════════════════════════════
 // Enlace con nombre (carpeta HOMEbyROMSA-Cotiza → /cotiza/)
 const COTWEB_URL = "https://romsaindustrial-obras.com/HOMEbyROMSA-Cotiza";
-const COTWEB_WA_DEFAULT = "6861754812";
+const COTWEB_WA_DEFAULT = "6863513988";   // WhatsApp que recibe a los clientes y los avisos (se cambia en el CRM)
+// Mensaje sugerido para mandar el enlace a quien pide información
+const COTWEB_MENSAJE = "¡Hola! 👋 Gracias por tu interés en HOME by ROMSA.\n\nCotiza tu piso en 1 minuto aquí 👉 " + COTWEB_URL
+  + "\n\nEliges el cambio que quieres, escribes tus m² y te llega tu precio al momento, con fotos de antes y después. La visita técnica es sin costo.";
 const COTWEB_DEFAULT = {
   agenda: false,
   fotos: [],
@@ -19455,9 +19487,15 @@ const COTWEB_SISTEMA = {
 };
 const COTWEB_FOTO_MAX = 600000;   // caracteres del JPEG (cabe de sobra en un documento)
 var _cwConfig = null;
+var _cwAvisos = null;             // crm_config/cotizador_avisos: { correos: [], whatsapp: "" } (privado)
 var _cwFotosImg = {};             // id subida → dataURL (para las miniaturas)
 function _cwRef(){ return db.collection("cotizador_publico").doc("config"); }
 async function cwCargar(){
+  try{
+    const a = await db.collection("crm_config").doc("cotizador_avisos").get();
+    const d = a.exists ? a.data() : {};
+    _cwAvisos = { correos: Array.isArray(d.correos) ? d.correos : [], whatsapp: String(d.whatsapp || "") };
+  }catch(e){ _cwAvisos = _cwAvisos || { correos: [], whatsapp: "" }; }
   try{
     const snap = await _cwRef().get();
     const d = snap.exists ? snap.data() : null;
@@ -19487,15 +19525,47 @@ async function _cwGuardar(){
     ts: Date.now(), editadoPor: (currentUserProfile && currentUserProfile.nombre) || ""
   };
   await _cwRef().set(limpio);
+  if(_cwAvisos) await db.collection("crm_config").doc("cotizador_avisos").set({
+    correos: (_cwAvisos.correos || []).slice(0, 5), whatsapp: /^\d{10}$/.test(_cwAvisos.whatsapp || "") ? _cwAvisos.whatsapp : "",
+    ts: Date.now(), editadoPor: (currentUserProfile && currentUserProfile.nombre) || "" });
   c.esDefault = false;
+  c.sucio = false;
 }
 function _cwFotoValida(ref){ return _adFotoOk(ref); }
+// Los cambios se quedan en pantalla hasta "💾 Guardar cambios"
 async function _cwCambio(repintar){
-  const est = document.getElementById("cw-estado");
-  try{ await _cwGuardar(); showToast("✓ Cotizador web guardado"); if(est) est.textContent = "✓ Guardado · ya se ve así en la página"; }
-  catch(e){ showToast("⚠️ No se guardó: " + (e.code === "permission-denied" ? "faltan las reglas de Firestore o no eres admin" : e.message)); }
-  if(repintar) cwRenderAdmin();
+  if(!_cwConfig) return;
+  _cwConfig.sucio = true;
+  if(repintar) cwRenderAdmin(); else _barraMarcar("cw-guardar", true);
 }
+async function cwGuardarCambios(){
+  const b = document.getElementById("cw-guardar");
+  if(b){ b.disabled = true; b.textContent = "Guardando…"; }
+  try{ await _cwGuardar(); showToast("✓ Cotizador web guardado · ya se ve así en la página"); }
+  catch(e){ showToast("⚠️ No se guardó: " + (e.code === "permission-denied" ? "faltan las reglas de Firestore o no eres admin" : e.message)); }
+  cwRenderAdmin();
+}
+window.cwGuardarCambios = cwGuardarCambios;
+// Avisos de cotización nueva: correos y WhatsApp (CallMeBot)
+function cwAviso(campo, v){
+  if(!_cwConfig || !_cwAvisos) return;
+  if(campo === "correos"){
+    const l = String(v || "").split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
+    const malos = l.filter(x => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+    if(malos.length){ showToast("⚠️ Revisa el correo: " + malos[0]); cwRenderAdmin(); return; }
+    _cwAvisos.correos = l.slice(0, 5);
+  } else {
+    let d = String(v || "").replace(/\D/g, "");
+    if(d.length === 12 && d.startsWith("52")) d = d.slice(2);
+    if(d && d.length !== 10){ showToast("⚠️ Escribe un WhatsApp de 10 dígitos"); cwRenderAdmin(); return; }
+    _cwAvisos.whatsapp = d === COTWEB_WA_DEFAULT ? "" : d;
+  }
+  _cwCambio(false);
+}
+window.cwAviso = cwAviso;
+window.addEventListener("beforeunload", function(e){
+  if((_cwConfig && _cwConfig.sucio) || (_adConfig && _adConfig.sucio)){ e.preventDefault(); e.returnValue = ""; }
+});
 async function _cwMiniatura(ref){
   if(!ref) return "";
   if(_adSrc(ref)) return _adSrc(ref);
@@ -19509,24 +19579,32 @@ async function _cwMiniatura(ref){
 async function cwRenderAdmin(){
   const el = document.getElementById("cw-panel");
   if(!el) return;
-  await cwCargar();
+  if(!_cwConfig || !_cwConfig.sucio) await cwCargar();   // con cambios sin guardar no se recarga
   const c = _cwConfig;
+  const av = _cwAvisos || { correos: [], whatsapp: "" };
   if(!_adConfig) await adCargar();   // fotos subidas en Antes / Después
   const opcFotos = _fotoOpciones;
   const lado = (i, o, k, etq) => '<label><span>' + etq + '</span><div class="ca-ad-vacio" data-cw-mini="' + escapeHtml(o[k] || "") + '">Sin foto</div>'
     + '<select onchange="cwCampo(' + i + ',\'' + k + '\',this.value)">' + opcFotos(o[k]) + '</select>'
     + '<span class="cw-subir">📷 Subir foto<input type="file" accept="image/*" onchange="cwSubir(' + i + ',\'' + k + '\',this)"></span></label>';
-  const wa = "https://wa.me/?text=" + encodeURIComponent("Cotiza tu piso en 1 minuto con HOME by ROMSA 👉 " + COTWEB_URL);
+  const wa = "https://wa.me/?text=" + encodeURIComponent(COTWEB_MENSAJE);
   el.innerHTML = '<div class="cw-enlace"><div class="ca-label">Enlace para compartir (WhatsApp, Messenger, Instagram…)</div>'
       + '<div class="cw-url">' + COTWEB_URL.replace(/^https:\/\//, "") + '</div>'
       + '<div class="cw-fila"><button type="button" class="ca-res-btn ca-res-share" onclick="cwCopiar()">📋 Copiar enlace</button>'
+      + '<button type="button" class="ca-res-btn ca-res-sec" onclick="cwCopiarMensaje()">💬 Copiar mensaje</button>'
       + '<a class="ca-res-btn ca-res-wa" href="' + wa + '" target="_blank" rel="noopener">📲 Mandar por WhatsApp</a>'
       + '<a class="ca-res-btn ca-res-sec" href="' + COTWEB_URL + '" target="_blank" rel="noopener">👁️ Ver página</a></div></div>'
     + '<label class="cw-sw"><input type="checkbox" id="cw-agenda"' + (c.agenda ? ' checked' : '') + ' onchange="cwAgenda(this.checked)"><span>📅 Agenda de visita técnica ' + (c.agenda ? '<b style="color:#059669;">encendida</b>' : '<b style="color:#B42318;">apagada</b>')
       + '<small>' + (c.agenda ? 'El cliente elige día y horario para la visita, o pide que lo contacte un asesor.' : 'El botón "Apartar mi fecha" abre WhatsApp directo con un asesor (sin elegir día).') + '</small></span></label>'
     + '<label class="ca-campo" style="margin:2px 0 12px;"><span class="ca-label">📲 WhatsApp que recibe a los clientes <em>(10 dígitos)</em></span>'
       + '<input id="cw-whatsapp" class="ca-input" type="tel" inputmode="tel" maxlength="16" value="' + escapeHtml(_lhTelBonito(c.whatsapp || COTWEB_WA_DEFAULT)) + '" onchange="cwWhatsapp(this.value)">'
-      + '<span class="ca-nota" style="margin-top:0;">Aquí llegan los mensajes de "Apartar mi fecha" y "Tengo una pregunta" de las cotizaciones web. Por default, el de HOME (686 175 4812).</span></label>'
+      + '<span class="ca-nota" style="margin-top:0;">Aquí llegan los mensajes de "Apartar mi fecha" y "Tengo una pregunta" de las cotizaciones web, y los de menos de 10 m². Por default, 686 351 3988.</span></label>'
+    + '<div class="cw-avisos"><div class="cw-op-sis" style="color:#1E5BA8;">🔔 Aviso de cada cotización nueva</div>'
+      + '<label class="ca-campo" style="margin:0 0 10px;"><span class="ca-label">Correos que reciben el aviso <em>(separados por coma)</em></span>'
+        + '<input id="cw-aviso-correos" class="ca-input" type="email" multiple inputmode="email" value="' + escapeHtml((av.correos || []).join(", ")) + '" placeholder="Vacío = a la cuenta que manda los avisos" onchange="cwAviso(\'correos\',this.value)"></label>'
+      + '<label class="ca-campo" style="margin:0;"><span class="ca-label">WhatsApp que recibe el aviso <em>(10 dígitos, activado en CallMeBot)</em></span>'
+        + '<input id="cw-aviso-wa" class="ca-input" type="tel" inputmode="tel" maxlength="16" value="' + escapeHtml(_lhTelBonito(av.whatsapp || COTWEB_WA_DEFAULT)) + '" onchange="cwAviso(\'whatsapp\',this.value)"></label>'
+      + '<div class="ca-nota">El aviso trae folio, nombre, WhatsApp, dirección, sistema, m² y total, con botones para escribirle al cliente y ver su cotización.</div></div>'
     + c.opciones.map((o, i) => '<div class="cw-op' + (o.activo === false ? ' cw-off' : '') + '">'
         + '<div class="cw-op-sis">Cotiza: ' + escapeHtml((_recetaDe(COTWEB_SISTEMA[o.id]) || { cot: { titulo: COTWEB_SISTEMA[o.id] } }).cot.titulo) + '</div>'
         + '<label class="cw-sw" style="padding-top:0;"><input type="checkbox"' + (o.activo !== false ? ' checked' : '') + ' onchange="cwCampo(' + i + ',\'activo\',this.checked)"><span>Mostrar en la página</span></label>'
@@ -19536,7 +19614,8 @@ async function cwRenderAdmin(){
         + '<div class="ca-ad-fotos">' + lado(i, o, "antes", "ANTES") + lado(i, o, "despues", "DESPUÉS") + '</div>'
         + (!o.antes && !o.despues ? '<div class="ca-nota">Sin fotos: en la página sale solo el texto.</div>' : (!o.despues ? '<div class="ca-nota">⚠️ Falta la foto de DESPUÉS: sin ella no se muestran fotos.</div>' : ''))
       + '</div>').join("")
-    + '<div id="cw-estado" class="ca-nota">' + (c.esDefault ? 'Así se ve la página por default. Se guarda en cuanto cambies algo.' : '') + '</div>';
+    + '<div id="cw-estado" class="ca-nota">' + (c.esDefault ? 'Así se ve la página por default.' : '') + '</div>'
+    + _barraGuardar("cw-guardar", "cwGuardarCambios()", c.sucio);
   // Miniaturas (las subidas se leen de Firestore)
   el.querySelectorAll("[data-cw-mini]").forEach(async div => {
     const src = await _cwMiniatura(div.getAttribute("data-cw-mini"));
@@ -19601,6 +19680,12 @@ async function cwSubir(i, campo, input){
     showToast("⚠️ " + (e.code === "permission-denied" ? "Sin permiso para subir (reglas de Firestore)" : e.message));
   }finally{ input.value = ""; }
 }
+function cwCopiarMensaje(){
+  const listo = () => showToast("📋 Mensaje copiado");
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(COTWEB_MENSAJE).then(listo, () => prompt("Copia el mensaje:", COTWEB_MENSAJE));
+  else prompt("Copia el mensaje:", COTWEB_MENSAJE);
+}
+window.cwCopiarMensaje = cwCopiarMensaje;
 function cwCopiar(){
   const listo = () => showToast("📋 Enlace copiado: " + COTWEB_URL);
   if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(COTWEB_URL).then(listo, () => prompt("Copia el enlace:", COTWEB_URL));
