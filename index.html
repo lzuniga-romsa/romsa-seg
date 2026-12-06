@@ -853,10 +853,16 @@ body.in-plantrabajo #app, body.in-leadshome #app{
 .lh-btn-wa{display:inline-flex;align-items:center;justify-content:center;width:32px;height:30px;border-radius:7px;border:1px solid rgba(11,31,58,.18);color:#0B1F3A;background:#fff;flex-shrink:0;}
 .lh-btn-wa svg{width:16px;height:16px;}
 .lh-tabla-wrap{overflow-x:auto;padding:0 16px 24px;}
-.lh-tabla{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;font-size:12px;color:#0B1F3A;min-width:760px;}
+.lh-tabla{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;font-size:12px;color:#0B1F3A;min-width:1040px;}
 .lh-tabla th{text-align:left;font-size:9.5px;letter-spacing:1px;text-transform:uppercase;color:rgba(11,31,58,.55);padding:10px;border-bottom:1px solid rgba(11,31,58,.1);background:#fff;}
 .lh-tabla td{padding:9px 10px;border-bottom:1px solid rgba(11,31,58,.06);vertical-align:middle;}
 .lh-tabla tr{cursor:pointer;}
+.lh-td-dir{max-width:200px;white-space:normal;line-height:1.3;}
+.lh-promo{display:inline-block;font-size:10.5px;font-weight:800;color:#047857;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.4);padding:2px 7px;border-radius:8px;white-space:nowrap;}
+.lh-web{background:#F5F8FD;border:1px solid #D6E2F3;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:12.5px;color:#1E3A66;line-height:1.5;}
+.lh-web b{color:#0B1F3A;}
+.lh-check{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:#0B1F3A;margin:6px 0 10px;cursor:pointer;}
+.lh-check input{width:18px;height:18px;accent-color:#1E5BA8;}
 .lh-tabla tbody tr:hover{background:#F7F3EE;}
 .lh-fila-alerta td:first-child{box-shadow:inset 3px 0 0 #C36F4A;}
 .lh-td-nombre{font-weight:700;}
@@ -4065,8 +4071,9 @@ body.in-plantrabajo #app, body.in-leadshome #app{
           <button type="button" data-lh-vista="tablero" onclick="lhSetVista('tablero')">Tablero</button>
           <button type="button" data-lh-vista="tabla" onclick="lhSetVista('tabla')">Tabla</button>
         </div>
-        <input id="lh-f-q" class="lh-input" placeholder="Buscar por nombre o teléfono" oninput="lhLeerFiltros()">
+        <input id="lh-f-q" class="lh-input" placeholder="Buscar por nombre, teléfono o colonia" oninput="lhLeerFiltros()">
         <button type="button" id="lh-f-sinseg" class="lh-btn lh-btn-sec" onclick="lhToggleSinSeguimiento()">Sin seguimiento</button>
+        <button type="button" id="lh-exportar" class="lh-btn lh-btn-sec" onclick="lhExportar()" title="Descarga los leads que ves (con los filtros aplicados) para Excel">⬇️ Exportar a Excel</button>
       </div>
       <div class="lh-filtros">
         <select id="lh-f-canal" class="lh-input" onchange="lhLeerFiltros()"></select>
@@ -38809,7 +38816,8 @@ function _lhFiltrados(){
     if(q){
       const enNombre = String(l.nombre || "").toLowerCase().indexOf(q) !== -1;
       const enTel = qTel.length >= 3 && _lhNormTel(l.telefono).indexOf(qTel) !== -1;
-      if(!enNombre && !enTel) return false;
+      const enDir = String(l.direccion || "").toLowerCase().indexOf(q) !== -1;   // p. ej. buscar por colonia
+      if(!enNombre && !enTel && !enDir) return false;
     }
     if(f.canal && l.canal !== f.canal) return false;
     if(f.servicio && l.servicio !== f.servicio) return false;
@@ -38898,7 +38906,7 @@ function _lhHtmlTablero(lista){
 
 function _lhHtmlTabla(lista){
   return '<div class="lh-tabla-wrap"><table class="lh-tabla"><thead><tr>'
-    + '<th>Nombre</th><th>Teléfono</th><th>Canal</th><th>Servicio</th><th>Etapa</th><th>Contacto</th><th>Seguimiento</th><th></th>'
+    + '<th>Nombre</th><th>Teléfono</th><th>Dirección</th><th>Canal</th><th>Servicio</th><th>m² · Total</th><th>Etapa</th><th>Contacto</th><th>Seguimiento</th><th>Promos</th><th></th>'
     + '</tr></thead><tbody>'
     + lista.map(function(l){
       const dias = _lhDiasEntre(l.fechaContacto);
@@ -38907,11 +38915,14 @@ function _lhHtmlTabla(lista){
       return '<tr class="' + (_lhSinSeguimiento(l) ? 'lh-fila-alerta' : '') + '" data-lh-id="' + _lhEsc(l.id) + '" onclick="lhAbrirDetalle(\'' + _lhEsc(l.id) + '\')">'
         + '<td class="lh-td-nombre">' + _lhEsc(l.nombre) + '</td>'
         + '<td>' + _lhEsc(_lhTelBonito(l.telefono)) + '</td>'
+        + '<td class="lh-td-dir">' + _lhEsc(l.direccion || "") + '</td>'
         + '<td>' + _lhChipCanal(l.canal) + '</td>'
-        + '<td>' + _lhEsc(l.servicio || "") + '</td>'
+        + '<td>' + _lhEsc(l.servicio || "") + (l.motivoAhoraNo ? '<div class="lh-td-sub">Ahora no: ' + _lhEsc(l.motivoAhoraNo) + '</div>' : '') + '</td>'
+        + '<td>' + (l.m2 ? _lhEsc(l.m2) + ' m²' : '—') + (l.totalWeb ? '<div class="lh-td-sub">$' + Number(l.totalWeb).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</div>' : '') + '</td>'
         + '<td>' + _lhChipEtapa(l.etapa) + '</td>'
         + '<td>' + _lhFechaCorta(l.fechaContacto) + (dias !== null ? '<div class="lh-td-sub">hace ' + Math.max(0, dias) + ' d</div>' : '') + '</td>'
         + '<td class="' + (venc ? 'lh-venc' : '') + '">' + (l.proximoSeguimiento ? _lhFechaCorta(l.proximoSeguimiento) + (venc ? ' · vencido' : '') : '—') + '</td>'
+        + '<td>' + (l.promociones ? '<span class="lh-promo" title="Aceptó recibir promociones">✓ Sí</span>' : '<span class="lh-td-sub">—</span>') + '</td>'
         + '<td onclick="event.stopPropagation()">' + (wa ? '<a class="lh-btn-wa" href="' + wa + '" target="_blank" rel="noopener" title="WhatsApp">' + LH_ICONOS.wa + '</a>' : '') + '</td>'
       + '</tr>';
     }).join("")
@@ -39158,6 +39169,13 @@ function lhAbrirDetalle(id){
             + '<button type="button" class="lh-link" onclick="lhCrearCotizacion(\'' + _lhEsc(l.id) + '\')">Crear otra</button></div>'
           : '<div>Sin cotización vinculada.</div><div class="lh-cot-botones"><button type="button" class="lh-btn lh-btn-pri" onclick="lhCrearCotizacion(\'' + _lhEsc(l.id) + '\')">Crear cotización</button></div>')
       + '</div>'
+      + ((l.origen === "web" || l.m2) ? '<div class="lh-web">🌐 <b>Cotizador web</b>'
+          + (l.sistemaWeb ? ' · ' + _lhEsc(l.sistemaWeb) : '') + (l.m2 ? ' · <b>' + _lhEsc(l.m2) + ' m²</b>' : '')
+          + (l.totalWeb ? ' · $' + Number(l.totalWeb).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : (l.m2 && l.m2 < 10 ? ' · menos de 10 m² (por WhatsApp)' : ''))
+          + (l.motivoAhoraNo ? '<br>Ahora no: <b>' + _lhEsc(l.motivoAhoraNo) + '</b>' : '')
+          + (l.solicitudWeb && l.solicitudWeb.tipo ? '<br>Pidió: <b>' + (l.solicitudWeb.tipo === "visita" ? 'visita técnica ' + _lhEsc(l.solicitudWeb.dia) + ', ' + _lhEsc(l.solicitudWeb.franja) : 'apartar fecha (que lo contacten)') + '</b>' : '')
+        + '</div>' : '')
+      + '<label class="lh-check"><input type="checkbox" id="lh-d-promos"' + (l.promociones ? ' checked' : '') + '> Acepta recibir promociones por WhatsApp</label>'
       + '<div class="lh-grid2">'
         + '<div><label class="lh-lbl">Nombre <span class="lh-req">*</span></label><input id="lh-d-nombre" class="lh-input" value="' + _lhEsc(l.nombre) + '"></div>'
         + '<div><label class="lh-lbl">Teléfono</label><input id="lh-d-tel" class="lh-input" type="tel" inputmode="tel" value="' + _lhEsc(_lhTelBonito(l.telefono)) + '"></div>'
@@ -39181,6 +39199,29 @@ function lhAbrirDetalle(id){
   Object.keys(escrito).forEach(function(k){ const el = document.getElementById(k); if(el) el.value = escrito[k]; });
 }
 
+// ── Exportar a Excel (CSV con acentos bien: UTF-8 con BOM) ──
+// Los leads que se ven con los filtros aplicados. Para promociones, filtra
+// la columna "Acepta promociones" = Sí.
+function lhExportar(){
+  const lista = _lhFiltrados();
+  if(!lista.length){ showToast("No hay leads para exportar con estos filtros"); return; }
+  const col = [
+    ["Nombre", l => l.nombre], ["Teléfono", l => _lhTelBonito(l.telefono)], ["WhatsApp", l => _lhWaUrl(l.telefono)],
+    ["Dirección", l => l.direccion], ["Canal", l => l.canal], ["Servicio", l => l.servicio], ["Sistema cotizado", l => l.sistemaWeb],
+    ["m²", l => l.m2], ["Total cotizado", l => l.totalWeb], ["Folio", l => l.cotizacionFolio], ["Etapa", l => l.etapa],
+    ["Fecha de contacto", l => l.fechaContacto], ["Próximo seguimiento", l => l.proximoSeguimiento],
+    ["Ahora no (motivo)", l => l.motivoAhoraNo], ["Acepta promociones", l => l.promociones ? "Sí" : "No"], ["Notas", l => l.notas]
+  ];
+  const celda = v => { const t = v == null ? "" : String(v); return /[",\n;]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const csv = "\uFEFF" + [col.map(c => c[0]).join(",")].concat(lista.map(l => col.map(c => celda(c[1](l))).join(","))).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = "Leads HOME " + _lhHoy() + ".csv";
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  showToast("⬇️ " + lista.length + " lead" + (lista.length === 1 ? "" : "s") + " exportado" + (lista.length === 1 ? "" : "s"));
+}
+window.lhExportar = lhExportar;
 function lhGuardarDetalle(id){
   const l = _lhLeads.find(x => x.id === id);
   if(!l) return;
@@ -39192,7 +39233,8 @@ function lhGuardarDetalle(id){
   const cambios = {
     nombre: nombre, telefono: telefono, canal: val("lh-d-canal") || l.canal, servicio: val("lh-d-servicio"),
     fechaContacto: val("lh-d-fecha") || l.fechaContacto, proximoSeguimiento: val("lh-d-seg"), fechaVisita: val("lh-d-visita"),
-    direccion: val("lh-d-dir").trim(), notas: val("lh-d-notas").trim(), actualizadoEn: new Date().toISOString()
+    direccion: val("lh-d-dir").trim(), notas: val("lh-d-notas").trim(), actualizadoEn: new Date().toISOString(),
+    promociones: !!(document.getElementById("lh-d-promos") || {}).checked
   };
   const guardar = function(){ _lhActualizar(id, cambios).then(function(ok){ if(ok){ document.getElementById("lh-detalle")?.remove(); showToast("✓ Lead actualizado"); } }); };
   if(dup){

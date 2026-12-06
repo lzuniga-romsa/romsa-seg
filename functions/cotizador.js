@@ -322,6 +322,8 @@ exports.cotizadorHomeCrear = onCall(OPCIONES_CREAR, async (request) => {
   if (accion === "ping") { correoTransporte(); return { ok: true }; }   // de paso abre la conexión del correo   // la página la despierta mientras el cliente escribe
   if (accion === "hojas") return guardarHojas(request);
   if (accion === "agendar") return agendar(request);
+  if (accion === "ahorano") return ahoraNo(request);
+  if (accion === "pequeno") return pequeno(request);
   return crear(request);
 });
 
@@ -358,6 +360,9 @@ async function crear(request) {
   const costeoId = "cos_" + ahora;
   const token = crypto.randomBytes(24).toString("base64url");
   const cotAuto = { sistema: opcion.sistema, m2, reparacion: "no", preparacion: "baja", direccion, tel, origen: "web" };
+  const promociones = d.promociones === true;
+  // Datos del prospecto en su lead (tabla de Leads HOME y exportación)
+  const datosWeb = { m2, sistemaWeb: titulo, totalWeb: c.totales.total, ultimaCotizacionWeb: hoy };
 
   const res = await db().runTransaction(async (tx) => {
     const folioDe = await siguienteFolio(tx);
@@ -400,7 +405,8 @@ async function crear(request) {
     if (leadPrevio) {
       const l = leadPrevio.data();
       lead = { cotizacionId: cotId, cotizacionFolio: folio, actualizadoEn: iso, notas: (l.notas ? l.notas + "\n" : "") + notaLead,
-               proximoSeguimiento: hoy };
+               proximoSeguimiento: hoy, ...datosWeb };
+      if (!l.promociones && promociones) lead.promociones = true;   // un "sí" no se quita con otra cotización
       if (!l.direccion) lead.direccion = direccion;
       if (ETAPAS.indexOf(l.etapa) < ETAPAS.indexOf("Cotización enviada")) {
         lead.etapa = "Cotización enviada";
@@ -413,6 +419,7 @@ async function crear(request) {
         etapa: "Cotización enviada", fechaVisita: "", proximoSeguimiento: hoy, cotizacionId: cotId, cotizacionFolio: folio, motivoPerdida: "",
         historial: [{ etapa: "Cotización enviada", fecha: iso, usuario: ORIGEN }],
         creadoPor: ORIGEN, creadoPorUid: "", creadoEn: iso, actualizadoEn: iso, origen: "web",
+        promociones, ...datosWeb,
       };
       tx.set(leadRef, lead);
     }
@@ -480,12 +487,6 @@ async function avisar(d) {
     "Ver cotización: " + enlace,
   ].filter(Boolean);
   const texto = lineas.join("\n");
-  const tareas = [];
-  const resultado = {};
-
-  // Correo
-  const usuario = secreto(AVISO_CORREO_USUARIO);
-  const para = (Array.isArray(conf.correos) && conf.correos.length ? conf.correos : [usuario]).filter((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x || ""));
   const asunto = "🏠 Cotización web " + d.cot.folio + " · " + d.nombre + " · " + peso(d.total);
   const html = '<div style="font-family:Arial,sans-serif;font-size:15px;color:#1B2430;max-width:560px;">'
     + '<div style="background:#0B1F3A;color:#fff;padding:16px 18px;border-radius:12px 12px 0 0;"><b style="font-size:17px;">Nueva cotización web</b><br><span style="opacity:.8;">' + escHtml(d.cot.folio) + "</span></div>"
@@ -500,9 +501,20 @@ async function avisar(d) {
     + '<a href="https://wa.me/52' + d.tel + '" style="display:inline-block;background:#1DA851;color:#fff;text-decoration:none;font-weight:bold;padding:11px 16px;border-radius:10px;margin:0 8px 8px 0;">Escribirle por WhatsApp</a>'
     + '<a href="' + enlace + '" style="display:inline-block;background:#0B1F3A;color:#fff;text-decoration:none;font-weight:bold;padding:11px 16px;border-radius:10px;margin:0 0 8px;">Ver su cotización</a>'
     + "</div></div>";
+  const resultado = await enviarAviso({ asunto, texto, html, archivo: d.cot.folio, conf });
+  await db().collection("cotizador_web").doc(d.codigo).set({ aviso: Object.assign({ ts: Date.now() }, resultado) }, { merge: true }).catch(() => {});
+  return resultado;
+}
+// Manda un aviso por correo y WhatsApp a ROMSA. archivo: nombre para la prueba.
+async function enviarAviso({ asunto, texto, html, archivo, conf }) {
+  conf = conf || await configAvisos();
+  const tareas = [];
+  const resultado = {};
+  const usuario = secreto(AVISO_CORREO_USUARIO);
+  const para = (Array.isArray(conf.correos) && conf.correos.length ? conf.correos : [usuario]).filter((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x || ""));
   if (para.length && usuario) {
     if (process.env.AVISO_PRUEBA_DIR) {
-      tareas.push(Promise.resolve().then(() => { require("fs").writeFileSync(require("path").join(process.env.AVISO_PRUEBA_DIR, "correo-" + d.cot.folio + ".json"), JSON.stringify({ de: usuario, para, asunto, texto, html })); resultado.correo = "ok"; }));
+      tareas.push(Promise.resolve().then(() => { require("fs").writeFileSync(require("path").join(process.env.AVISO_PRUEBA_DIR, "correo-" + archivo + ".json"), JSON.stringify({ de: usuario, para, asunto, texto, html })); resultado.correo = "ok"; }));
     } else {
       const t = correoTransporte();
       if (t) tareas.push(t.sendMail({ from: '"HOME by ROMSA · Cotizador web" <' + usuario + ">", to: para.join(", "), subject: asunto, text: texto, html })
@@ -521,16 +533,121 @@ async function avisar(d) {
       return { ok: r.ok && /queued|sent|enviad/i.test(cuerpo), cuerpo: r.status + ": " + cuerpo.slice(0, 120) };
     });
     if (process.env.AVISO_PRUEBA_DIR) {
-      tareas.push(Promise.resolve().then(() => { require("fs").writeFileSync(require("path").join(process.env.AVISO_PRUEBA_DIR, "whatsapp-" + d.cot.folio + ".json"), JSON.stringify({ wa, texto })); resultado.whatsapp = "ok"; }));
+      tareas.push(Promise.resolve().then(() => { require("fs").writeFileSync(require("path").join(process.env.AVISO_PRUEBA_DIR, "whatsapp-" + archivo + ".json"), JSON.stringify({ wa, texto })); resultado.whatsapp = "ok"; }));
     } else {
       tareas.push(enviar("52").then((r) => (r.ok ? r : enviar("521"))).then((r) => { resultado.whatsapp = r.ok ? "ok" : "error " + r.cuerpo; })
         .catch((e) => { resultado.whatsapp = "error: " + e.message; }));
     }
   }
   await Promise.all(tareas);
-  await db().collection("cotizador_web").doc(d.codigo).set({ aviso: Object.assign({ ts: Date.now() }, resultado) }, { merge: true }).catch(() => {});
   if (Object.values(resultado).some((v) => v !== "ok")) logger.warn("[Aviso] Resultado:", resultado);
   return resultado;
+}
+function avisoCorto(titulo, filas, pie) {
+  return '<div style="font-family:Arial,sans-serif;font-size:15px;color:#1B2430;max-width:560px;">'
+    + '<div style="background:#0B1F3A;color:#fff;padding:14px 18px;border-radius:12px 12px 0 0;"><b>' + escHtml(titulo) + "</b></div>"
+    + '<div style="border:1px solid #E3E8EF;border-top:0;padding:14px 18px;border-radius:0 0 12px 12px;">'
+    + filas.map((f) => '<p style="margin:0 0 6px;">' + f + "</p>").join("") + (pie || "") + "</div></div>";
+}
+const AVISO_TIEMPO = (p) => Promise.race([p, new Promise((r) => setTimeout(r, 4000))]).catch((e) => logger.warn("[Aviso]", e.message));
+
+// ═══ "Ahora no, gracias": por qué no avanza (queda en su lead) ═══
+const MOTIVOS = {
+  despues: "Es para más adelante",
+  presupuesto: "Está fuera de su presupuesto",
+  comparando: "Está comparando precios",
+  idea: "Solo quería una idea del costo",
+};
+const CUANDO = { "1m": "le escribimos en 1 mes", "3m": "le escribimos en 3 meses", yo: "él / ella nos busca" };
+// Días para el próximo seguimiento (null = sin seguimiento: "Yo los busco")
+function diasSeguimiento(motivo, cuando) {
+  if (motivo === "despues") return cuando === "1m" ? 30 : (cuando === "3m" ? 90 : null);
+  return { presupuesto: 7, comparando: 3, idea: 15 }[motivo];
+}
+async function ahoraNo(request) {
+  const d = request.data || {};
+  const codigo = String(d.codigo || "");
+  if (!/^[A-Z0-9-]{6,40}$/.test(codigo)) throw new HttpsError("invalid-argument", "Datos incompletos.");
+  const motivo = MOTIVOS[d.motivo] ? d.motivo : "";
+  const cuando = motivo === "despues" && CUANDO[d.cuando] ? d.cuando : "";
+  if (!motivo || (motivo === "despues" && !cuando)) throw new HttpsError("invalid-argument", "Elige una opción.");
+  const hoy = fechaZona();
+  const iso = new Date().toISOString();
+  const dias = diasSeguimiento(motivo, cuando);
+  const seguimiento = dias ? sumarDias(hoy, dias) : "";
+  const privRef = db().collection("cotizador_web").doc(codigo);
+  const r = await db().runTransaction(async (tx) => {
+    const priv = await tx.get(privRef);
+    if (!priv.exists) throw new HttpsError("not-found", "No existe esa cotización.");
+    const p = priv.data();
+    if ((p.ahoraNo || 0) >= AGENDA_MAX) return { folio: p.folio, repetido: true };
+    const leadRef = db().collection("home_leads").doc(p.leadId);
+    const lead = await tx.get(leadRef);
+    const txt = MOTIVOS[motivo] + (cuando ? " (" + CUANDO[cuando] + ")" : "");
+    if (lead.exists) {
+      const l = lead.data();
+      tx.set(leadRef, {
+        notas: (l.notas ? l.notas + "\n" : "") + hoy + " · " + ORIGEN + " (" + p.folio + "): Ahora no — " + txt,
+        motivoAhoraNo: txt, motivoAhoraNoClave: motivo, proximoSeguimiento: seguimiento, actualizadoEn: iso,
+      }, { merge: true });
+    }
+    tx.set(privRef, { ahoraNo: (p.ahoraNo || 0) + 1, ultimoAhoraNo: { motivo, cuando, ts: iso } }, { merge: true });
+    return { folio: p.folio, nombre: lead.exists ? lead.data().nombre : "", tel: lead.exists ? lead.data().telefono : "", txt };
+  });
+  if (!r.repetido) {
+    await AVISO_TIEMPO(enviarAviso({
+      asunto: "🕓 " + r.folio + " · " + r.nombre + ": ahora no — " + MOTIVOS[motivo],
+      texto: "🕓 Ahora no · " + r.folio + "\n" + r.nombre + " · " + r.tel + "\n" + r.txt + (seguimiento ? "\nPróximo seguimiento: " + seguimiento : "\nSin seguimiento programado"),
+      html: avisoCorto("Ahora no · " + r.folio, ["<b>" + escHtml(r.nombre) + "</b> · " + escHtml(r.tel), escHtml(r.txt),
+        seguimiento ? "Próximo seguimiento: <b>" + seguimiento + "</b>" : "Sin seguimiento programado (nos busca cuando quiera)."]),
+      archivo: "ahorano-" + r.folio,
+    }));
+  }
+  return { ok: true, seguimiento };
+}
+
+// ═══ Menos de 10 m²: no se cotiza, pero el prospecto queda en Leads HOME ═══
+async function pequeno(request) {
+  const d = request.data || {};
+  if (d.sitio) throw new HttpsError("invalid-argument", "No se pudo procesar la solicitud.");
+  const opcion = OPCIONES_WEB[d.opcion];
+  const nombre = texto(d.nombre, 80), direccion = texto(d.direccion, 160), tel = telefonoMx(d.telefono);
+  const m2 = Math.round((parseFloat(String(d.m2 || "").replace(",", ".")) || 0) * 100) / 100;
+  if (!opcion || nombre.length < 2 || direccion.length < 4 || !tel || !(m2 > 0 && m2 < M2_MIN)) throw new HttpsError("invalid-argument", "Datos incompletos.");
+  const ipHash = hash("cotizador|" + ipDe(request)).slice(0, 32);
+  const [, leadPrevio] = await Promise.all([revisarLimite(ipHash), leadExistente(tel)]);
+  const hoy = fechaZona(), iso = new Date().toISOString();
+  const titulo = RECETAS_HOME[opcion.sistema].cot.titulo;
+  const nota = hoy + " · " + ORIGEN + ": pidió cotizar " + titulo + " · " + m2 + " m² (menos de " + M2_MIN + " m²: lo atiende un asesor por WhatsApp)";
+  const promociones = d.promociones === true;
+  const datosWeb = { m2, sistemaWeb: titulo, totalWeb: null, ultimaCotizacionWeb: hoy };
+  if (leadPrevio) {
+    const l = leadPrevio.data();
+    const cambio = { notas: (l.notas ? l.notas + "\n" : "") + nota, proximoSeguimiento: hoy, actualizadoEn: iso };
+    // Si ya tiene una cotización web, se conservan sus datos (m², total…);
+    // lo de menos de 10 m² queda en las notas
+    if (!l.totalWeb) Object.assign(cambio, datosWeb);
+    if (!l.direccion) cambio.direccion = direccion;
+    if (!l.promociones && promociones) cambio.promociones = true;
+    await leadPrevio.ref.set(cambio, { merge: true });
+  } else {
+    await db().collection("home_leads").add({
+      nombre, telefono: tel, canal: ORIGEN, servicio: opcion.servicioLead, direccion, notas: nota, fechaContacto: hoy,
+      etapa: "Nuevo", fechaVisita: "", proximoSeguimiento: hoy, cotizacionId: "", cotizacionFolio: "", motivoPerdida: "",
+      historial: [{ etapa: "Nuevo", fecha: iso, usuario: ORIGEN }],
+      creadoPor: ORIGEN, creadoPorUid: "", creadoEn: iso, actualizadoEn: iso, origen: "web", promociones, ...datosWeb,
+    });
+  }
+  const telBonito = tel.slice(0, 3) + " " + tel.slice(3, 6) + " " + tel.slice(6);
+  await AVISO_TIEMPO(enviarAviso({
+    asunto: "📏 Menos de 10 m² · " + nombre + " · " + m2 + " m²",
+    texto: "📏 Pidió cotizar menos de 10 m² (lo atiende un asesor)\n" + titulo + " · " + m2 + " m²\nCliente: " + nombre + "\nWhatsApp: " + telBonito + " (wa.me/52" + tel + ")\nDirección: " + direccion,
+    html: avisoCorto("Menos de 10 m² · lo atiende un asesor", [escHtml(titulo) + " · <b>" + m2 + " m²</b>", "<b>Cliente:</b> " + escHtml(nombre),
+      "<b>WhatsApp:</b> " + escHtml(telBonito), "<b>Dirección:</b> " + escHtml(direccion)],
+      '<a href="https://wa.me/52' + tel + '" style="display:inline-block;background:#1DA851;color:#fff;text-decoration:none;font-weight:bold;padding:11px 16px;border-radius:10px;margin-top:6px;">Escribirle por WhatsApp</a>'),
+    archivo: "pequeno-" + tel,
+  }));
+  return { ok: true };
 }
 
 // ── PDF armado aquí con las hojas (JPEG) que genera la página ──

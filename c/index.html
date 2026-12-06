@@ -67,6 +67,27 @@
   .btn-cta b{ font-family:Montserrat,Inter,sans-serif; font-size:17.5px; font-weight:900; letter-spacing:.3px; text-shadow:0 1px 1px rgba(0,0,0,.18); }
   .btn-cta span{ font-size:12.5px; font-weight:600; opacity:.96; margin-top:3px; }
   .nota-cta{ text-align:center; font-size:13px; font-weight:700; color:#0B6B33; margin:10px 0 0; }
+  /* "Ahora no, gracias" */
+  .ahora-no{ display:block; margin:12px auto 0; background:none; border:none; font:inherit; font-size:14px; font-weight:600; color:var(--tx2); text-decoration:underline; text-underline-offset:3px; cursor:pointer; padding:6px; }
+  .detiene{ margin-top:14px; border:1.5px solid var(--linea); border-radius:16px; padding:16px 14px; background:#FAFBFD; }
+  .detiene h2{ font-size:16px; color:var(--navy); margin:0 0 4px; font-weight:800; }
+  .detiene .sub{ font-size:12.5px; color:var(--tx2); margin:0 0 12px; }
+  .opc{ display:flex; align-items:center; gap:10px; width:100%; text-align:left; background:#fff; border:2px solid var(--linea); border-radius:12px; padding:12px; font:inherit; font-size:15px; font-weight:700; color:var(--navy); margin-bottom:8px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .opc.sel{ border-color:var(--azul); background:#F1F6FD; }
+  .opc .e{ font-size:20px; }
+  .opc-sub{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin:0 0 10px; }
+  .opc-sub .opc{ justify-content:center; text-align:center; font-size:13px; padding:10px 6px; margin:0; }
+  .resp{ border-radius:14px; padding:14px; margin-top:4px; font-size:14px; line-height:1.45; }
+  .resp b.t{ display:block; font-size:15px; margin-bottom:4px; }
+  .resp.verde{ background:#F0FBF4; border:1.5px solid #A7E9BF; color:#0B6B33; }
+  .resp.azul{ background:#EEF4FC; border:1.5px solid #BFD6F2; color:#1E3A66; }
+  .resp ul{ margin:8px 0 0; padding-left:4px; list-style:none; } .resp li{ margin:4px 0; }
+  .meses{ display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:10px; }
+  .meses div{ background:#fff; border:1px solid #A7E9BF; border-radius:10px; padding:8px; text-align:center; font-size:12.5px; color:#1B2430; }
+  .meses div b{ display:block; font-size:15px; color:#0B1F3A; }
+  .chico{ font-size:11px; color:var(--tx2); margin-top:8px; }
+  .btn-cta.mini{ margin-top:12px; padding:12px 14px; animation:none; }
+  .btn-cta.mini b{ font-size:15px; }
   .btn-cta:active{ transform:scale(.98); }
   @keyframes latido{ 0%,100%{ box-shadow:0 8px 22px rgba(29,168,81,.38), 0 0 0 0 rgba(37,211,102,.45); } 50%{ box-shadow:0 8px 22px rgba(29,168,81,.38), 0 0 0 10px rgba(37,211,102,0); } }
   @media (prefers-reduced-motion: reduce){ .btn-cta{ animation:none; } }
@@ -131,6 +152,23 @@
         <p class="nota" style="margin-top:10px;">Un asesor de HOME by ROMSA confirmará contigo el día y la hora.</p>
       </div>
       <p id="nota-cta" class="nota-cta oculto">Sin compromiso · Precio válido 30 días</p>
+      <button type="button" id="ahora-no" class="ahora-no oculto" aria-expanded="false" aria-controls="detiene">Ahora no, gracias</button>
+      <div id="detiene" class="detiene oculto">
+        <h2>¿Qué te detiene?</h2>
+        <p class="sub">Un toque y listo. Nos ayuda a atenderte mejor.</p>
+        <div role="radiogroup" aria-label="Qué te detiene">
+          <button type="button" class="opc" data-motivo="despues" role="radio" aria-checked="false"><span class="e" aria-hidden="true">⏳</span>Es para más adelante</button>
+          <div id="opc-cuando" class="opc-sub oculto" role="radiogroup" aria-label="Cuándo">
+            <button type="button" class="opc" data-cuando="1m" role="radio" aria-checked="false">Escríbanme en 1 mes</button>
+            <button type="button" class="opc" data-cuando="3m" role="radio" aria-checked="false">En 3 meses</button>
+            <button type="button" class="opc" data-cuando="yo" role="radio" aria-checked="false">Yo los busco</button>
+          </div>
+          <button type="button" class="opc" data-motivo="presupuesto" role="radio" aria-checked="false"><span class="e" aria-hidden="true">💰</span>Está fuera de mi presupuesto</button>
+          <button type="button" class="opc" data-motivo="comparando" role="radio" aria-checked="false"><span class="e" aria-hidden="true">⚖️</span>Estoy comparando precios</button>
+          <button type="button" class="opc" data-motivo="idea" role="radio" aria-checked="false"><span class="e" aria-hidden="true">👀</span>Solo quería una idea del costo</button>
+        </div>
+        <div id="resp" aria-live="polite"></div>
+      </div>
       <p id="nota" class="nota">Precio cerrado — sin cambios · Supervisión profesional durante la obra</p>
     </section>
 
@@ -203,6 +241,7 @@
     $("cta").classList.remove("oculto");
     $("cta2").classList.remove("oculto");
     $("nota-cta").classList.remove("oculto");
+    $("ahora-no").classList.remove("oculto");
     $("cta2").addEventListener("click", function(){ $("cta").click(); });
     if(!agenda){
       Array.prototype.forEach.call(document.querySelectorAll(".btn-cta span"), function(s){ s.textContent = "Visita técnica sin costo · te confirmamos por WhatsApp"; });
@@ -218,6 +257,66 @@
     // Misma función que creó la cotización (ya está encendida): responde más rápido
     var cotizador = app.functions("us-central1").httpsCallable("cotizadorHomeCrear", { timeout: 20000 });
     var agendar = function(datos){ return cotizador(Object.assign({ accion: "agendar" }, datos)); };
+
+    // ── "Ahora no, gracias": por qué no avanza (queda en su lead) ──
+    // Pago a meses: mismas tasas de Mercado Pago que el PDF de HOME (con la
+    // comisión y su IVA). Regla de marca: nunca decir "sin intereses".
+    var TASAS_MESES = { 3: 0.0469, 6: 0.0769, 9: 0.1119, 12: 0.1289 }, IVA_COMISION = 0.08;
+    var motivo = "", cuando = "";
+    function marcarOpc(sel, attr, val){
+      Array.prototype.forEach.call(document.querySelectorAll(sel), function(b){ var on = b.getAttribute(attr) === val; b.classList.toggle("sel", on); b.setAttribute("aria-checked", on ? "true" : "false"); });
+    }
+    function respuesta(){
+      var r = $("resp"), total = Number(d.total || 0);
+      if(motivo === "despues" && !cuando){ r.innerHTML = ""; return; }
+      if(motivo === "despues"){
+        r.innerHTML = cuando === "yo"
+          ? '<div class="resp azul"><b class="t">¡Gracias! Aquí tienes tu cotización cuando la necesites</b>Tu precio vale 30 días. Cuando estés listo, aparta tu fecha desde este mismo enlace.</div>'
+          : '<div class="resp azul"><b class="t">✅ ¡Listo! Te escribimos en ' + (cuando === "1m" ? "1 mes" : "3 meses") + '</b>Tu precio de <b>' + peso(total) + '</b> vale 30 días. Si antes quieres avanzar, aparta tu fecha cuando gustes.</div>';
+      } else if(motivo === "presupuesto"){
+        r.innerHTML = '<div class="resp verde"><b class="t">💳 Puedes pagarlo a meses con tarjeta</b>Con tu total de ' + peso(total) + ':<div class="meses">'
+          + Object.keys(TASAS_MESES).map(function(m){ return '<div><b>' + m + ' meses</b>' + peso(total * (1 + TASAS_MESES[m] * (1 + IVA_COMISION)) / m) + '/mes</div>'; }).join("")
+          + '</div><div class="chico">Pagos con tarjeta en terminal Mercado Pago, sujetos a aprobación del banco. Montos con comisión incluida.</div></div>';
+      } else if(motivo === "comparando"){
+        r.innerHTML = '<div class="resp azul"><b class="t">Al comparar, revisa esto 👇</b><ul>'
+          + '<li>🔒 <b>Precio cerrado</b> después de la visita técnica: sin sorpresas</li>'
+          + '<li>👷 Supervisión profesional durante toda la obra</li>'
+          + '<li>✨ Materiales de primera calidad</li>'
+          + '<li>🛡️ Garantía de 12 meses por escrito</li></ul></div>';
+      } else if(motivo === "idea"){
+        r.innerHTML = '<div class="resp azul"><b class="t">¡Perfecto, gracias por cotizar!</b>Guarda este enlace: tu precio vale 30 días. Cuando estés listo, aparta tu fecha aquí mismo.</div>';
+      }
+      // Siempre a la mano: el botón para apartar fecha
+      var mini = document.createElement("button");
+      mini.type = "button"; mini.className = "btn btn-cta mini";
+      mini.innerHTML = $("cta").querySelector("svg").outerHTML + "<b>APARTAR MI FECHA</b><span>Visita técnica sin costo</span>";
+      mini.addEventListener("click", function(){ $("cta").click(); });
+      r.appendChild(mini);
+    }
+    function guardarMotivo(){
+      if(!motivo || (motivo === "despues" && !cuando)) return;
+      cotizador({ accion: "ahorano", codigo: codigo, motivo: motivo, cuando: cuando }).catch(function(e){ console.warn("[Ahora no]", e); });
+    }
+    $("ahora-no").addEventListener("click", function(){
+      var abierto = $("detiene").classList.toggle("oculto") === false;
+      this.setAttribute("aria-expanded", abierto ? "true" : "false");
+      if(abierto) $("detiene").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-motivo]"), function(b){
+      b.addEventListener("click", function(){
+        motivo = b.getAttribute("data-motivo"); cuando = "";
+        marcarOpc("[data-motivo]", "data-motivo", motivo); marcarOpc("[data-cuando]", "data-cuando", "");
+        $("opc-cuando").classList.toggle("oculto", motivo !== "despues");
+        respuesta(); guardarMotivo();
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-cuando]"), function(b){
+      b.addEventListener("click", function(){
+        cuando = b.getAttribute("data-cuando");
+        marcarOpc("[data-cuando]", "data-cuando", cuando);
+        respuesta(); guardarMotivo();
+      });
+    });
     // Anota la solicitud en el CRM y abre WhatsApp; si la anotación falla,
     // WhatsApp se abre igual (el mensaje trae todo)
     function enviar(tipo, dia, franja, btn, textoBtn){
@@ -265,7 +364,8 @@
       return /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(img) ? img : "";
     }).catch(function(){ return null; }).then(function(u){
       // Un tropiezo de red: se intenta una vez más antes de quitar la foto
-      if(u === null && !reintento) return new Promise(function(r){ setTimeout(r, 1500); }).then(function(){ return fotoSubida(app, id, true); });
+      reintento = reintento || 0;
+      if(u === null && reintento < 2) return new Promise(function(r){ setTimeout(r, 1500 * (reintento + 1)); }).then(function(){ return fotoSubida(app, id, reintento + 1); });
       return u || "";
     });
   }

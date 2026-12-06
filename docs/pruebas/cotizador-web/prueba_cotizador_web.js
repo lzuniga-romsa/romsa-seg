@@ -113,7 +113,14 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     const peqTxt = decodeURIComponent(peq.href.split('text=')[1] || '');
     ok(peq.vis && /^https:\/\/wa\.me\/526863513988\?/.test(peq.href) && /8 m²/.test(peqTxt) && /Ana López/.test(peqTxt) && peq.url === '/cotiza/', 'Menos de 10 m² (8): no cotiza; "Para áreas menores a 10 m² te cotizamos directo por WhatsApp" con botón a 686 351 3988');
     await p.screenshot({ path: path.join(OUT, 'cotizador-2b-pequeno.png') });
+    // El prospecto de menos de 10 m² también queda en Leads HOME
+    { const t0p = Date.now(); for (let i = 0; i < 60; i++){ if (await a.evaluate(async () => (await db.collection('home_leads').where('telefono', '==', '6865551234').get()).size) === 1) break; await p.waitForTimeout(500); }
+      console.log('   (lead de menos de 10 m² en ' + ((Date.now() - t0p) / 1000).toFixed(1) + ' s)'); }
+    const lp = await a.evaluate(async () => { const q = await db.collection('home_leads').where('telefono', '==', '6865551234').get(); return q.docs.map(d => d.data()); });
+    ok(lp.length === 1 && lp[0].etapa === 'Nuevo' && lp[0].canal === 'Cotizador web' && lp[0].m2 === 8 && lp[0].direccion === 'Av. Reforma 123, Col. Centro' && /menos de 10 m²/.test(lp[0].notas) && lp[0].promociones === false, 'Menos de 10 m²: el prospecto queda en Leads HOME (Nuevo, 8 m², teléfono y dirección)');
+    { const f = path.join(process.env.AVISO_PRUEBA_DIR, 'correo-pequeno-6865551234.json'); ok(fs.existsSync(f) && /Menos de 10 m²/.test(JSON.parse(fs.readFileSync(f, 'utf8')).asunto), 'Menos de 10 m²: llega el aviso a ROMSA'); }
     await p.fill('#m2', '68');
+    await p.check('#promociones');
     await p.screenshot({ path: path.join(OUT, 'cotizador-2-datos.png'), fullPage: true });
 
     // Generar
@@ -157,6 +164,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     ok(enl.origen === 'web' && enl.total === cot.granTotal && enl.m2 === 68 && enl.cliente === 'Ana López' && /^https?:\/\//.test(enl.url) && Array.isArray(enl.paginas) && enl.paginas.length >= 2, 'Enlace: origen web, total, m², PDF y ' + (enl.paginas || []).length + ' hojas');
     ok(Array.isArray(enl.antesDespues) && enl.antesDespues.length === 7, 'Enlace: Antes / Después del sistema (' + (enl.antesDespues || []).length + ' pares, sin configuración guardada)');
     ok(!('costoTotal' in enl) && !JSON.stringify(enl).includes('costoUnit'), 'Enlace público sin costos');
+    ok(lead.promociones === true && lead.m2 === 68 && lead.totalWeb === cot.granTotal && lead.sistemaWeb === 'Renovación de Piso Estampado - Brillo', 'Lead: m², total, sistema y "acepta promociones" (marcó la casilla)');
     ok(lead.canal === 'Cotizador web' && lead.etapa === 'Cotización enviada' && lead.telefono === '6865551234' && lead.cotizacionId === priv.cotizacionId && lead.cotizacionFolio === cot.folio && lead.servicio === 'Piso estampado' && /68 m²/.test(lead.notas), 'Lead HOME: canal Cotizador web, Cotización enviada, folio ' + lead.cotizacionFolio);
 
     // PDF: se descarga y es un PDF
@@ -205,6 +213,36 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
       ok(priv0.aviso && priv0.aviso.correo === 'ok' && priv0.aviso.whatsapp === 'ok', 'El resultado del aviso queda anotado en la cotización (correo ok, WhatsApp ok)'); }
     const leadC = await leer(a, 'home_leads', priv.leadId);
     ok(leadC.solicitudWeb && leadC.solicitudWeb.tipo === 'contacto', 'Lead: se anota que pidió que lo contacten');
+
+    // ═══ "Ahora no, gracias" ═══
+    await p.goto(BASE + '/c/#' + codigo); await p.waitForSelector('#ok:not(.oculto)', { timeout: 20000 }).catch(() => {});
+    ok(await p.isVisible('#ahora-no') && !(await p.isVisible('#detiene')), '"Ahora no, gracias" discreto debajo del botón');
+    await p.click('#ahora-no'); await p.waitForTimeout(300);
+    ok(await p.$$eval('#detiene [data-motivo]', b => b.map(x => x.textContent.trim()).join('|')) === '⏳Es para más adelante|💰Está fuera de mi presupuesto|⚖️Estoy comparando precios|👀Solo quería una idea del costo', '"¿Qué te detiene?" con las 4 opciones');
+    const leadDe = () => leer(a, 'home_leads', priv.leadId);
+    const esperaLead = async (fn) => { for (let i = 0; i < 30; i++){ const l = await leadDe(); if (fn(l)) return l; await p.waitForTimeout(300); } return leadDe(); };
+    const masDias = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    await p.click('[data-motivo="presupuesto"]');
+    const rPres = await p.textContent('#resp');
+    const esperado3 = '$' + (cot.granTotal * (1 + 0.0469 * 1.08) / 3).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    ok(/Puedes pagarlo a meses con tarjeta/.test(rPres) && rPres.includes(esperado3) && /12 meses/.test(rPres) && !/sin intereses/i.test(rPres) && /APARTAR MI FECHA/.test(rPres), 'Presupuesto: pago a 3, 6, 9 y 12 meses con su total (' + esperado3 + '/mes a 3), sin "sin intereses", y el botón de apartar');
+    let lA = await esperaLead(l => /presupuesto/.test(l.motivoAhoraNo || ''));
+    ok(lA.motivoAhoraNo === 'Está fuera de su presupuesto' && lA.proximoSeguimiento === masDias(7), 'Lead: "Ahora no — fuera de presupuesto" y seguimiento en 7 días');
+    await p.screenshot({ path: path.join(OUT, 'cotizador-9-presupuesto.png') });
+    await p.click('[data-motivo="comparando"]');
+    const rComp = await p.textContent('#resp');
+    ok(/Materiales de primera calidad/.test(rComp) && !/alif|poliuretano|easy/i.test(rComp) && /Precio cerrado/.test(rComp) && /Garantía de 12 meses/.test(rComp), 'Comparando: "Materiales de primera calidad", sin nombrar productos');
+    await p.click('[data-motivo="despues"]');
+    ok(await p.isVisible('#opc-cuando') && (await p.textContent('#resp')).trim() === '', 'Más adelante: pregunta cuándo (1 mes / 3 meses / Yo los busco)');
+    await p.click('[data-cuando="1m"]');
+    lA = await esperaLead(l => /1 mes/.test(l.motivoAhoraNo || ''));
+    ok(/Te escribimos en 1 mes/.test(await p.textContent('#resp')) && lA.proximoSeguimiento === masDias(30), '"Escríbanme en 1 mes": seguimiento en 30 días');
+    await p.click('[data-cuando="yo"]');
+    lA = await esperaLead(l => /nos busca/.test(l.motivoAhoraNo || ''));
+    ok(/cuando la necesites/.test(await p.textContent('#resp')) && lA.proximoSeguimiento === '' && /Ahora no — Es para más adelante \(él \/ ella nos busca\)/.test(lA.notas), '"Yo los busco": sin seguimiento programado (no invasivo)');
+    await p.screenshot({ path: path.join(OUT, 'cotizador-9b-despues.png') });
+    await p.goto('about:blank');
+    { const f = path.join(process.env.AVISO_PRUEBA_DIR, 'whatsapp-ahorano-' + cot.folio + '.json'); ok(fs.existsSync(f) && /Ahora no/.test(JSON.parse(fs.readFileSync(f, 'utf8')).texto), 'Llega el aviso de "Ahora no" a ROMSA'); }
 
     // ═══ Editor del cotizador web en el CRM (admin) ═══
     await a.evaluate(() => { selectModule('cotizaciones'); }); await a.waitForTimeout(400);
@@ -296,6 +334,15 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     await a.evaluate(id => lhAbrirDetalle(id), priv.leadId); await a.waitForTimeout(400);
     const det = await a.evaluate(() => document.getElementById('lh-detalle') ? document.getElementById('lh-detalle').innerText : '');
     ok(/Cotizador web/.test(det) && det.includes(cot.folio), 'Detalle del lead: canal "Cotizador web" y la cotización ' + cot.folio);
+    ok(/68 m²/.test(det) && /Ahora no: Es para más adelante/.test(det) && await a.$eval('#lh-d-promos', c => c.checked), 'Detalle del lead: m², total, "Ahora no" y casilla de promociones');
+    await a.evaluate(() => document.getElementById('lh-detalle')?.remove());
+    await a.evaluate(() => lhSetVista('tabla')); await a.waitForTimeout(400);
+    const filaT = await a.evaluate(id => { const tr = document.querySelector('.lh-tabla tr[data-lh-id="' + id + '"]'); return tr ? tr.innerText : ''; }, priv.leadId);
+    ok(/Av\. Reforma 123/.test(filaT) && /68 m²/.test(filaT) && /✓ Sí/.test(filaT), 'Tabla de Leads HOME: dirección, m² · total y promociones');
+    await a.screenshot({ path: path.join(OUT, 'cotizador-10-tabla.png') });
+    const [descarga] = await Promise.all([a.waitForEvent('download', { timeout: 10000 }), a.click('#lh-exportar')]);
+    const csv = fs.readFileSync(await descarga.path(), 'utf8');
+    ok(csv.charCodeAt(0) === 0xFEFF && /^\uFEFFNombre,Teléfono,WhatsApp,Dirección/.test(csv) && /Ana López,686 555 1234,https:\/\/wa\.me\/526865551234,"?Av\. Reforma 123, Col\. Centro"?/.test(csv) && /,Sí,/.test(csv) && /\.csv$/.test(descarga.suggestedFilename()), '"⬇️ Exportar a Excel": CSV con nombre, teléfono, WhatsApp, dirección, m², total y promociones (' + descarga.suggestedFilename() + ')');
     await a.screenshot({ path: path.join(OUT, 'cotizador-5-lead.png') });
     await a.evaluate(() => document.getElementById('lh-detalle')?.remove());
 
@@ -327,17 +374,21 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     const lead4 = await leer(a, 'home_leads', priv.leadId);
     ok(r2.ok && priv2.leadId === priv.leadId && lead4.cotizacionFolio === r2.d.cot.folio && (lead4.notas.match(/Cotizador web: HOME-/g) || []).length === 2, 'Mismo WhatsApp (+52…): actualiza el mismo lead, no crea otro');
     ok(r2.ok && r2.d.cot.partidas[0].servicio === 'Sistema Grind and Seal - Brillo' && r2.d.cot.partidas[0].qty === 30, 'Opción concreto → Sistema Grind and Seal - Brillo');
+    const pq = await llamar('cotizadorHomeCrear', { accion: 'pequeno', opcion: 'color', nombre: 'Ana López', direccion: 'Av. Reforma 123', telefono: '6865551234', m2: 5 });
+    const lpq = await leer(a, 'home_leads', priv.leadId);
+    ok(pq.ok && lpq.m2 === 30 && lpq.totalWeb === r2.d.cot.granTotal && /5 m² \(menos de 10/.test(lpq.notas), 'Un "menos de 10 m²" después de cotizar no borra los datos de su cotización (queda en notas)');
     { const dir = process.env.AVISO_PRUEBA_DIR; const leerJ = f => { try{ return JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); }catch(e){ return null; } };
       const co = leerJ('correo-' + (r2.ok && r2.d.cot.folio) + '.json'), w = leerJ('whatsapp-' + (r2.ok && r2.d.cot.folio) + '.json');
       ok(co && co.para.join() === 'ventas@ejemplo.com,gerencia@ejemplo.com' && w && w.wa === '6861112222' && /Ya estaba en Leads HOME/.test(co.texto), 'Avisos con lo configurado en el CRM: 2 correos y WhatsApp 686 111 2222 (y dice que ya estaba en Leads HOME)'); }
     const enl2 = r2.ok && await leer(a, 'enlaces_cotizacion', r2.d.codigo);
     ok(enl2 && enl2.antesDespues[0] && /^u/.test(enl2.antesDespues[0].antes) && /f02\.jpg$/.test(enl2.antesDespues[0].despues), 'Cotización web nueva: su antes / después lleva la foto subida');
-    const p3 = await pagina(ctx); p3.consola = []; p3.on('console', m => p3.consola.push(m.type() + ': ' + m.text().slice(0, 150)));
+    const ctx3 = await contexto(b, true); const p3 = await pagina(ctx3); p3.consola = []; p3.on('console', m => p3.consola.push(m.type() + ': ' + m.text().slice(0, 150))); p3.on('response', r => { if (r.status() >= 500) p3.consola.push('HTTP ' + r.status() + ' ' + r.url().slice(0, 160)); });
     await p3.goto(BASE + '/c/#' + r2.d.codigo); await p3.waitForSelector('#ok:not(.oculto)', { timeout: 20000 }).catch(() => {});
-    await p3.waitForFunction(() => { const i = document.querySelector('#ad-items .ad-item img'); return i && /^data:image\/jpeg/.test(i.src); }, null, { timeout: 15000 }).catch(() => {});
+    await p3.waitForFunction(() => { const i = document.querySelector('#ad-items .ad-item img'); return i && /^data:image\/jpeg/.test(i.src); }, null, { timeout: 25000 }).catch(() => {});
     ok(await p3.evaluate(() => { const i = document.querySelector('#ad-items .ad-item img'); return !!i && /^data:image\/jpeg/.test(i.src); }), 'Página /c/ del cliente: muestra la foto subida en el ANTES');
+    if (!R[R.length - 1].startsWith('PASS')) console.log('   DEBUG lectura directa:', await p3.evaluate(async id => { const t = performance.now(); try{ const s = await Promise.race([firebase.app().firestore().collection('cotizador_publico_fotos').doc(id).get(), new Promise((_, r) => setTimeout(() => r(new Error('timeout 20s')), 20000))]); return 'existe=' + s.exists + ' largo=' + ((s.data() || {}).img || '').length + ' en ' + Math.round(performance.now() - t) + ' ms'; }catch(e){ return 'error ' + (e.code || '') + ' ' + e.message; } }, enl2.antesDespues[0].antes));
     if (!R[R.length - 1].startsWith('PASS')) console.log('   DEBUG /c/:', JSON.stringify(await p3.evaluate(() => Array.from(document.querySelectorAll('#ad-items .ad-item')).slice(0, 2).map(it => Array.from(it.querySelectorAll('img')).map(i => (i.getAttribute('src') || 'SIN-SRC').slice(0, 40))))), p3.errs, p3.consola);
-    await p3.close();
+    await p3.close(); await ctx3.close();
     ok(r2.ok && !('costeoIdOrigen' in r2.d.cot) && !JSON.stringify(r2.d).includes('costoUnit') && !JSON.stringify(r2.d).includes('utilidad'), 'La respuesta al navegador no trae costos ni utilidad');
     // Las 4 opciones
     const sistemas = {};
