@@ -8,8 +8,14 @@ nombre, dirección, WhatsApp y m², y recibe su cotización al momento.
 En **Cotizaciones → 🏠 Cotización automática → 🌐 Cotizador web — página pública**
 (solo admin) se puede:
 
-- **Copiar el enlace** o mandarlo por WhatsApp. Sirve para WhatsApp, Messenger,
-  Instagram, etc.
+- **Copiar el enlace** o mandarlo por WhatsApp. El enlace con nombre es
+  **romsaindustrial-obras.com/HOMEbyROMSA-Cotiza**: la carpeta
+  `HOMEbyROMSA-Cotiza/` lleva a `/cotiza/` y trae la vista previa para WhatsApp.
+  `404.html` también acepta `homebyromsa-cotiza` en minúsculas. Sirve para
+  WhatsApp, Messenger, Instagram, etc.
+- **Elegir el WhatsApp que recibe a los clientes** ("Quiero continuar" y
+  "Tengo una pregunta" de las cotizaciones web). Por default es el de HOME,
+  686 175 4812.
 - **Prender o apagar la agenda de visita técnica.** Viene apagada.
   - Apagada: el botón "Quiero continuar" abre WhatsApp directo con un asesor.
   - Prendida: el cliente elige día y horario, o que lo contacten.
@@ -40,7 +46,8 @@ Sin configuración guardada, la página usa la de fábrica:
 
 ## Cómo funciona
 
-1. **`/cotiza/`** (página pública). Hay 4 opciones, cada una con su antes / después:
+1. **`/cotiza/`** (página pública). Hay 4 opciones en un mosaico de 2 × 2,
+   cada una con su antes / después:
 
    | Opción | Sistema |
    |---|---|

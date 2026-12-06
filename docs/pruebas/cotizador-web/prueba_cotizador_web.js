@@ -81,12 +81,19 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     const p = await pagina(ctx);
     await p.goto(BASE + '/cotiza/'); await p.waitForSelector('.op', { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(500);
     ok((await p.$$('.op')).length === 4, 'Página /cotiza/ (sin configuración guardada): 4 opciones');
+    { const pa = await pagina(ctx); await pa.goto(BASE + '/HOMEbyROMSA-Cotiza'); await pa.waitForURL(/\/cotiza\/$/, { timeout: 10000 }).catch(() => {});
+      const og = await (await fetch(BASE + '/HOMEbyROMSA-Cotiza/')).text();
+      ok(/\/cotiza\/$/.test(pa.url()) && /og:title" content="Cotiza tu piso en 1 minuto/.test(og), 'Enlace con nombre romsaindustrial-obras.com/HOMEbyROMSA-Cotiza → abre el cotizador (con vista previa para WhatsApp)'); await pa.close(); }
     const textos = await p.$$eval('.op', els => els.map(e => e.textContent));
     ok(/Solo brillo, mi piso se ve opaco/.test(textos[0]) && /Cambiar el color, se ve deslavado o descascarado/.test(textos[1]) && /Renovar mi piso estampado con brillo/.test(textos[2]) && /Piso de concreto interior o exterior/i.test(textos[3]), 'Textos de las 4 opciones');
     const imgs = await p.$$eval('.op img', els => els.map(e => e.getAttribute('src')));
     const imgsOk = await p.evaluate(async srcs => (await Promise.all(srcs.map(s => fetch(s).then(r => r.ok)))).every(Boolean), imgs);
     ok(imgs.length === 6 && imgsOk && !imgs.some(s => /f0[89]\.jpg/.test(s)), 'Default: la opción "Solo brillo" va sin fotos (sin el piso rojo); las otras 3 con sus 6 fotos (' + imgs.map(s => s.split('/').pop()).join(', ') + ')');
-    ok(await p.$eval('.op[data-op="brillo"]', e => e.classList.contains('op-sinfoto') && !e.querySelector('img')), 'Opción sin fotos: tarjeta solo con texto');
+    ok(await p.$eval('.op[data-op="brillo"]', e => !!e.querySelector('.op-fotos.vacia') && !e.querySelector('img')), 'Opción sin fotos: tarjeta con su emoji en lugar de fotos');
+    const mosaico = await p.evaluate(() => { const ops = Array.from(document.querySelectorAll('.op')).map(e => e.getBoundingClientRect());
+      return { cols: new Set(ops.map(r => Math.round(r.left))).size, filas: new Set(ops.map(r => Math.round(r.top))).size, abajo: Math.max.apply(null, ops.map(r => r.bottom)), alto: window.innerHeight }; });
+    ok(mosaico.cols === 2 && mosaico.filas === 2 && mosaico.abajo <= mosaico.alto, 'Mosaico 2 × 2: las 4 opciones caben en la pantalla del celular sin bajar (termina en ' + Math.round(mosaico.abajo) + ' de ' + mosaico.alto + ' px)');
+    await p.screenshot({ path: path.join(OUT, 'cotizador-0-mosaico.png') });
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Celular 390 px: sin desplazamiento horizontal');
     await p.screenshot({ path: path.join(OUT, 'cotizador-1-opciones.png'), fullPage: true });
 
@@ -171,6 +178,9 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     ok(/686 175 4812/.test(htmlPdf) && !/686 138 3117/.test(htmlPdf), 'PDF del cotizador web con el teléfono de HOME');
 
     // ═══ Agenda apagada (default): el botón abre WhatsApp directo ═══
+    const verde = await p.$eval('#cta', e => getComputedStyle(e).backgroundImage + ' ' + getComputedStyle(e).backgroundColor);
+    ok(/37, 211, 102|29, 168, 81/.test(verde) && await p.$eval('#cta svg', e => !!e), 'Botón "Quiero continuar" verde WhatsApp con su ícono');
+    await p.screenshot({ path: path.join(OUT, 'cotizador-3b-boton.png') });
     ok(/Contactarme directamente con un asesor/.test(await p.textContent('#cta')) && !/visita técnica/i.test(await p.textContent('#cta')), 'Agenda apagada: el botón dice "Contactarme directamente con un asesor" (sin visita)');
     WA.length = 0;
     await p.click('#cta');
@@ -184,7 +194,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     await a.click('#cot-subtab-btn-auto'); await a.waitForTimeout(300);
     ok(await a.isVisible('#cw-admin'), 'CRM (admin): aparece "🌐 Cotizador web — página pública"');
     await a.evaluate(() => { document.getElementById('cw-admin').open = true; }); await a.waitForSelector('#cw-panel .cw-op', { timeout: 10000 }).catch(() => {});
-    ok(/romsaindustrial-obras\.com\/cotiza\//.test(await a.textContent('#cw-panel')) && await a.isVisible('text=📋 Copiar enlace'), 'Editor: enlace para compartir con "Copiar enlace" y "Mandar por WhatsApp"');
+    ok(/romsaindustrial-obras\.com\/HOMEbyROMSA-Cotiza/.test(await a.textContent("#cw-panel")) && await a.isVisible('text=📋 Copiar enlace'), 'Editor: enlace para compartir con "Copiar enlace" y "Mandar por WhatsApp"');
     const guardado = () => a.waitForFunction(() => /Guardado/.test(document.getElementById('cw-estado')?.textContent || ''), null, { timeout: 10000 }).catch(() => {});
     // Texto de la opción 1
     await a.fill(':nth-match(#cw-panel .cw-op, 1) input[placeholder="Texto de la opción"]', 'Solo brillo: mi piso se ve opaco y sin vida');
@@ -199,11 +209,14 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     // Ocultar la opción de concreto
     await a.waitForSelector(':nth-match(#cw-panel .cw-op, 4) .cw-sw input', { timeout: 10000 });
     await a.click(':nth-match(#cw-panel .cw-op, 4) .cw-sw input'); await a.waitForTimeout(800);
+    // WhatsApp que recibe a los clientes
+    await a.fill('#cw-whatsapp', '686 351 3988'); await a.dispatchEvent('#cw-whatsapp', 'change'); await a.waitForTimeout(1000);
     // Prender la agenda
     await a.waitForSelector('#cw-agenda', { timeout: 10000 });
     await a.click('#cw-agenda'); await a.waitForTimeout(1000);
     const conf = await a.evaluate(async () => (await db.collection('cotizador_publico').doc('config').get()).data());
     const fotoDoc = conf && await a.evaluate(async id => { const s = await db.collection('cotizador_publico_fotos').doc(id).get(); return s.exists ? s.data().img.length : 0; }, conf.opciones[0].despues);
+    ok(conf && conf.whatsapp === '6863513988', 'Se guarda el WhatsApp que recibe a los clientes (686 351 3988)');
     ok(conf && conf.agenda === true && conf.opciones[0].titulo === 'Solo brillo: mi piso se ve opaco y sin vida' && conf.opciones[0].antes === 'f06' && /^u/.test(conf.opciones[0].despues) && conf.opciones[3].activo === false, 'Se guarda: texto, foto de galería, foto subida, opción oculta y agenda encendida');
     ok(fotoDoc > 1000 && fotoDoc <= 600000, 'Foto subida reducida a JPEG (' + Math.round(fotoDoc / 1024) + ' KB)');
     await a.screenshot({ path: path.join(OUT, 'cotizador-6-editor.png'), fullPage: false });
@@ -235,7 +248,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     await p.click('#seguir-enviar');
     await p.waitForURL(/wa\.me/, { timeout: 20000 }).catch(() => {});
     const wa = decodeURIComponent((WA[0] || '').split('text=')[1] || '');
-    ok(/^https:\/\/wa\.me\/526861754812\?text=/.test(WA[0] || '') && wa.includes(cot.folio) && /Ana López/.test(wa) && /Av\. Reforma 123/.test(wa) && /visita técnica el .+ por la tarde \(3 a 6\)/.test(wa) && /68 m²/.test(wa), 'Abre WhatsApp de HOME (686 175 4812) con folio, datos, día y horario');
+    ok(/^https:\/\/wa\.me\/526863513988\?text=/.test(WA[0] || '') && wa.includes(cot.folio) && /Ana López/.test(wa) && /Av\. Reforma 123/.test(wa) && /visita técnica el .+ por la tarde \(3 a 6\)/.test(wa) && /68 m²/.test(wa), 'Abre WhatsApp del número elegido en el CRM (686 351 3988) con folio, datos, día y horario');
     console.log('   Mensaje:', wa.replace(/\n/g, ' ⏎ '));
     const lead2 = await leer(a, 'home_leads', priv.leadId);
     ok(lead2.solicitudWeb && lead2.solicitudWeb.tipo === 'visita' && lead2.solicitudWeb.dia === dia && /Tarde/.test(lead2.solicitudWeb.franja) && new RegExp('Pidió visita técnica para el ' + dia).test(lead2.notas), 'Lead: se anota la visita pedida (' + dia + ', tarde)');
@@ -285,10 +298,11 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     ok(r2.ok && r2.d.cot.partidas[0].servicio === 'Sistema Grind and Seal - Brillo' && r2.d.cot.partidas[0].qty === 30, 'Opción concreto → Sistema Grind and Seal - Brillo');
     const enl2 = r2.ok && await leer(a, 'enlaces_cotizacion', r2.d.codigo);
     ok(enl2 && enl2.antesDespues[0] && /^u/.test(enl2.antesDespues[0].antes) && /f02\.jpg$/.test(enl2.antesDespues[0].despues), 'Cotización web nueva: su antes / después lleva la foto subida');
-    const p3 = await pagina(ctx);
+    const p3 = await pagina(ctx); p3.consola = []; p3.on('console', m => p3.consola.push(m.type() + ': ' + m.text().slice(0, 150)));
     await p3.goto(BASE + '/c/#' + r2.d.codigo); await p3.waitForSelector('#ok:not(.oculto)', { timeout: 20000 }).catch(() => {});
     await p3.waitForFunction(() => { const i = document.querySelector('#ad-items .ad-item img'); return i && /^data:image\/jpeg/.test(i.src); }, null, { timeout: 15000 }).catch(() => {});
     ok(await p3.evaluate(() => { const i = document.querySelector('#ad-items .ad-item img'); return !!i && /^data:image\/jpeg/.test(i.src); }), 'Página /c/ del cliente: muestra la foto subida en el ANTES');
+    if (!R[R.length - 1].startsWith('PASS')) console.log('   DEBUG /c/:', JSON.stringify(await p3.evaluate(() => Array.from(document.querySelectorAll('#ad-items .ad-item')).slice(0, 2).map(it => Array.from(it.querySelectorAll('img')).map(i => (i.getAttribute('src') || 'SIN-SRC').slice(0, 40))))), p3.errs, p3.consola);
     await p3.close();
     ok(r2.ok && !('costeoIdOrigen' in r2.d.cot) && !JSON.stringify(r2.d).includes('costoUnit') && !JSON.stringify(r2.d).includes('utilidad'), 'La respuesta al navegador no trae costos ni utilidad');
     // Las 4 opciones

@@ -19430,7 +19430,9 @@ function adAgregar(){
 // por el id); aquí solo cambia cómo se ve. Sin configuración guardada la
 // página usa COTWEB_DEFAULT (agenda apagada).
 // ═══════════════════════════════════════════════════════════════
-const COTWEB_URL = "https://romsaindustrial-obras.com/cotiza/";
+// Enlace con nombre (carpeta HOMEbyROMSA-Cotiza → /cotiza/)
+const COTWEB_URL = "https://romsaindustrial-obras.com/HOMEbyROMSA-Cotiza";
+const COTWEB_WA_DEFAULT = "6861754812";
 const COTWEB_DEFAULT = {
   agenda: false,
   fotos: [],
@@ -19459,7 +19461,7 @@ async function cwCargar(){
     if(d && Array.isArray(d.opciones)){
       // Opciones que falten (o nuevas en el código) se completan con el default
       const ops = COTWEB_DEFAULT.opciones.map(o => Object.assign({}, o, d.opciones.find(x => x.id === o.id) || {}));
-      _cwConfig = { agenda: !!d.agenda, fotos: Array.isArray(d.fotos) ? d.fotos : [], opciones: ops };
+      _cwConfig = { agenda: !!d.agenda, whatsapp: String(d.whatsapp || ""), fotos: Array.isArray(d.fotos) ? d.fotos : [], opciones: ops };
     } else {
       _cwConfig = JSON.parse(JSON.stringify(COTWEB_DEFAULT));
       _cwConfig.esDefault = true;
@@ -19474,6 +19476,7 @@ async function _cwGuardar(){
   const c = _cwConfig;
   const limpio = {
     agenda: !!c.agenda,
+    whatsapp: /^\d{10}$/.test(c.whatsapp || "") ? c.whatsapp : "",
     fotos: c.fotos.map(f => ({ id: f.id, nombre: String(f.nombre || "").slice(0, 60) })),
     opciones: c.opciones.map(o => ({ id: o.id, activo: o.activo !== false, emoji: String(o.emoji || "").slice(0, 8),
       kicker: String(o.kicker || "").trim().slice(0, 40), titulo: String(o.titulo || "").trim().slice(0, 120),
@@ -19510,7 +19513,7 @@ async function cwRenderAdmin(){
   const lado = (i, o, k, etq) => '<label><span>' + etq + '</span><div class="ca-ad-vacio" data-cw-mini="' + escapeHtml(o[k] || "") + '">Sin foto</div>'
     + '<select onchange="cwCampo(' + i + ',\'' + k + '\',this.value)">' + opcFotos(o[k]) + '</select>'
     + '<span class="cw-subir">📷 Subir foto<input type="file" accept="image/*" onchange="cwSubir(' + i + ',\'' + k + '\',this)"></span></label>';
-  const wa = "https://wa.me/?text=" + encodeURIComponent("Cotiza tu piso en 1 minuto con HOME by ROMSA: " + COTWEB_URL);
+  const wa = "https://wa.me/?text=" + encodeURIComponent("Cotiza tu piso en 1 minuto con HOME by ROMSA 👉 " + COTWEB_URL);
   el.innerHTML = '<div class="cw-enlace"><div class="ca-label">Enlace para compartir (WhatsApp, Messenger, Instagram…)</div>'
       + '<div class="cw-url">' + COTWEB_URL.replace(/^https:\/\//, "") + '</div>'
       + '<div class="cw-fila"><button type="button" class="ca-res-btn ca-res-share" onclick="cwCopiar()">📋 Copiar enlace</button>'
@@ -19518,6 +19521,9 @@ async function cwRenderAdmin(){
       + '<a class="ca-res-btn ca-res-sec" href="' + COTWEB_URL + '" target="_blank" rel="noopener">👁️ Ver página</a></div></div>'
     + '<label class="cw-sw"><input type="checkbox" id="cw-agenda"' + (c.agenda ? ' checked' : '') + ' onchange="cwAgenda(this.checked)"><span>📅 Agenda de visita técnica ' + (c.agenda ? '<b style="color:#059669;">encendida</b>' : '<b style="color:#B42318;">apagada</b>')
       + '<small>' + (c.agenda ? 'El cliente elige día y horario para la visita, o pide que lo contacte un asesor.' : 'El botón "Quiero continuar" abre WhatsApp directo con un asesor (sin elegir día).') + '</small></span></label>'
+    + '<label class="ca-campo" style="margin:2px 0 12px;"><span class="ca-label">📲 WhatsApp que recibe a los clientes <em>(10 dígitos)</em></span>'
+      + '<input id="cw-whatsapp" class="ca-input" type="tel" inputmode="tel" maxlength="16" value="' + escapeHtml(_lhTelBonito(c.whatsapp || COTWEB_WA_DEFAULT)) + '" onchange="cwWhatsapp(this.value)">'
+      + '<span class="ca-nota" style="margin-top:0;">Aquí llegan los mensajes de "Quiero continuar" y "Tengo una pregunta" de las cotizaciones web. Por default, el de HOME (686 175 4812).</span></label>'
     + c.opciones.map((o, i) => '<div class="cw-op' + (o.activo === false ? ' cw-off' : '') + '">'
         + '<div class="cw-op-sis">Cotiza: ' + escapeHtml((_recetaDe(COTWEB_SISTEMA[o.id]) || { cot: { titulo: COTWEB_SISTEMA[o.id] } }).cot.titulo) + '</div>'
         + '<label class="cw-sw" style="padding-top:0;"><input type="checkbox"' + (o.activo !== false ? ' checked' : '') + ' onchange="cwCampo(' + i + ',\'activo\',this.checked)"><span>Mostrar en la página</span></label>'
@@ -19543,6 +19549,15 @@ function cwCampo(i, campo, valor){
   o[campo] = valor;
   _cwCambio(campo === "activo" || campo === "antes" || campo === "despues");
 }
+function cwWhatsapp(v){
+  if(!_cwConfig) return;
+  let d = String(v || "").replace(/\D/g, "");
+  if(d.length === 12 && d.startsWith("52")) d = d.slice(2);
+  if(d && d.length !== 10){ showToast("⚠️ Escribe un WhatsApp de 10 dígitos"); cwRenderAdmin(); return; }
+  _cwConfig.whatsapp = d === COTWEB_WA_DEFAULT ? "" : d;
+  _cwCambio(true);
+}
+window.cwWhatsapp = cwWhatsapp;
 function cwAgenda(on){
   if(!_cwConfig) return;
   _cwConfig.agenda = !!on;
