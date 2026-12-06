@@ -192,7 +192,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
       nota: document.getElementById('nota').textContent, cta: !document.getElementById('cta').classList.contains('oculto'), preg: !document.getElementById('btn-pregunta').classList.contains('oculto'),
       hojas: document.querySelectorAll('#hojas-img img').length, ad: document.querySelectorAll('#ad-items .ad-item').length, hscroll: document.documentElement.scrollWidth > window.innerWidth + 1 }));
     ok(vista.folio === cot.folio && vista.tit === 'Renovación de Piso Estampado - Brillo' && vista.total === '$' + cot.granTotal.toLocaleString('es-MX', { minimumFractionDigits: 2 }), 'Página /c/: folio, concepto y total ' + vista.total);
-    ok(vista.cta && !vista.preg && /Precio sujeto a confirmación/.test(vista.nota) && !/Precio cerrado/i.test(vista.nota), 'Página /c/: botón "APARTAR MI FECHA" y nota de precio sujeto a visita (sin "Precio cerrado")');
+    ok(vista.cta && !vista.preg && /Precio sujeto a confirmación/.test(vista.nota) && !/Precio cerrado/i.test(vista.nota), 'Página /c/: botón "Estoy interesado en el servicio" y nota de precio sujeto a visita (sin "Precio cerrado")');
     ok(vista.hojas >= 2 && vista.ad === 7 && !vista.hscroll, 'Página /c/: ' + vista.hojas + ' hojas de la cotización y 7 antes / después, sin desplazamiento horizontal');
     await p.screenshot({ path: path.join(OUT, 'cotizador-3-cotizacion.png'), fullPage: false });
     // La hoja 1 no lleva "Precio Cerrado" (OCR no: se revisa el HTML del PDF)
@@ -206,7 +206,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     const verde = await p.$eval('#cta', e => getComputedStyle(e).backgroundImage + ' ' + getComputedStyle(e).backgroundColor);
     ok(/37, 211, 102|29, 168, 81/.test(verde) && await p.$eval('#cta svg', e => !!e), 'Botón "Quiero continuar" verde WhatsApp con su ícono');
     await p.screenshot({ path: path.join(OUT, 'cotizador-3b-boton.png') });
-    ok(/APARTAR MI FECHA/.test(await p.textContent('#cta')) && /Visita técnica sin costo · te confirmamos por WhatsApp/.test(await p.textContent('#cta')) && /Sin compromiso · Precio válido 30 días/.test(await p.textContent('#nota-cta')) && await p.isVisible('#nota-cta'), 'Agenda apagada: "APARTAR MI FECHA · Visita técnica sin costo · te confirmamos por WhatsApp" y "Sin compromiso · Precio válido 30 días"');
+    ok(/Estoy interesado en el servicio/.test(await p.textContent('#cta')) && /Apartar fecha · visita técnica sin costo$/.test((await p.textContent('#cta')).trim()) && /Sin compromiso · Precio válido 30 días/.test(await p.textContent('#nota-cta')) && await p.isVisible('#nota-cta'), 'Agenda apagada: "APARTAR MI FECHA · Visita técnica sin costo · te confirmamos por WhatsApp" y "Sin compromiso · Precio válido 30 días"');
     WA.length = 0;
     await p.click('#cta');
     await p.waitForURL(/wa\.me/, { timeout: 20000 }).catch(() => {});
@@ -235,7 +235,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     await p.click('[data-motivo="presupuesto"]');
     const rPres = await p.textContent('#resp');
     const esperado3 = '$' + (cot.granTotal * (1 + 0.0469 * 1.08) / 3).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    ok(/Puedes pagarlo a meses con tarjeta/.test(rPres) && rPres.includes(esperado3) && /12 meses/.test(rPres) && !/sin intereses/i.test(rPres) && /APARTAR MI FECHA/.test(rPres), 'Presupuesto: pago a 3, 6, 9 y 12 meses con su total (' + esperado3 + '/mes a 3), sin "sin intereses", y el botón de apartar');
+    ok(/Puedes pagarlo a meses con tarjeta/.test(rPres) && rPres.includes(esperado3) && /12 meses/.test(rPres) && !/sin intereses/i.test(rPres) && /Estoy interesado en el servicio/.test(rPres), 'Presupuesto: pago a 3, 6, 9 y 12 meses con su total (' + esperado3 + '/mes a 3), sin "sin intereses", y el botón de apartar');
     let lA = await esperaLead(l => /presupuesto/.test(l.motivoAhoraNo || ''));
     ok(lA.motivoAhoraNo === 'Está fuera de su presupuesto' && lA.proximoSeguimiento === masDias(7), 'Lead: "Ahora no — fuera de presupuesto" y seguimiento en 7 días');
     await p.screenshot({ path: path.join(OUT, 'cotizador-9-presupuesto.png') });
@@ -312,7 +312,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
 
     // ═══ Agenda encendida: Quiero continuar → visita técnica ═══
     await p.goto(BASE + '/c/#' + codigo); await p.waitForSelector('#ok:not(.oculto)', { timeout: 20000 }).catch(() => {});
-    ok(/elige día y horario/.test(await p.textContent('#cta')), 'Agenda encendida: "Visita técnica sin costo · elige día y horario"');
+    ok(/Estoy interesado en el servicio/.test(await p.textContent('#cta')) && /elige día y horario/.test(await p.textContent('#cta')), 'Agenda encendida: "Apartar fecha · visita técnica sin costo, elige día y horario"');
     await p.click('#cta'); await p.waitForTimeout(400);
     ok(await p.isVisible('#seguir'), 'Abre "¿Cómo quieres continuar?"');
     await p.click('#seguir-enviar'); ok(/Elige una opción/.test(await p.textContent('#seguir-error')), 'Sin opción: lo pide');
@@ -444,7 +444,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     for (let i = 0; i < 7; i++) serie.push(await llamar('cotizadorHomeCrear', { opcion: 'color', nombre: 'Serie ' + i, direccion: 'Calle 4', telefono: '686999000' + i, m2: 10 }));
     ok(serie.slice(0, 6).every(r => r.ok) && !serie[6].ok && /resource-exhausted/.test(serie[6].code), 'Límite: 6 cotizaciones por hora desde la misma conexión; la 7.ª se rechaza ("' + (serie[6].msg || '') + '")');
 
-    // ═══ Cotización automática del CRM: "APARTAR MI FECHA" y "Ahora no" en /c/ ═══
+    // ═══ Cotización automática del CRM: "Estoy interesado en el servicio" y "Ahora no" en /c/ ═══
     const crm = await a.evaluate(async () => { const c = (await db.collection('cotizaciones').doc(_cotAutoUltimo.cot.id).get()).data(); return { codigo: _cotAutoUltimo.codigo || c.enlaceCodigo || '', cotId: _cotAutoUltimo.cot.id, folio: c.folio }; });
     ok(!!crm.codigo, 'CRM: la cotización automática tiene su enlace /c/#' + crm.codigo);
     const leadCrm = await a.evaluate(async () => {
@@ -456,7 +456,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     await abrirCrm();
     const vis = await r3.evaluate(() => { const v = id => { const e = document.getElementById(id); return !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none'; };
       return { cta: v('cta'), ahora: v('ahora-no'), nota: v('nota-cta'), detiene: v('detiene'), seguir: v('seguir'), preg: v('btn-pregunta'), cuando: v('opc-cuando'), err: v('seguir-error'), txtNota: document.getElementById('nota').textContent }; });
-    ok(vis.cta && vis.ahora && vis.nota && !vis.preg, 'CRM · /c/: se ven "APARTAR MI FECHA" y "Ahora no, gracias" ' + JSON.stringify(vis));
+    ok(vis.cta && vis.ahora && vis.nota && !vis.preg, 'CRM · /c/: se ven "Estoy interesado en el servicio" y "Ahora no, gracias" ' + JSON.stringify(vis));
     ok(!vis.detiene && !vis.seguir && !vis.cuando && !vis.err, 'CRM · /c/: lo que debe estar oculto de verdad no se ve (opciones de "Ahora no", agenda y errores)');
     ok(/^Precio cerrado/.test(vis.txtNota), 'CRM · /c/: conserva la nota "Precio cerrado" (no la del cotizador web)');
     await r3.screenshot({ path: path.join(OUT, 'c-crm-botones.png'), fullPage: true });
@@ -465,11 +465,11 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     await r3.click('#cta');
     for (let i = 0; i < 40 && WA.length === nWa; i++) await r3.waitForTimeout(250);
     const waCrm = decodeURIComponent(WA[WA.length - 1] || '');
-    ok(WA.length > nWa && /^https:\/\/wa\.me\/526862223333\?/.test(WA[WA.length - 1]) && waCrm.includes(crm.folio) && /Quiero apartar mi fecha/.test(waCrm) && /Cliente CRM/.test(waCrm), 'CRM · "APARTAR MI FECHA": abre WhatsApp al número del CRM (686 222 3333) con folio y datos');
+    ok(WA.length > nWa && /^https:\/\/wa\.me\/526862223333\?/.test(WA[WA.length - 1]) && waCrm.includes(crm.folio) && /Quiero apartar mi fecha/.test(waCrm) && /Cliente CRM/.test(waCrm), 'CRM · "Estoy interesado en el servicio": abre WhatsApp al número del CRM (686 222 3333) con folio y datos');
     const cotC1 = await leer(a, 'cotizaciones', crm.cotId), leadC1 = await leer(a, 'home_leads', leadCrm);
     const nApartar = (cotC1.notasSeguimiento || []).filter(n => n.autor === 'Cotizador web' && /apartar fecha/.test(n.texto));
-    ok(nApartar.length === 1 && nApartar[0].ts > 0 && nApartar[0].id, 'CRM · "APARTAR MI FECHA": queda en las notas de seguimiento de la cotización ("' + (nApartar[0] || {}).texto + '")');
-    ok(leadC1.notas.startsWith('Nota previa\n') && leadC1.notas.includes('(' + crm.folio + '): Quiere apartar fecha') && leadC1.solicitudWeb && leadC1.solicitudWeb.folio === crm.folio, 'CRM · "APARTAR MI FECHA": queda en las notas del lead con el mismo teléfono (sin borrar la nota previa)');
+    ok(nApartar.length === 1 && nApartar[0].ts > 0 && nApartar[0].id, 'CRM · "Estoy interesado en el servicio": queda en las notas de seguimiento de la cotización ("' + (nApartar[0] || {}).texto + '")');
+    ok(leadC1.notas.startsWith('Nota previa\n') && leadC1.notas.includes('(' + crm.folio + '): Quiere apartar fecha') && leadC1.solicitudWeb && leadC1.solicitudWeb.folio === crm.folio, 'CRM · "Estoy interesado en el servicio": queda en las notas del lead con el mismo teléfono (sin borrar la nota previa)');
     // Ahora no → opciones, respuesta y notas (una sola por cotización)
     await abrirCrm();
     await r3.click('#ahora-no'); await r3.waitForTimeout(300);

@@ -19605,10 +19605,10 @@ async function cwRenderAdmin(){
       + '<a class="ca-res-btn ca-res-wa" href="' + wa + '" target="_blank" rel="noopener">📲 Mandar por WhatsApp</a>'
       + '<a class="ca-res-btn ca-res-sec" href="' + COTWEB_URL + '" target="_blank" rel="noopener">👁️ Ver página</a></div></div>'
     + '<label class="cw-sw"><input type="checkbox" id="cw-agenda"' + (c.agenda ? ' checked' : '') + ' onchange="cwAgenda(this.checked)"><span>📅 Agenda de visita técnica ' + (c.agenda ? '<b style="color:#059669;">encendida</b>' : '<b style="color:#B42318;">apagada</b>')
-      + '<small>' + (c.agenda ? 'El cliente elige día y horario para la visita, o pide que lo contacte un asesor.' : 'El botón "Apartar mi fecha" abre WhatsApp directo con un asesor (sin elegir día).') + '</small></span></label>'
+      + '<small>' + (c.agenda ? 'El cliente elige día y horario para la visita, o pide que lo contacte un asesor.' : 'El botón "Estoy interesado en el servicio · Apartar fecha" abre WhatsApp directo con un asesor (sin elegir día).') + '</small></span></label>'
     + '<label class="ca-campo" style="margin:2px 0 12px;"><span class="ca-label">📲 WhatsApp que recibe a los clientes <em>(10 dígitos)</em></span>'
       + '<input id="cw-whatsapp" class="ca-input" type="tel" inputmode="tel" maxlength="16" value="' + escapeHtml(_lhTelBonito(c.whatsapp || COTWEB_WA_DEFAULT)) + '" onchange="cwWhatsapp(this.value)">'
-      + '<span class="ca-nota" style="margin-top:0;">Aquí llegan los mensajes de "Apartar mi fecha" y "Tengo una pregunta" de las cotizaciones web, y los de menos de 10 m². Por default, 686 351 3988.</span></label>'
+      + '<span class="ca-nota" style="margin-top:0;">Aquí llegan los mensajes de "Estoy interesado en el servicio" y "Tengo una pregunta" de las cotizaciones web y del CRM, y los de menos de 10 m². Por default, 686 351 3988.</span></label>'
     + '<div class="cw-avisos"><div class="cw-op-sis" style="color:#1E5BA8;">🔔 Aviso de cada cotización nueva</div>'
       + '<label class="ca-campo" style="margin:0 0 10px;"><span class="ca-label">Correos que reciben el aviso <em>(separados por coma)</em></span>'
         + '<input id="cw-aviso-correos" class="ca-input" type="email" multiple inputmode="email" value="' + escapeHtml((av.correos || []).join(", ")) + '" placeholder="Vacío = a la cuenta que manda los avisos" onchange="cwAviso(\'correos\',this.value)"></label>'

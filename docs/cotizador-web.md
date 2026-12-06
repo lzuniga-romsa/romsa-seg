@@ -87,7 +87,7 @@ Después se vuelven a desplegar las funciones.
 
 ## "Ahora no, gracias" (por qué no avanza)
 
-Debajo de "Apartar mi fecha" en `/c/` aparece "Ahora no, gracias". Abre
+Debajo del botón verde ("Estoy interesado en el servicio") en `/c/` aparece "Ahora no, gracias". Abre
 "¿Qué te detiene?" (`accion: "ahorano"`). Cada respuesta queda en el lead
 (`motivoAhoraNo`, notas y próximo seguimiento). **No manda aviso**: se
 revisa en Leads HOME. Hay una sola línea de "Ahora no" por cotización; si el
@@ -101,7 +101,7 @@ Avisos por correo y WhatsApp: solo de **cotización web nueva** y de
 
 ### Cotizaciones automáticas hechas en el CRM
 
-Sus enlaces `/c/` también tienen **APARTAR MI FECHA** y **Ahora no,
+Sus enlaces `/c/` también tienen **Estoy interesado en el servicio** (apartar fecha) y **Ahora no,
 gracias** (los enlaces viejos sin cotización ligada solo tienen el PDF y
 "Tengo una pregunta"):
 
@@ -123,7 +123,7 @@ gracias** (los enlaces viejos sin cotización ligada solo tienen el PDF y
 | Comparando precios | Precio cerrado después de la visita, supervisión, materiales de primera calidad, garantía de 12 meses | 3 días |
 | Solo quería una idea del costo | "Guarda este enlace: tu precio vale 30 días" | 15 días |
 
-Todas las respuestas traen el botón "Apartar mi fecha".
+Todas las respuestas traen el botón verde para apartar fecha.
 
 ## Prospectos (Leads HOME)
 
@@ -221,9 +221,9 @@ La mano de obra está fija en $135 de costo y $270 de precio.
 
 ### Botón para cerrar
 
-En `/c/`, el botón verde **APARTAR MI FECHA** dice "Visita técnica sin costo ·
-te confirmamos por WhatsApp" (o "· elige día y horario" si la agenda está
-prendida). Debajo dice "Sin compromiso · Precio válido 30 días".
+En `/c/`, el botón verde dice **Estoy interesado en el servicio** y abajo
+"Apartar fecha · visita técnica sin costo" (con la agenda prendida agrega
+", elige día y horario"). Debajo dice "Sin compromiso · Precio válido 30 días".
 
 El mensaje que llega a WhatsApp trae folio, concepto, m² y total, y pregunta por
 fechas para la visita técnica sin costo.
