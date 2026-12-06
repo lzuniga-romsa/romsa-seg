@@ -85,6 +85,37 @@ firebase functions:secrets:set CALLMEBOT_APIKEY --project romsa-industrial
 
 Después se vuelven a desplegar las funciones.
 
+## "Ahora no, gracias" (por qué no avanza)
+
+Debajo de "Apartar mi fecha" en `/c/` aparece "Ahora no, gracias". Abre
+"¿Qué te detiene?" (`accion: "ahorano"`). Cada respuesta queda en el lead
+(`motivoAhoraNo`, notas y próximo seguimiento) y manda un aviso corto a ROMSA.
+
+| Respuesta | Lo que ve el cliente | Próximo seguimiento |
+|---|---|---|
+| Es para más adelante → en 1 mes / en 3 meses | "Te escribimos en 1 mes" | 30 / 90 días |
+| Es para más adelante → Yo los busco | "Aquí tienes tu cotización cuando la necesites" | ninguno |
+| Fuera de mi presupuesto | Pago a 3, 6, 9 y 12 meses con su total (tasas de Mercado Pago del PDF) | 7 días |
+| Comparando precios | Precio cerrado después de la visita, supervisión, materiales de primera calidad, garantía de 12 meses | 3 días |
+| Solo quería una idea del costo | "Guarda este enlace: tu precio vale 30 días" | 15 días |
+
+Todas las respuestas traen el botón "Apartar mi fecha".
+
+## Prospectos (Leads HOME)
+
+- Cada cotización web guarda en el lead teléfono, dirección, `m2`,
+  `sistemaWeb`, `totalWeb`, folio y `promociones`.
+- `promociones` sale de la casilla "Quiero recibir promociones…" del
+  formulario. Está desmarcada por default y se puede cambiar en el detalle del
+  lead.
+- Los de **menos de 10 m²** también quedan como lead (`accion: "pequeno"`,
+  etapa *Nuevo*). Si el prospecto ya tenía una cotización, sus datos no se
+  tocan.
+- En la tabla de Leads HOME se ven dirección, m² · total y promociones. La
+  búsqueda también encuentra por colonia.
+- **⬇️ Exportar a Excel** descarga los leads filtrados en CSV (UTF-8, se abre
+  directo en Excel).
+
 ## Cómo funciona
 
 1. **`/cotiza/`** (página pública). Hay 4 opciones en un mosaico de 2 × 2,
