@@ -586,23 +586,18 @@ async function ahoraNo(request) {
     const txt = MOTIVOS[motivo] + (cuando ? " (" + CUANDO[cuando] + ")" : "");
     if (lead.exists) {
       const l = lead.data();
+      // Una sola línea de "Ahora no" por cotización: si cambia de opción, se reemplaza
+      const marca = " · " + ORIGEN + " (" + p.folio + "): Ahora no — ";
+      const previas = String(l.notas || "").split("\n").filter((x) => x && x.indexOf(marca) === -1);
       tx.set(leadRef, {
-        notas: (l.notas ? l.notas + "\n" : "") + hoy + " · " + ORIGEN + " (" + p.folio + "): Ahora no — " + txt,
+        notas: previas.concat(hoy + marca + txt).join("\n"),
         motivoAhoraNo: txt, motivoAhoraNoClave: motivo, proximoSeguimiento: seguimiento, actualizadoEn: iso,
       }, { merge: true });
     }
     tx.set(privRef, { ahoraNo: (p.ahoraNo || 0) + 1, ultimoAhoraNo: { motivo, cuando, ts: iso } }, { merge: true });
     return { folio: p.folio, nombre: lead.exists ? lead.data().nombre : "", tel: lead.exists ? lead.data().telefono : "", txt };
   });
-  if (!r.repetido) {
-    await AVISO_TIEMPO(enviarAviso({
-      asunto: "🕓 " + r.folio + " · " + r.nombre + ": ahora no — " + MOTIVOS[motivo],
-      texto: "🕓 Ahora no · " + r.folio + "\n" + r.nombre + " · " + r.tel + "\n" + r.txt + (seguimiento ? "\nPróximo seguimiento: " + seguimiento : "\nSin seguimiento programado"),
-      html: avisoCorto("Ahora no · " + r.folio, ["<b>" + escHtml(r.nombre) + "</b> · " + escHtml(r.tel), escHtml(r.txt),
-        seguimiento ? "Próximo seguimiento: <b>" + seguimiento + "</b>" : "Sin seguimiento programado (nos busca cuando quiera)."]),
-      archivo: "ahorano-" + r.folio,
-    }));
-  }
+  // Sin aviso a ROMSA: la respuesta queda en las notas del lead (Leads HOME)
   return { ok: true, seguimiento };
 }
 
