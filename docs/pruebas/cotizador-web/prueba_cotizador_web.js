@@ -137,6 +137,16 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     await p.waitForFunction(() => document.querySelectorAll('#hojas-img img').length > 0 && !document.getElementById('pdf').hasAttribute('aria-disabled'), null, { timeout: 90000 }).catch(() => {});
     ok(await p.evaluate(() => document.querySelectorAll('#hojas-img img').length >= 2 && /^http/.test(document.getElementById('pdf').href)), 'Después, en la misma página: las hojas y el botón de descarga (' + ((Date.now() - t0) / 1000).toFixed(1) + ' s en total)');
     ok(await p.evaluate(c => { try{ return !sessionStorage.getItem('cw_pdf_' + c); }catch(e){ return false; } }, codigo), 'El token del PDF se borra de la pestaña al terminar');
+    // El PDF sin la dirección de Firebase
+    ok(await p.evaluate(() => !Array.from(document.querySelectorAll('a[href]')).some(x => /firebasestorage|:9199\/|\/v0\/b\//.test(x.href))), 'Ningún botón apunta a la dirección de Firebase Storage');
+    { const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), p.click('#pdf')]);
+      const ruta = await dl.path(); const ini = fs.readFileSync(ruta).subarray(0, 5).toString();
+      console.log('   DESCARGA:', dl.suggestedFilename(), dl.url().slice(0, 80), ini);
+      ok(/^Cotizacion HOME-\d{8}-\d{3} - Ana Lopez\.pdf$/.test(dl.suggestedFilename()) && ini === '%PDF-' && !/firebasestorage|9199/.test(dl.url()), '"Descargar PDF" baja el archivo con su nombre (' + dl.suggestedFilename() + '), sin abrir la dirección de Firebase'); }
+    await p.evaluate(() => { window.__compartido = null; navigator.canShare = () => true; navigator.share = d => { window.__compartido = { text: d.text, files: (d.files || []).map(f => f.name + '|' + f.type) }; return Promise.resolve(); }; });
+    await p.click('#compartir'); await p.waitForTimeout(300);
+    { const c = await p.evaluate(() => window.__compartido);
+      ok(c && c.text.includes('/c/#' + codigo) && !/firebasestorage|9199/.test(c.text) && c.files.length === 1 && /\.pdf\|application\/pdf$/.test(c.files[0]), '"📤 Compartir mi cotización": manda el enlace de romsaindustrial-obras.com/c/ y el PDF (' + (c ? c.text : '') + ')'); }
     await p.waitForTimeout(500);
 
     // ═══ Lo que guardó la función vs. la Cotización automática del CRM ═══
