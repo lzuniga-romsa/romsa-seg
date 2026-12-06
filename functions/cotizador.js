@@ -309,7 +309,7 @@ async function siguienteFolio(tx) {
 
 // Lead abierto con el mismo teléfono → se actualiza; si no, uno nuevo
 async function leadExistente(tel10) {
-  const snap = await db().collection("home_leads").where("telefono", "in", [tel10, "52" + tel10]).get();
+  const snap = await db().collection("home_leads").where("telefono", "in", [tel10, "52" + tel10, "521" + tel10]).get();
   const abiertos = snap.docs.filter((d) => !["Ganado", "Perdido"].includes(d.data().etapa));
   return abiertos.length ? abiertos[0] : null;
 }
@@ -381,7 +381,7 @@ async function crear(request) {
     const cot = {
       id: cotId, ts: ahora, folio, modalidad: "home", proyecto, atencion: nombre, empresa: nombre, fecha: hoy,
       ciudad: "Mexicali, Baja California", email: "", tel, rfc: "", nota: NOTA_WEB,
-      romsaTel: "686 175 4812", romsaEmail: "ventas@romsaindustrial.com", romsaWeb: "www.romsaindustrial.com", vigencia: "30",
+      romsaTel: "686 175 4812", romsaEmail: "ventas@romsaindustrial.com", romsaWeb: "www.romsaindustrial.com", vigencia: "15",
       ...CONDICIONES_HOME,
       clausulasEliminadas: [], clausulasSaltos: [], clausulasCustom: [],
       partidas: [c.partida],
@@ -564,6 +564,44 @@ function diasSeguimiento(motivo, cuando) {
   if (motivo === "despues") return cuando === "1m" ? 30 : (cuando === "3m" ? 90 : null);
   return { presupuesto: 7, comparando: 3, idea: 15 }[motivo];
 }
+// ═══ Respuestas del cliente en /c/ (Apartar mi fecha / Ahora no) ═══
+// Las cotizaciones del cotizador web ya tienen cotizador_web/{código}. Las
+// automáticas generadas desde el CRM no: se arma con lo que dice el enlace
+// (cotizacionId) → la cotización (folio, teléfono) → el lead (el que tiene
+// ligada esa cotización o, si no, uno abierto con el mismo teléfono).
+async function privadoDe(codigo) {
+  const ref = db().collection("cotizador_web").doc(codigo);
+  if ((await ref.get()).exists) return ref;
+  const en = await db().collection("enlaces_cotizacion").doc(codigo).get();
+  const cotId = en.exists ? String(en.data().cotizacionId || "") : "";
+  if (!cotId) throw new HttpsError("not-found", "No existe esa cotización.");
+  const cot = await db().collection("cotizaciones").doc(cotId).get();
+  if (!cot.exists) throw new HttpsError("not-found", "No existe esa cotización.");
+  const c = cot.data();
+  let lead = null;
+  const ligado = await db().collection("home_leads").where("cotizacionId", "==", cotId).limit(1).get();
+  if (!ligado.empty) lead = ligado.docs[0];
+  else if (telefonoMx(c.tel)) lead = await leadExistente(telefonoMx(c.tel));
+  try {
+    await ref.create({
+      origen: "crm", folio: c.folio || en.data().folio || "", cotizacionId: cotId,
+      leadId: lead ? lead.id : "", agendas: 0, ahoraNo: 0, creadoEn: new Date().toISOString(),
+    });
+  } catch (e) {
+    if (e.code !== 6) throw e;   // ALREADY_EXISTS: otra solicitud lo creó al mismo tiempo
+  }
+  return ref;
+}
+
+// Nota en "Notas de seguimiento" de la cotización (mismo formato que el CRM).
+// clave: una sola nota por tipo (si el cliente cambia de opción, se reemplaza).
+function notaCotizacion(cotSnap, texto, clave) {
+  const previas = Array.isArray((cotSnap.data() || {}).notasSeguimiento) ? cotSnap.data().notasSeguimiento : [];
+  const ts = Date.now();
+  const id = clave ? "cw_" + clave : ts + "_" + Math.random().toString(36).slice(2, 6);
+  return previas.filter((n) => !n || n.id !== id).concat({ id, ts, autor: ORIGEN, texto });
+}
+
 async function ahoraNo(request) {
   const d = request.data || {};
   const codigo = String(d.codigo || "");
@@ -575,16 +613,20 @@ async function ahoraNo(request) {
   const iso = new Date().toISOString();
   const dias = diasSeguimiento(motivo, cuando);
   const seguimiento = dias ? sumarDias(hoy, dias) : "";
-  const privRef = db().collection("cotizador_web").doc(codigo);
+  const privRef = await privadoDe(codigo);
   const r = await db().runTransaction(async (tx) => {
     const priv = await tx.get(privRef);
     if (!priv.exists) throw new HttpsError("not-found", "No existe esa cotización.");
     const p = priv.data();
     if ((p.ahoraNo || 0) >= AGENDA_MAX) return { folio: p.folio, repetido: true };
-    const leadRef = db().collection("home_leads").doc(p.leadId);
-    const lead = await tx.get(leadRef);
+    const leadRef = p.leadId ? db().collection("home_leads").doc(p.leadId) : null;
+    const cotRef = p.cotizacionId ? db().collection("cotizaciones").doc(p.cotizacionId) : null;
+    const [lead, cot] = await Promise.all([leadRef ? tx.get(leadRef) : null, cotRef ? tx.get(cotRef) : null]);
     const txt = MOTIVOS[motivo] + (cuando ? " (" + CUANDO[cuando] + ")" : "");
-    if (lead.exists) {
+    if (cot && cot.exists) {
+      tx.set(cotRef, { notasSeguimiento: notaCotizacion(cot, "Cliente (enlace): Ahora no — " + txt + (seguimiento ? " · seguimiento " + seguimiento : ""), "ahorano") }, { merge: true });
+    }
+    if (lead && lead.exists) {
       const l = lead.data();
       // Una sola línea de "Ahora no" por cotización: si cambia de opción, se reemplaza
       const marca = " · " + ORIGEN + " (" + p.folio + "): Ahora no — ";
@@ -595,7 +637,7 @@ async function ahoraNo(request) {
       }, { merge: true });
     }
     tx.set(privRef, { ahoraNo: (p.ahoraNo || 0) + 1, ultimoAhoraNo: { motivo, cuando, ts: iso } }, { merge: true });
-    return { folio: p.folio, nombre: lead.exists ? lead.data().nombre : "", tel: lead.exists ? lead.data().telefono : "", txt };
+    return { folio: p.folio, txt };
   });
   // Sin aviso a ROMSA: la respuesta queda en las notas del lead (Leads HOME)
   return { ok: true, seguimiento };
@@ -785,19 +827,23 @@ async function agendar(request) {
     }
     if (new Date(dia + "T12:00:00Z").getUTCDay() === 0) throw new HttpsError("invalid-argument", "Los domingos no hacemos visitas; elige otro día.");
   }
-  const privRef = db().collection("cotizador_web").doc(codigo);
+  const privRef = await privadoDe(codigo);
   const iso = new Date().toISOString();
   const r = await db().runTransaction(async (tx) => {
     const priv = await tx.get(privRef);
     if (!priv.exists) throw new HttpsError("not-found", "No existe esa cotización.");
     const p = priv.data();
     if ((p.agendas || 0) >= AGENDA_MAX) throw new HttpsError("resource-exhausted", "Ya recibimos tu solicitud. Un asesor te contactará.");
-    const leadRef = db().collection("home_leads").doc(p.leadId);
-    const lead = await tx.get(leadRef);
+    const leadRef = p.leadId ? db().collection("home_leads").doc(p.leadId) : null;
+    const cotRef = p.cotizacionId ? db().collection("cotizaciones").doc(p.cotizacionId) : null;
+    const [lead, cot] = await Promise.all([leadRef ? tx.get(leadRef) : null, cotRef ? tx.get(cotRef) : null]);
     const solicitud = tipo === "visita"
       ? "Pidió visita técnica para el " + dia + ", " + FRANJAS[franja]
       : "Quiere apartar fecha (pidió que lo contacte un asesor)";
-    if (lead.exists) {
+    if (cot && cot.exists) {
+      tx.set(cotRef, { notasSeguimiento: notaCotizacion(cot, "Cliente (enlace): " + solicitud + " · se abrió WhatsApp") }, { merge: true });
+    }
+    if (lead && lead.exists) {
       const l = lead.data();
       tx.set(leadRef, {
         notas: (l.notas ? l.notas + "\n" : "") + hoy + " · " + ORIGEN + " (" + p.folio + "): " + solicitud,

@@ -87,14 +87,33 @@ Después se vuelven a desplegar las funciones.
 
 ## "Ahora no, gracias" (por qué no avanza)
 
-Debajo de "Apartar mi fecha" en `/c/` aparece "Ahora no, gracias". Abre
+Debajo del botón verde ("Estoy interesado en el servicio") en `/c/` aparece "Ahora no, gracias". Abre
 "¿Qué te detiene?" (`accion: "ahorano"`). Cada respuesta queda en el lead
 (`motivoAhoraNo`, notas y próximo seguimiento). **No manda aviso**: se
 revisa en Leads HOME. Hay una sola línea de "Ahora no" por cotización; si el
 cliente cambia de opción, se reemplaza.
 
+También queda en **Notas de seguimiento** de la cotización (autor
+"Cotizador web"), una sola nota de "Ahora no" por cotización.
+
 Avisos por correo y WhatsApp: solo de **cotización web nueva** y de
 **prospecto de menos de 10 m²**.
+
+### Cotizaciones automáticas hechas en el CRM
+
+Sus enlaces `/c/` también tienen **Estoy interesado en el servicio** (apartar fecha) y **Ahora no,
+gracias** (los enlaces viejos sin cotización ligada solo tienen el PDF y
+"Tengo una pregunta"):
+
+- El WhatsApp es el mismo que se elige en el CRM para el cotizador web
+  (por default 686 351 3988), y la agenda también se prende o apaga ahí.
+- La nota de abajo sigue diciendo "Precio cerrado".
+- La respuesta se anota en las notas de seguimiento de la cotización y en
+  las notas del lead: el que tiene ligada esa cotización o, si no hay, uno
+  abierto con el mismo teléfono. Si no hay lead, solo queda en la cotización.
+- La primera respuesta crea `cotizador_web/{código}` con `origen: "crm"`
+  (contadores, cotización y lead). Ese registro no tiene token, así que no
+  sirve para subir PDF.
 
 | Respuesta | Lo que ve el cliente | Próximo seguimiento |
 |---|---|---|
@@ -104,7 +123,7 @@ Avisos por correo y WhatsApp: solo de **cotización web nueva** y de
 | Comparando precios | Precio cerrado después de la visita, supervisión, materiales de primera calidad, garantía de 12 meses | 3 días |
 | Solo quería una idea del costo | "Guarda este enlace: tu precio vale 30 días" | 15 días |
 
-Todas las respuestas traen el botón "Apartar mi fecha".
+Todas las respuestas traen el botón verde para apartar fecha.
 
 ## Prospectos (Leads HOME)
 
@@ -202,9 +221,11 @@ La mano de obra está fija en $135 de costo y $270 de precio.
 
 ### Botón para cerrar
 
-En `/c/`, el botón verde **APARTAR MI FECHA** dice "Visita técnica sin costo ·
-te confirmamos por WhatsApp" (o "· elige día y horario" si la agenda está
-prendida). Debajo dice "Sin compromiso · Precio válido 30 días".
+En `/c/`, el botón verde dice **ESTOY INTERESADO / EN EL SERVICIO** en dos
+renglones (Montserrat, centrado, ícono de WhatsApp a la izquierda). Abajo, en
+un solo renglón y en mayúsculas y minúsculas: "Apartar fecha - Visita técnica
+sin costo". Debajo del botón dice "Cotización válida por 15 días" (las
+cotizaciones automáticas HOME, del CRM y web, salen con vigencia de 15 días).
 
 El mensaje que llega a WhatsApp trae folio, concepto, m² y total, y pregunta por
 fechas para la visita técnica sin costo.
