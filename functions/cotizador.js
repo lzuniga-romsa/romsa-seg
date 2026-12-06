@@ -37,7 +37,12 @@ const OPCIONES_CORS = [
   "https://www.romsaindustrial-obras.com",
   /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/,
 ];
-const OPCIONES = { region: "us-central1", invoker: "public", cors: OPCIONES_CORS, maxInstances: 5, memory: "256MiB" };
+// Sin "invoker": la organización de Google no permite dar acceso a allUsers
+// (Domain restricted sharing). Las 3 funciones se abrieron al público una
+// sola vez con Cloud Shell:
+//   gcloud run services update <servicio> --region=us-central1 --no-invoker-iam-check
+// Un deploy que no pide "invoker" ya no intenta cambiar ese acceso.
+const OPCIONES = { region: "us-central1", cors: OPCIONES_CORS, maxInstances: 5, memory: "256MiB" };
 
 // ── Receta (copia de index.html) ──
 const RECETA_HOME_TRAMOS = [

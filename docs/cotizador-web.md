@@ -73,11 +73,19 @@ automática del CRM.
    cd ..
    firebase deploy --only functions:cotizadorHomeCrear,functions:cotizadorHomePdf,functions:cotizadorHomeAgendar --project romsa-industrial
    ```
-   Las tres son *públicas* (`invoker: "public"`).
-
-   Si el deploy avisa que no pudo dar acceso a `allUsers`, la organización de
-   Google Cloud tiene la política "Domain restricted sharing". Hay que permitirlo
-   para estas 3 funciones.
+   Las tres funciones tienen que quedar **públicas**. La organización de Google
+   no permite dar acceso a `allUsers` (Domain restricted sharing), así que se
+   abrieron con Cloud Shell, un comando por función. Ya está hecho; solo se
+   repite si una función se borra y se vuelve a crear:
+   ```
+   gcloud run services update cotizadorhomecrear --region=us-central1 --project=romsa-industrial --no-invoker-iam-check
+   gcloud run services update cotizadorhomepdf --region=us-central1 --project=romsa-industrial --no-invoker-iam-check
+   gcloud run services update cotizadorhomeagendar --region=us-central1 --project=romsa-industrial --no-invoker-iam-check
+   ```
+   Para comprobar sin crear nada (debe responder `INVALID_ARGUMENT`):
+   ```
+   curl -s -X POST -H "Content-Type: application/json" -d '{"data":{}}' https://us-central1-romsa-industrial.cloudfunctions.net/cotizadorHomeCrear
+   ```
 3. **Página**: al hacer el merge del PR, GitHub Pages publica `/cotiza/` y los
    cambios de `/c/`.
 
