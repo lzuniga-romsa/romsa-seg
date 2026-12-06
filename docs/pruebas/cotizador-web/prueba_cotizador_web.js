@@ -207,7 +207,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     const verde = await p.$eval('#cta', e => getComputedStyle(e).backgroundImage + ' ' + getComputedStyle(e).backgroundColor);
     ok(/37, 211, 102|29, 168, 81/.test(verde) && await p.$eval('#cta svg', e => !!e), 'Botón "Quiero continuar" verde WhatsApp con su ícono');
     await p.screenshot({ path: path.join(OUT, 'cotizador-3b-boton.png') });
-    ok(/Estoy interesado en el servicio/.test(await p.textContent('#cta')) && /Apartar fecha · visita técnica sin costo$/.test((await p.textContent('#cta')).trim()) && (await p.textContent('#nota-cta')).trim() === 'Cotización válida por 15 días' && await p.$eval('#cta', e => getComputedStyle(e.querySelector('b')).textTransform === 'uppercase' && getComputedStyle(e.querySelector('span')).textTransform === 'uppercase') && await p.isVisible('#nota-cta'), 'Agenda apagada: "ESTOY INTERESADO EN EL SERVICIO · Apartar fecha · visita técnica sin costo (en mayúsculas)" y "Cotización válida por 15 días"');
+    ok(/Estoy interesado en el servicio/.test(await p.textContent('#cta')) && (await p.textContent('#cta .sub')) === 'Apartar fecha - Visita técnica sin costo' && await p.$eval('#cta .sub', e => e.scrollWidth <= e.clientWidth + 1 && e.getClientRects().length === 1 && getComputedStyle(e).textTransform === 'none') && (await p.textContent('#nota-cta')).trim() === 'Cotización válida por 15 días' && await p.$eval('#cta', e => getComputedStyle(e.querySelector('b')).textTransform === 'uppercase') && await p.isVisible('#nota-cta'), 'Agenda apagada: "ESTOY INTERESADO EN EL SERVICIO (mayúsculas) · \"Apartar fecha - Visita técnica sin costo\" en un renglón" y "Cotización válida por 15 días"');
     WA.length = 0;
     await p.click('#cta');
     await p.waitForURL(/wa\.me/, { timeout: 20000 }).catch(() => {});
@@ -313,7 +313,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
 
     // ═══ Agenda encendida: Quiero continuar → visita técnica ═══
     await p.goto(BASE + '/c/#' + codigo); await p.waitForSelector('#ok:not(.oculto)', { timeout: 20000 }).catch(() => {});
-    ok(/Estoy interesado en el servicio/.test(await p.textContent('#cta')) && /elige día y horario/.test(await p.textContent('#cta')), 'Agenda encendida: "Apartar fecha · visita técnica sin costo, elige día y horario"');
+    ok(/Estoy interesado en el servicio/.test(await p.textContent('#cta')) && (await p.textContent('#cta .sub')) === 'Apartar fecha - Visita técnica sin costo', 'Agenda encendida: mismo botón ("Apartar fecha - Visita técnica sin costo")');
     await p.click('#cta'); await p.waitForTimeout(400);
     ok(await p.isVisible('#seguir'), 'Abre "¿Cómo quieres continuar?"');
     await p.click('#seguir-enviar'); ok(/Elige una opción/.test(await p.textContent('#seguir-error')), 'Sin opción: lo pide');

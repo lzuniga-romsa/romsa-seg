@@ -221,11 +221,11 @@ La mano de obra está fija en $135 de costo y $270 de precio.
 
 ### Botón para cerrar
 
-En `/c/`, el botón verde dice **Estoy interesado en el servicio** y abajo
-"Apartar fecha · visita técnica sin costo" (con la agenda prendida agrega
-", elige día y horario"). Todo el botón va en mayúsculas. Debajo dice "Cotización válida por 15 días"
-(las cotizaciones automáticas HOME, del CRM y web, salen con vigencia de 15
-días).
+En `/c/`, el botón verde dice **ESTOY INTERESADO / EN EL SERVICIO** en dos
+renglones (Montserrat, centrado, ícono de WhatsApp a la izquierda). Abajo, en
+un solo renglón y en mayúsculas y minúsculas: "Apartar fecha - Visita técnica
+sin costo". Debajo del botón dice "Cotización válida por 15 días" (las
+cotizaciones automáticas HOME, del CRM y web, salen con vigencia de 15 días).
 
 El mensaje que llega a WhatsApp trae folio, concepto, m² y total, y pregunta por
 fechas para la visita técnica sin costo.
