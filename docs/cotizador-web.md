@@ -101,8 +101,9 @@ Avisos por correo y WhatsApp: solo de **cotización web nueva** y de
 
 ### Navegación (← Modificar, Cotizar otro piso, ✕)
 
-- `/c/` tiene una barra arriba:
-  - **← Modificar**: solo si la cotización se hizo en esa misma pestaña. Regresa a
+- `/c/` tiene arriba un círculo ‹ con "Modificar" debajo (izquierda) y la ✕
+  (derecha); "↻ Cotizar otro piso" es un enlace debajo de "Ahora no, gracias":
+  - **‹ Modificar**: solo si la cotización se hizo en esa misma pestaña. Regresa a
     `/cotiza/` con todo lleno; si no cambia nada y vuelve a enviar, abre la misma
     cotización (no crea otra).
   - **Cotizar otro piso** (`/cotiza/?nuevo=1`): conserva nombre, dirección,

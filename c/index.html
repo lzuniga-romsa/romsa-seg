@@ -27,13 +27,16 @@
   html,body{ margin:0; padding:0; -webkit-text-size-adjust:100%; text-size-adjust:100%; }
   body{ background:var(--fondo); color:var(--tx); font-family:Inter,-apple-system,"Segoe UI",Roboto,sans-serif; min-height:100vh; }
   .hero{ background:radial-gradient(120% 140% at 85% 0%, #1E5BA8 0%, #0B1F3A 60%); color:#fff; padding:58px 20px 70px; text-align:center; position:relative; }
-  /* Barra: ← Modificar · Cotizar otro piso · ✕ */
-  .barra{ position:absolute; top:12px; left:12px; right:12px; display:flex; align-items:center; gap:8px; }
-  .barra .der{ margin-left:auto; display:flex; align-items:center; gap:8px; }
-  .b-nav{ display:inline-flex; align-items:center; gap:5px; height:34px; padding:0 12px; border-radius:999px; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.28); color:#fff; font:700 13px Inter,-apple-system,"Segoe UI",Roboto,sans-serif; text-decoration:none; cursor:pointer; white-space:nowrap; -webkit-tap-highlight-color:transparent; }
-  .b-nav svg{ width:16px; height:16px; flex:none; }
-  .b-x{ width:34px; padding:0; justify-content:center; font-size:17px; }
-  .b-nav:active{ background:rgba(255,255,255,.24); }
+  /* Barra: ‹ Modificar (nombre abajo del círculo) y ✕ Salir */
+  .barra{ position:absolute; top:10px; left:12px; right:12px; display:flex; align-items:flex-start; }
+  .barra .der{ margin-left:auto; }
+  .tb{ display:flex; flex-direction:column; align-items:center; gap:3px; background:none; border:0; padding:0; color:#fff; text-decoration:none; font:600 10.5px Inter,-apple-system,"Segoe UI",Roboto,sans-serif; letter-spacing:.2px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .tb-c{ width:38px; height:38px; border-radius:50%; display:grid; place-items:center; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.28); font-size:18px; line-height:1; }
+  .tb-c svg{ width:20px; height:20px; }
+  .tb:active .tb-c{ background:rgba(255,255,255,.26); }
+  /* "Cotizar otro piso": enlace discreto debajo de "Ahora no, gracias" */
+  .otra{ display:flex; align-items:center; justify-content:center; gap:6px; margin:14px 0 0; font-size:14px; font-weight:700; color:var(--azul); text-decoration:none; }
+  .otra svg{ width:17px; height:17px; }
   /* Al salir (si el navegador no deja cerrar la pestaña) */
   .salida{ position:fixed; inset:0; z-index:40; background:rgba(11,31,58,.72); display:flex; align-items:center; justify-content:center; padding:20px; }
   .salida-caja{ width:100%; max-width:400px; background:#fff; border-radius:20px; padding:24px 20px 18px; text-align:center; box-shadow:0 20px 60px rgba(0,0,0,.35); }
@@ -135,10 +138,9 @@
 <body>
   <header class="hero">
     <nav class="barra" aria-label="Navegación">
-      <a id="b-modificar" class="b-nav oculto" href="/cotiza/" title="Regresar a tus datos sin perder nada"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg>Modificar</a>
+      <a id="b-modificar" class="tb oculto" href="/cotiza/" title="Regresar a tus datos sin perder nada"><span class="tb-c"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg></span>Modificar</a>
       <div class="der">
-        <a id="b-nuevo" class="b-nav" href="/cotiza/?nuevo=1"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.6 6.4A8 8 0 1 0 19.7 14h-2.1a6 6 0 1 1-1.4-6.2L13 11h7V4z"/></svg>Cotizar otro piso</a>
-        <button type="button" id="b-salir" class="b-nav b-x" aria-label="Salir" title="Salir">✕</button>
+        <button type="button" id="b-salir" class="tb" aria-label="Salir" title="Salir"><span class="tb-c" aria-hidden="true">✕</span></button>
       </div>
     </nav>
     <img src="/assets/home/logo-blanco.png" alt="HOME by ROMSA">
@@ -210,6 +212,7 @@
         </div>
         <div id="resp" aria-live="polite"></div>
       </div>
+      <a id="b-nuevo" class="otra" href="/cotiza/?nuevo=1"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.6 6.4A8 8 0 1 0 19.7 14h-2.1a6 6 0 1 1-1.4-6.2L13 11h7V4z"/></svg>Cotizar otro piso</a>
       <p id="nota" class="nota">Precio cerrado — sin cambios · Supervisión profesional durante la obra</p>
     </section>
 
