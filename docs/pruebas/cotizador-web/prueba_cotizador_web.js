@@ -553,6 +553,56 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     ok(!sinLead.ok && /not-found/.test(sinLead.code), 'Código inexistente: "Ahora no" rechazado');
     ok(!privC || privC.error || (privC.origen === 'crm' && privC.leadId === leadCrm && privC.cotizacionId === crm.cotId), 'Registro privado del enlace del CRM ligado a la cotización y al lead ' + JSON.stringify(privC || {}).slice(0, 120));
 
+    // ═══ Navegación: ← Modificar, Cotizar otro piso, ✕ Salir, ← Paso 1 ═══
+    await limpiarLimites();
+    { const c6 = await contexto(b, true); const n = await pagina(c6);
+      await n.goto(BASE + '/cotiza/'); await n.waitForSelector('.op[data-op="color"]', { timeout: 20000 });
+      await n.click('.op[data-op="color"]'); await n.fill('#nombre', 'Pedro Navarro'); await n.fill('#direccion', 'Calle Olmo 5, Col. Centro'); await n.fill('#telefono', '686 777 0001');
+      await n.click('.tam[data-tam="cochera2"]');
+      await n.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await n.click('#volver-paso1'); await n.waitForTimeout(900);
+      ok(await n.evaluate(() => { const r = document.getElementById('ops').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }) && await n.inputValue('#nombre') === 'Pedro Navarro', '"← Paso 1: cambiar opción" sube a las opciones sin borrar lo escrito');
+      await n.screenshot({ path: path.join(OUT, 'nav-1-paso2.png') });
+      await n.click('#enviar'); await n.waitForURL(/\/c\/#HOME-/, { timeout: 120000 }).catch(() => {});
+      const cod6 = decodeURIComponent(n.url().split('#')[1] || '');
+      await n.waitForSelector('#ok:not(.oculto)', { timeout: 20000 }).catch(() => {});
+      ok(await n.isVisible('#b-modificar') && await n.isVisible('#b-nuevo') && await n.isVisible('#b-salir'), '/c/: barra con "← Modificar", "Cotizar otro piso" y ✕');
+      await n.screenshot({ path: path.join(OUT, 'nav-2-barra.png') });
+      const nCot = async () => a.evaluate(async () => (await db.collection('cotizaciones').where('atencion', '==', 'Pedro Navarro').get()).size);
+      await n.waitForFunction(() => document.querySelectorAll('#hojas-img img').length >= 1, null, { timeout: 60000 }).catch(() => {});
+      await n.click('#b-modificar'); await n.waitForURL(/\/cotiza\/$/, { timeout: 15000 }).catch(() => {});
+      await n.waitForSelector('.op.sel', { timeout: 20000 }).catch(() => {});
+      const lleno = await n.evaluate(() => ({ op: (document.querySelector('.op.sel') || {}).dataset ? document.querySelector('.op.sel').dataset.op : '', nom: nombre.value, dir: direccion.value, tel: telefono.value, m2: document.getElementById('m2').value, tam: !!document.querySelector('.tam.sel[data-tam="cochera2"]') }));
+      ok(lleno.op === 'color' && lleno.nom === 'Pedro Navarro' && lleno.dir === 'Calle Olmo 5, Col. Centro' && lleno.tel === '686 777 0001' && lleno.m2 === '30' && lleno.tam, '"← Modificar": regresa al formulario con todo lleno ' + JSON.stringify(lleno));
+      await n.click('#enviar'); await n.waitForURL(/\/c\/#HOME-/, { timeout: 30000 }).catch(() => {});
+      ok(decodeURIComponent(n.url().split('#')[1] || '') === cod6 && await nCot() === 1, 'Sin cambios: abre la misma cotización (no crea otra)');
+      await n.waitForSelector('#ok:not(.oculto)', { timeout: 20000 }).catch(() => {});
+      await n.click('#b-modificar'); await n.waitForURL(/\/cotiza\/$/, { timeout: 15000 }).catch(() => {});
+      await n.waitForSelector('.op.sel', { timeout: 20000 }).catch(() => {});
+      await n.fill('#m2', '45'); await n.dispatchEvent('#m2', 'input');
+      await n.click('#enviar'); await n.waitForURL(u => /\/c\/#HOME-/.test(u.toString()) && !u.toString().includes(cod6), { timeout: 120000 }).catch(() => {});
+      ok(/\/c\/#HOME-/.test(n.url()) && !n.url().includes(cod6) && await nCot() === 2, 'Con un cambio (45 m²): cotización nueva');
+      await n.waitForSelector('#ok:not(.oculto)', { timeout: 20000 }).catch(() => {});
+      await n.click('#b-nuevo'); await n.waitForURL(/\/cotiza\/$/, { timeout: 15000 }).catch(() => {});
+      await n.waitForSelector('.op', { timeout: 20000 }).catch(() => {}); await n.waitForTimeout(800);
+      const otro = await n.evaluate(() => ({ url: location.pathname + location.search, sel: !!document.querySelector('.op.sel'), nom: nombre.value, dir: direccion.value, tel: telefono.value, m2: document.getElementById('m2').value, tam: !!document.querySelector('.tam.sel') }));
+      ok(otro.url === '/cotiza/' && !otro.sel && otro.nom === 'Pedro Navarro' && otro.tel === '686 777 0001' && otro.dir === 'Calle Olmo 5, Col. Centro' && !otro.m2 && !otro.tam, '"Cotizar otro piso": conserva nombre, dirección y WhatsApp; opción y m² en blanco ' + JSON.stringify(otro));
+      await c6.close();
+      // Desde un enlace (otra pestaña, sin formulario): sin "← Modificar"; ✕ y Cotizar otro piso
+      const c7 = await contexto(b, true); const m = await pagina(c7);
+      await m.goto(BASE + '/c/#' + cod6); await m.waitForSelector('#ok:not(.oculto)', { timeout: 20000 }).catch(() => {});
+      ok(!(await m.isVisible('#b-modificar')) && await m.isVisible('#b-nuevo'), 'Enlace abierto en otra pestaña: sin "← Modificar" (no hay datos que regresar), con "Cotizar otro piso"');
+      await m.click('#b-salir'); await m.waitForSelector('#salida:not(.oculto)', { timeout: 3000 }).catch(() => {});
+      ok(await m.isVisible('#salida') && /¡Gracias por cotizar con HOME by ROMSA!/.test(await m.textContent('#salida')) && (await m.textContent('#salida-folio')) === cod6.replace(/-[A-Z2-9]{4}$/, ''), '✕ Salir: pantalla "¡Gracias por cotizar…!" con el folio (el navegador no deja cerrar la pestaña)');
+      await m.screenshot({ path: path.join(OUT, 'nav-3-salir.png') });
+      await m.click('#salida-volver');
+      ok(!(await m.isVisible('#salida')) && await m.isVisible('#cta'), '"Volver a mi cotización" quita la pantalla de salida');
+      await m.click('#b-nuevo'); await m.waitForURL(/\/cotiza\/$/, { timeout: 15000 }).catch(() => {});
+      await m.waitForSelector('.op', { timeout: 20000 }).catch(() => {}); await m.waitForTimeout(600);
+      const desdeEnl = await m.evaluate(() => ({ nom: nombre.value, dir: direccion.value, tel: telefono.value }));
+      ok(desdeEnl.nom === 'Pedro Navarro' && desdeEnl.dir === 'Calle Olmo 5, Col. Centro' && !desdeEnl.tel, 'Desde un enlace, "Cotizar otro piso" lleva nombre y dirección (el WhatsApp no está en el enlace)');
+      ok(!n.errs.length && !m.errs.length, 'Navegación sin errores de JavaScript ' + n.errs.concat(m.errs).join(' | ').slice(0, 200));
+      await c7.close(); }
+
     // Reglas: sin sesión no se lee lo privado ni los leads
     const c2 = await contexto(b, true); const q = await pagina(c2);
     await q.goto(BASE + '/c/#' + codigo); await q.waitForSelector('#ok:not(.oculto)', { timeout: 20000 }).catch(() => {});
