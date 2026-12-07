@@ -500,6 +500,25 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     ok(!vis.detiene && !vis.seguir && !vis.cuando && !vis.err, 'CRM · /c/: lo que debe estar oculto de verdad no se ve (opciones de "Ahora no", agenda y errores)');
     ok(/^Precio cerrado/.test(vis.txtNota), 'CRM · /c/: conserva la nota "Precio cerrado" (no la del cotizador web)');
     await r3.screenshot({ path: path.join(OUT, 'c-crm-botones.png'), fullPage: true });
+    // Aviso flotante "Desliza para ver tu cotización": se ve al abrir y no tapa el botón verde
+    await r3.evaluate(() => window.scrollTo(0, 0));
+    await abrirCrm(); await r3.waitForSelector('#flecha-hojas', { state: 'visible', timeout: 5000 }).catch(() => {});
+    const fl = await r3.evaluate(() => { const f = document.getElementById('flecha-hojas'); if(!f) return null; const a = f.getBoundingClientRect(), c = document.getElementById('cta').getBoundingClientRect();
+      return { txt: f.textContent.trim(), tapa: a.top < c.bottom && a.bottom > c.top, abajo: a.bottom > innerHeight - 40 }; });
+    ok(fl && fl.txt === 'Desliza para ver tu cotización' && !fl.tapa && fl.abajo, 'Aviso flotante "Desliza para ver tu cotización" abajo de la pantalla, sin tapar el botón verde');
+    await r3.screenshot({ path: path.join(OUT, 'c-flecha.png') });
+    await r3.click('#flecha-hojas');
+    await r3.waitForTimeout(1200);
+    const tras = await r3.evaluate(() => ({ y: scrollY, hojas: Math.round(document.getElementById('hojas').getBoundingClientRect().top), flecha: !!document.getElementById('flecha-hojas') }));
+    ok(!tras.flecha && tras.y > 300 && Math.abs(tras.hojas) < 80, 'Al tocar el aviso: baja a las hojas de la cotización y el aviso se quita (' + JSON.stringify(tras) + ')');
+    await abrirCrm(); await r3.waitForSelector('#flecha-hojas', { state: 'visible', timeout: 5000 }).catch(() => {});
+    await r3.evaluate(() => window.scrollBy(0, 250)); await r3.waitForTimeout(500);
+    ok(!(await r3.$('#flecha-hojas')), 'Si el cliente baja por su cuenta, el aviso se quita');
+    { const c5 = await contexto(b, true); const r5 = await c5.newPage(); await r5.setViewportSize({ width: 375, height: 667 });
+      await r5.goto(BASE + '/c/#' + crm.codigo); await r5.waitForSelector('#ok:not(.oculto)', { timeout: 20000 }).catch(() => {}); await r5.waitForTimeout(2000);
+      const chico = await r5.evaluate(() => { const c = document.getElementById('cta').getBoundingClientRect(); return { flecha: !!document.getElementById('flecha-hojas'), ctaAbajo: c.bottom > innerHeight - 76 && c.top < innerHeight }; });
+      ok(!chico.ctaAbajo || !chico.flecha, 'Celular chico (375 × 667): si el aviso taparía el botón verde, no sale ' + JSON.stringify(chico));
+      await c5.close(); }
     // Apartar mi fecha → WhatsApp configurado en el CRM + nota en la cotización y en el lead
     const nWa = WA.length;
     await r3.click('#cta');

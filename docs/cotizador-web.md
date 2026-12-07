@@ -99,6 +99,14 @@ También queda en **Notas de seguimiento** de la cotización (autor
 Avisos por correo y WhatsApp: solo de **cotización web nueva** y de
 **prospecto de menos de 10 m²**.
 
+### Aviso "Desliza para ver tu cotización"
+
+Las hojas de la cotización quedan abajo de la tarjeta y de Antes / Después. Al
+abrir `/c/` sale una pastilla flotante abajo ("Desliza para ver tu cotización",
+con flecha que rebota). Se quita en cuanto el cliente baja; si la toca, lo lleva
+a las hojas. No sale si las hojas ya se ven o si taparía el botón verde
+(celulares chicos).
+
 ### ¿No tienes las medidas? (tamaños aproximados)
 
 Debajo de "Superficie a trabajar" en `/cotiza/` hay 4 tamaños: Cochera de 1 auto
