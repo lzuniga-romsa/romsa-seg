@@ -1,7 +1,7 @@
 {
-  "name": "ROMSA Seguimiento de Obra",
+  "name": "ROMSA CRM",
   "short_name": "ROMSA",
-  "description": "Sistema de seguimiento de obra en tiempo real",
+  "description": "CRM de ROMSA Industrial, HOME by ROMSA y RACKLINE",
   "start_url": "/romsa-seg/",
   "scope": "/romsa-seg/",
   "display": "standalone",
