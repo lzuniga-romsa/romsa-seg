@@ -130,7 +130,7 @@ const M2_MIN = 10, M2_MAX = 500;
 // "¿No tienes las medidas?": tamaños aproximados (mismos que /cotiza/). La
 // cotización sale igual, marcada como aproximada (se confirma en la visita).
 const TAMANOS_APROX = {
-  cochera1: { m2: 15, txt: "Cochera de 1 auto" },
+  cochera1: { m2: 18, txt: "Cochera de 1 auto" },
   cochera2: { m2: 30, txt: "Cochera de 2 autos" },
   patio:    { m2: 40, txt: "Patio o terraza mediana" },
   grande:   { m2: 60, txt: "Patio grande" },

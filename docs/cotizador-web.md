@@ -102,7 +102,7 @@ Avisos por correo y WhatsApp: solo de **cotización web nueva** y de
 ### ¿No tienes las medidas? (tamaños aproximados)
 
 Debajo de "Superficie a trabajar" en `/cotiza/` hay 4 tamaños: Cochera de 1 auto
-(15 m²), Cochera de 2 autos (30 m²), Patio o terraza (40 m²) y Patio grande
+(18 m²), Cochera de 2 autos (30 m²), Patio o terraza (40 m²) y Patio grande
 (60 m²). Al elegir uno se llenan los m² y la cotización sale igual, en 1 minuto,
 pero **marcada como aproximada**; nadie tiene que contestar a mano:
 
