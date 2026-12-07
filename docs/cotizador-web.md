@@ -99,6 +99,38 @@ También queda en **Notas de seguimiento** de la cotización (autor
 Avisos por correo y WhatsApp: solo de **cotización web nueva** y de
 **prospecto de menos de 10 m²**.
 
+### ¿No tienes las medidas? (tamaños aproximados)
+
+Debajo de "Superficie a trabajar" en `/cotiza/` hay 4 tamaños: Cochera de 1 auto
+(18 m²), Cochera de 2 autos (30 m²), Patio o terraza (40 m²) y Patio grande
+(60 m²). Al elegir uno se llenan los m² y la cotización sale igual, en 1 minuto,
+pero **marcada como aproximada**; nadie tiene que contestar a mano:
+
+- Nota del PDF: "Medida aproximada (Cochera de 2 autos, 30 m²). Precio sujeto a
+  confirmación en visita técnica (medidas, reparaciones o preparación especial)".
+- `/c/` muestra "≈ 30 m²" y "Medida aproximada (…) · se confirma en la visita".
+- Lead: `medidaAprox` y la nota con "(aprox.: …)". El aviso a ROMSA también lo dice.
+- Si escribe otra medida o usa largo × ancho, deja de ser aproximada. El
+  servidor solo la acepta si los m² son los del tamaño (`TAMANOS_APROX`).
+
+### Interés del lead (Leads HOME)
+
+La función anota `interesWeb: { clave, ts }` en el lead y el CRM lo muestra como
+etiqueta (tabla, tarjetas, detalle, filtro "Interés" y la exportación):
+
+| Etiqueta | Cuándo |
+|---|---|
+| 🔥 Interesado | Picó ESTOY INTERESADO en `/c/` |
+| 🕐 Más adelante | "Ahora no" → es para más adelante |
+| 💰 Presupuesto / ⚖️ Comparando precios | "Ahora no" por esos motivos |
+| 👀 Solo quería idea | "Ahora no" → solo quería una idea |
+| 👀 Solo cotizó | Recibió su cotización y no ha respondido |
+| 📏 Menos de 10 m² | Pidió cotizar menos de 10 m² |
+
+Gana la última respuesta. Los leads Ganado/Perdido no llevan etiqueta. Los leads
+anteriores sin `interesWeb` se deducen de `solicitudWeb`, `motivoAhoraNoClave` y
+`totalWeb`.
+
 ### Cotizaciones automáticas hechas en el CRM
 
 Sus enlaces `/c/` también tienen **Estoy interesado en el servicio** (apartar fecha) y **Ahora no,

@@ -67,6 +67,15 @@
   .m2-u{ font-size:15px; font-weight:700; color:var(--tx2); }
   .ayuda{ font-size:12.5px; color:var(--tx2); margin:6px 0 0; line-height:1.45; }
   .link{ background:none; border:none; padding:0; font:inherit; color:var(--azul); font-weight:700; text-decoration:underline; cursor:pointer; }
+  /* ¿No tienes las medidas? Tamaños aproximados */
+  .tamanos{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
+  .tam{ display:flex; align-items:center; gap:8px; text-align:left; background:#fff; border:2px solid var(--linea); border-radius:12px; padding:9px 10px; font:inherit; color:var(--tx); cursor:pointer; }
+  .tam .e{ font-size:20px; line-height:1; flex:none; }
+  .tam b{ display:block; font-size:13px; font-weight:700; line-height:1.2; color:var(--navy); }
+  .tam small{ display:block; font-size:12px; color:var(--tx2); margin-top:1px; }
+  .tam.sel{ border-color:var(--azul); background:#F2F7FE; box-shadow:0 0 0 3px rgba(30,91,168,.15); }
+  .tam:focus-visible{ outline:3px solid #9CC3F5; outline-offset:2px; }
+  .tam-nota{ font-size:12.5px; color:#0B6B33; background:#ECFDF3; border-radius:10px; padding:8px 10px; margin:8px 0 0; line-height:1.4; }
   .calc{ display:none; gap:8px; align-items:center; margin-top:8px; flex-wrap:wrap; }
   .calc.abierta{ display:flex; }
   .calc input{ width:90px; flex:0 0 auto; padding:10px 12px; }
@@ -123,7 +132,15 @@
       <div class="campo" style="margin-bottom:18px;">
         <label class="lbl" for="m2">Superficie a trabajar</label>
         <div class="m2-fila"><input class="in" id="m2" name="m2" inputmode="decimal" placeholder="Ej. 40" maxlength="7" required><span class="m2-u">m²</span></div>
-        <p class="ayuda">¿No sabes cuántos m² son? <button type="button" class="link" id="abrir-calc" aria-expanded="false" aria-controls="calc">Calcúlalo con largo × ancho</button></p>
+        <p class="ayuda"><b>¿No tienes las medidas?</b> Elige un tamaño aproximado:</p>
+        <div class="tamanos" id="tamanos" role="radiogroup" aria-label="Tamaño aproximado">
+          <button type="button" class="tam" data-tam="cochera1" data-m2="18" role="radio" aria-checked="false"><span class="e" aria-hidden="true">🚗</span><span><b>Cochera de 1 auto</b><small>≈ 18 m²</small></span></button>
+          <button type="button" class="tam" data-tam="cochera2" data-m2="30" role="radio" aria-checked="false"><span class="e" aria-hidden="true">🚙</span><span><b>Cochera de 2 autos</b><small>≈ 30 m²</small></span></button>
+          <button type="button" class="tam" data-tam="patio" data-m2="40" role="radio" aria-checked="false"><span class="e" aria-hidden="true">🌳</span><span><b>Patio o terraza</b><small>≈ 40 m²</small></span></button>
+          <button type="button" class="tam" data-tam="grande" data-m2="60" role="radio" aria-checked="false"><span class="e" aria-hidden="true">🏡</span><span><b>Patio grande</b><small>≈ 60 m²</small></span></button>
+        </div>
+        <p class="tam-nota" id="tam-nota" hidden>Tu cotización será aproximada: confirmamos la medida en la visita técnica sin costo.</p>
+        <p class="ayuda">O calcúlalo con <button type="button" class="link" id="abrir-calc" aria-expanded="false" aria-controls="calc">largo × ancho</button></p>
         <div class="calc" id="calc">
           <input class="in" id="largo" inputmode="decimal" placeholder="Largo" aria-label="Largo en metros">
           <span class="m2-u">×</span>
@@ -263,8 +280,30 @@
   var num = function(v){ return parseFloat(String(v || "").replace(",", ".")) || 0; };
   function calcular(){
     var a = num($("largo").value), b = num($("ancho").value);
-    if(a > 0 && b > 0) $("m2").value = String(Math.round(a * b * 10) / 10);
+    if(a > 0 && b > 0){ $("m2").value = String(Math.round(a * b * 10) / 10); elegirTam(""); }
   }
+  // ── Tamaños aproximados (sin medidas): llenan los m² y la cotización sale
+  // marcada como aproximada. Si escribe otra medida, deja de ser aproximada.
+  var tam = "";
+  function elegirTam(t){
+    tam = t;
+    Array.prototype.forEach.call(document.querySelectorAll(".tam"), function(b){
+      var on = b.getAttribute("data-tam") === t;
+      b.classList.toggle("sel", on); b.setAttribute("aria-checked", on ? "true" : "false");
+    });
+    $("tam-nota").hidden = !t;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".tam"), function(b){
+    b.addEventListener("click", function(){
+      $("m2").value = b.getAttribute("data-m2");
+      marcar("m2", false);
+      elegirTam(b.getAttribute("data-tam"));
+    });
+  });
+  $("m2").addEventListener("input", function(){
+    var b = tam && document.querySelector('.tam[data-tam="' + tam + '"]');
+    if(b && num($("m2").value) !== num(b.getAttribute("data-m2"))) elegirTam("");
+  });
   $("largo").addEventListener("input", calcular);
   $("ancho").addEventListener("input", calcular);
 
@@ -326,6 +365,7 @@
       promociones: $("promociones").checked,
       sitio: $("sitio").value
     };
+    if(tam) datos.aprox = tam;
     var faltan = [];
     marcar("nombre", datos.nombre.length < 2); if(datos.nombre.length < 2) faltan.push("tu nombre");
     marcar("direccion", datos.direccion.length < 4); if(datos.direccion.length < 4) faltan.push("tu dirección");
