@@ -838,6 +838,8 @@ body.in-plantrabajo #app, body.in-leadshome #app{
 .lh-col-n{font-size:11px;font-weight:700;color:rgba(11,31,58,.55);}
 .lh-col-vacia{font-size:11px;color:rgba(11,31,58,.4);text-align:center;padding:16px 4px;}
 .lh-chip{display:inline-block;font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:12px;white-space:nowrap;}
+.lh-interes{display:inline-block;font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:10px;white-space:nowrap;border:1px solid transparent;}
+.lh-interes-fila{margin:8px 0 0;font-size:12px;color:rgba(11,31,58,.7);}
 .lh-canal{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;color:#0B1F3A;background:#F7F3EE;border:1px solid rgba(11,31,58,.12);padding:2px 7px;border-radius:10px;white-space:nowrap;}
 .lh-canal svg{width:12px;height:12px;}
 .lh-card{background:#fff;border:1px solid rgba(11,31,58,.1);border-radius:10px;padding:10px;margin-bottom:8px;cursor:pointer;}
@@ -4079,6 +4081,7 @@ body.in-plantrabajo #app, body.in-leadshome #app{
         <select id="lh-f-canal" class="lh-input" onchange="lhLeerFiltros()"></select>
         <select id="lh-f-servicio" class="lh-input" onchange="lhLeerFiltros()"></select>
         <select id="lh-f-etapa" class="lh-input" onchange="lhLeerFiltros()"></select>
+        <select id="lh-f-interes" class="lh-input" onchange="lhLeerFiltros()" title="Qué tan interesado está (según lo que respondió en su cotización)"></select>
         <label class="lh-fecha"><span>Contacto desde</span><input id="lh-f-desde" class="lh-input" type="date" onchange="lhLeerFiltros()"></label>
         <label class="lh-fecha"><span>hasta</span><input id="lh-f-hasta" class="lh-input" type="date" onchange="lhLeerFiltros()"></label>
       </div>
@@ -38684,7 +38687,7 @@ let _lhUnsub = null;
 let _lhCargado = false;
 let _lhError = "";
 let _lhVista = (function(){ try { return localStorage.getItem("lh_vista") === "tabla" ? "tabla" : "tablero"; } catch(e){ return "tablero"; } })();
-let _lhFiltros = { q:"", canal:"", servicio:"", etapa:"", desde:"", hasta:"", sinSeguimiento:false };
+let _lhFiltros = { q:"", canal:"", servicio:"", etapa:"", interes:"", desde:"", hasta:"", sinSeguimiento:false };
 let _lhArrastrando = null;
 
 function _lhRef(){ return (typeof db !== "undefined" && db) ? db.collection("home_leads") : null; }
@@ -38758,6 +38761,33 @@ const LH_ICONOS = {
   Otro: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01"/></svg>',
   wa: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21l1.65-4.5A8.5 8.5 0 1 1 8 20.1L3 21Z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.2-1.8-1-1 .8a4.5 4.5 0 0 1-2.5-2.5l.8-1-1-1.8L9 9.5Z"/></svg>'
 };
+// ── Interés (cotizador web y enlaces /c/): qué tan caliente está el lead ──
+// Lo escribe la Cloud Function (interesWeb.clave): "solo" al cotizar,
+// "interesado" al picar ESTOY INTERESADO y el motivo de "Ahora no". Leads
+// anteriores sin ese campo: se deduce de solicitudWeb / motivoAhoraNoClave.
+const LH_INTERES = {
+  interesado:  { txt: "🔥 Interesado",        c: "#B42318", bg: "#FEE4E2", orden: 1 },
+  despues:     { txt: "🕐 Más adelante",       c: "#1E5BA8", bg: "#E0ECFB", orden: 2 },
+  presupuesto: { txt: "💰 Presupuesto",        c: "#92400E", bg: "#FEF3C7", orden: 3 },
+  comparando:  { txt: "⚖️ Comparando precios", c: "#92400E", bg: "#FEF3C7", orden: 4 },
+  idea:        { txt: "👀 Solo quería idea",   c: "#475467", bg: "#EEF1F5", orden: 5 },
+  solo:        { txt: "👀 Solo cotizó",        c: "#475467", bg: "#EEF1F5", orden: 6 },
+  pequeno:     { txt: "📏 Menos de 10 m²",     c: "#6D28D9", bg: "#F3E8FF", orden: 7 }
+};
+function _lhInteresClave(l){
+  if(!l || l.etapa === "Ganado" || l.etapa === "Perdido") return "";
+  const k = l.interesWeb && l.interesWeb.clave;
+  if(k && LH_INTERES[k]) return k;
+  if(l.solicitudWeb && l.solicitudWeb.tipo) return "interesado";
+  if(LH_INTERES[l.motivoAhoraNoClave]) return l.motivoAhoraNoClave;
+  if(l.totalWeb) return "solo";
+  if(l.origen === "web" && l.m2 && l.m2 < 10) return "pequeno";
+  return "";
+}
+function _lhChipInteres(l){
+  const k = _lhInteresClave(l), i = LH_INTERES[k];
+  return i ? '<span class="lh-interes" data-lh-interes="' + k + '" style="color:' + i.c + ';background:' + i.bg + ';border-color:' + i.c + '33;">' + i.txt + '</span>' : '';
+}
 function _lhChipCanal(canal){ return '<span class="lh-canal" title="' + _lhEsc(canal) + '">' + (LH_ICONOS[canal] || LH_ICONOS.Otro) + _lhEsc(canal) + '</span>'; }
 
 // ── Carga ───────────────────────────────────────────────────────────────
@@ -38790,6 +38820,8 @@ function _lhPintarControles(){
   const sc = document.getElementById("lh-f-canal"); if(sc && !sc.options.length) sc.innerHTML = opc(LH_CANALES, "Todos los canales");
   const ss = document.getElementById("lh-f-servicio"); if(ss && !ss.options.length) ss.innerHTML = opc(LH_SERVICIOS, "Todos los servicios");
   const se = document.getElementById("lh-f-etapa"); if(se && !se.options.length) se.innerHTML = opc(LH_ETAPAS, "Todas las etapas");
+  const si = document.getElementById("lh-f-interes");
+  if(si && !si.options.length) si.innerHTML = '<option value="">Todo el interés</option>' + Object.keys(LH_INTERES).map(k => '<option value="' + k + '">' + LH_INTERES[k].txt + '</option>').join("");
 }
 function lhSetVista(v){
   _lhVista = v === "tabla" ? "tabla" : "tablero";
@@ -38802,14 +38834,15 @@ function lhLeerFiltros(){
   _lhFiltros.canal = v("lh-f-canal");
   _lhFiltros.servicio = v("lh-f-servicio");
   _lhFiltros.etapa = v("lh-f-etapa");
+  _lhFiltros.interes = v("lh-f-interes");
   _lhFiltros.desde = v("lh-f-desde");
   _lhFiltros.hasta = v("lh-f-hasta");
   lhRender();
 }
 function lhToggleSinSeguimiento(){ _lhFiltros.sinSeguimiento = !_lhFiltros.sinSeguimiento; lhRender(); }
 function lhLimpiarFiltros(){
-  _lhFiltros = { q:"", canal:"", servicio:"", etapa:"", desde:"", hasta:"", sinSeguimiento:false };
-  ["lh-f-q", "lh-f-canal", "lh-f-servicio", "lh-f-etapa", "lh-f-desde", "lh-f-hasta"].forEach(function(id){ const el = document.getElementById(id); if(el) el.value = ""; });
+  _lhFiltros = { q:"", canal:"", servicio:"", etapa:"", interes:"", desde:"", hasta:"", sinSeguimiento:false };
+  ["lh-f-q", "lh-f-canal", "lh-f-servicio", "lh-f-etapa", "lh-f-interes", "lh-f-desde", "lh-f-hasta"].forEach(function(id){ const el = document.getElementById(id); if(el) el.value = ""; });
   lhRender();
 }
 function _lhFiltrados(){
@@ -38826,6 +38859,7 @@ function _lhFiltrados(){
     if(f.canal && l.canal !== f.canal) return false;
     if(f.servicio && l.servicio !== f.servicio) return false;
     if(f.etapa && l.etapa !== f.etapa) return false;
+    if(f.interes && _lhInteresClave(l) !== f.interes) return false;
     if(f.desde && (l.fechaContacto || "") < f.desde) return false;
     if(f.hasta && (l.fechaContacto || "") > f.hasta) return false;
     if(f.sinSeguimiento && !_lhSinSeguimiento(l)) return false;
@@ -38848,7 +38882,7 @@ function lhRender(){
     return;
   }
   const lista = _lhFiltrados();
-  const hayFiltros = _lhFiltros.q || _lhFiltros.canal || _lhFiltros.servicio || _lhFiltros.etapa || _lhFiltros.desde || _lhFiltros.hasta || _lhFiltros.sinSeguimiento;
+  const hayFiltros = _lhFiltros.q || _lhFiltros.canal || _lhFiltros.servicio || _lhFiltros.etapa || _lhFiltros.interes || _lhFiltros.desde || _lhFiltros.hasta || _lhFiltros.sinSeguimiento;
   if(!lista.length){
     cont.innerHTML = '<div class="lh-vacio">Ningún lead coincide con los filtros.<br><button class="lh-link" onclick="lhLimpiarFiltros()">Limpiar filtros</button></div>';
     return;
@@ -38886,6 +38920,7 @@ function _lhHtmlTarjeta(l){
   return '<div class="lh-card' + (alerta ? ' lh-card-alerta' : '') + '" draggable="true" data-lh-id="' + _lhEsc(l.id) + '" ondragstart="_lhDragStart(event,\'' + _lhEsc(l.id) + '\')" ondragend="_lhDragEnd()" onclick="lhAbrirDetalle(\'' + _lhEsc(l.id) + '\')">'
     + '<div class="lh-card-top"><div class="lh-card-nombre">' + _lhEsc(l.nombre) + '</div>' + _lhChipCanal(l.canal) + '</div>'
     + '<div class="lh-card-serv">' + _lhEsc(l.servicio || "Sin servicio") + '</div>'
+    + (_lhInteresClave(l) ? '<div style="margin:4px 0 2px;">' + _lhChipInteres(l) + '</div>' : '')
     + '<div class="lh-card-meta">'
       + '<span>' + (dias === null ? '' : (dias <= 0 ? 'Contacto hoy' : 'Hace ' + dias + ' día' + (dias === 1 ? '' : 's'))) + '</span>'
       + (l.proximoSeguimiento ? '<span class="' + (venc ? 'lh-venc' : '') + '">Seguimiento ' + _lhFechaCorta(l.proximoSeguimiento) + (venc ? ' · vencido' : '') + '</span>' : '')
@@ -38910,7 +38945,7 @@ function _lhHtmlTablero(lista){
 
 function _lhHtmlTabla(lista){
   return '<div class="lh-tabla-wrap"><table class="lh-tabla"><thead><tr>'
-    + '<th>Nombre</th><th>Teléfono</th><th>Dirección</th><th>Canal</th><th>Servicio</th><th>m² · Total</th><th>Etapa</th><th>Contacto</th><th>Seguimiento</th><th>Promos</th><th></th>'
+    + '<th>Nombre</th><th>Teléfono</th><th>Dirección</th><th>Canal</th><th>Servicio</th><th>m² · Total</th><th>Interés</th><th>Etapa</th><th>Contacto</th><th>Seguimiento</th><th>Promos</th><th></th>'
     + '</tr></thead><tbody>'
     + lista.map(function(l){
       const dias = _lhDiasEntre(l.fechaContacto);
@@ -38922,7 +38957,8 @@ function _lhHtmlTabla(lista){
         + '<td class="lh-td-dir">' + _lhEsc(l.direccion || "") + '</td>'
         + '<td>' + _lhChipCanal(l.canal) + '</td>'
         + '<td>' + _lhEsc(l.servicio || "") + (l.motivoAhoraNo ? '<div class="lh-td-sub">Ahora no: ' + _lhEsc(l.motivoAhoraNo) + '</div>' : '') + '</td>'
-        + '<td>' + (l.m2 ? _lhEsc(l.m2) + ' m²' : '—') + (l.totalWeb ? '<div class="lh-td-sub">$' + Number(l.totalWeb).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</div>' : '') + '</td>'
+        + '<td>' + (l.m2 ? (l.medidaAprox ? '≈ ' : '') + _lhEsc(l.m2) + ' m²' : '—') + (l.medidaAprox ? '<div class="lh-td-sub">aprox.: ' + _lhEsc(l.medidaAprox) + '</div>' : '') + (l.totalWeb ? '<div class="lh-td-sub">$' + Number(l.totalWeb).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</div>' : '') + '</td>'
+        + '<td>' + (_lhChipInteres(l) || '<span class="lh-td-sub">—</span>') + '</td>'
         + '<td>' + _lhChipEtapa(l.etapa) + '</td>'
         + '<td>' + _lhFechaCorta(l.fechaContacto) + (dias !== null ? '<div class="lh-td-sub">hace ' + Math.max(0, dias) + ' d</div>' : '') + '</td>'
         + '<td class="' + (venc ? 'lh-venc' : '') + '">' + (l.proximoSeguimiento ? _lhFechaCorta(l.proximoSeguimiento) + (venc ? ' · vencido' : '') : '—') + '</td>'
@@ -39174,11 +39210,12 @@ function lhAbrirDetalle(id){
           : '<div>Sin cotización vinculada.</div><div class="lh-cot-botones"><button type="button" class="lh-btn lh-btn-pri" onclick="lhCrearCotizacion(\'' + _lhEsc(l.id) + '\')">Crear cotización</button></div>')
       + '</div>'
       + ((l.origen === "web" || l.m2) ? '<div class="lh-web">🌐 <b>Cotizador web</b>'
-          + (l.sistemaWeb ? ' · ' + _lhEsc(l.sistemaWeb) : '') + (l.m2 ? ' · <b>' + _lhEsc(l.m2) + ' m²</b>' : '')
+          + (l.sistemaWeb ? ' · ' + _lhEsc(l.sistemaWeb) : '') + (l.m2 ? ' · <b>' + (l.medidaAprox ? '≈ ' : '') + _lhEsc(l.m2) + ' m²</b>' + (l.medidaAprox ? ' (medida aproximada: ' + _lhEsc(l.medidaAprox) + ')' : '') : '')
           + (l.totalWeb ? ' · $' + Number(l.totalWeb).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : (l.m2 && l.m2 < 10 ? ' · menos de 10 m² (por WhatsApp)' : ''))
           + (l.motivoAhoraNo ? '<br>Ahora no: <b>' + _lhEsc(l.motivoAhoraNo) + '</b>' : '')
           + (l.solicitudWeb && l.solicitudWeb.tipo ? '<br>Pidió: <b>' + (l.solicitudWeb.tipo === "visita" ? 'visita técnica ' + _lhEsc(l.solicitudWeb.dia) + ', ' + _lhEsc(l.solicitudWeb.franja) : 'apartar fecha (que lo contacten)') + '</b>' : '')
         + '</div>' : '')
+      + (_lhInteresClave(l) ? '<div class="lh-interes-fila" id="lh-d-interes">Interés: ' + _lhChipInteres(l) + '</div>' : '')
       + '<label class="lh-check"><input type="checkbox" id="lh-d-promos"' + (l.promociones ? ' checked' : '') + '> Acepta recibir promociones por WhatsApp</label>'
       + '<div class="lh-grid2">'
         + '<div><label class="lh-lbl">Nombre <span class="lh-req">*</span></label><input id="lh-d-nombre" class="lh-input" value="' + _lhEsc(l.nombre) + '"></div>'
@@ -39212,7 +39249,7 @@ function lhExportar(){
   const col = [
     ["Nombre", l => l.nombre], ["Teléfono", l => _lhTelBonito(l.telefono)], ["WhatsApp", l => _lhWaUrl(l.telefono)],
     ["Dirección", l => l.direccion], ["Canal", l => l.canal], ["Servicio", l => l.servicio], ["Sistema cotizado", l => l.sistemaWeb],
-    ["m²", l => l.m2], ["Total cotizado", l => l.totalWeb], ["Folio", l => l.cotizacionFolio], ["Etapa", l => l.etapa],
+    ["m²", l => l.m2], ["Medida aproximada", l => l.medidaAprox], ["Total cotizado", l => l.totalWeb], ["Interés", l => { const i = LH_INTERES[_lhInteresClave(l)]; return i ? i.txt.replace(/^\S+\s/, "") : ""; }], ["Folio", l => l.cotizacionFolio], ["Etapa", l => l.etapa],
     ["Fecha de contacto", l => l.fechaContacto], ["Próximo seguimiento", l => l.proximoSeguimiento],
     ["Ahora no (motivo)", l => l.motivoAhoraNo], ["Acepta promociones", l => l.promociones ? "Sí" : "No"], ["Notas", l => l.notas]
   ];

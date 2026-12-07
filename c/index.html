@@ -37,6 +37,7 @@
   .datos strong{ color:var(--navy); font-weight:600; }
   .fila{ display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:10px 0; border-top:1px solid var(--linea); font-size:14px; color:var(--tx2); }
   .fila strong{ color:var(--navy); font-weight:700; text-align:right; }
+  .fila strong small{ display:block; font-size:11.5px; font-weight:600; color:#92400E; margin-top:2px; }
   .total{ border-top:2px solid var(--navy); margin-top:4px; padding-top:14px; }
   .total strong{ font-size:26px; font-weight:800; }
   .total small{ display:block; font-size:11px; color:var(--tx2); font-weight:500; margin-top:2px; }
@@ -325,7 +326,7 @@
       // El cliente abre la conversación pidiendo fecha: el asesor ya tiene
       // folio, concepto, m², total y datos
       var txt = "Hola, me interesa mi cotización " + (d.folio || "") + " de HOME by ROMSA:\n"
-        + (d.titulo || "") + (d.m2 ? " · " + d.m2 + " m²" : "") + (d.total ? " · " + peso(d.total) : "") + "\n\n"
+        + (d.titulo || "") + (d.m2 ? " · " + d.m2 + " m²" + (d.medidaAprox ? " (aprox.: " + d.medidaAprox + ")" : "") : "") + (d.total ? " · " + peso(d.total) : "") + "\n\n"
         + (tipo === "visita" ? "📅 Quiero apartar mi visita técnica sin costo el " + diaBonito(dia) + " por la " + FRANJAS[franja] + "."
                              : "📅 Quiero apartar mi fecha. ¿Qué días tienen disponibles para la visita técnica sin costo?")
         + "\n\nNombre: " + (d.cliente || "") + (d.direccion ? "\nDirección: " + d.direccion : "");
@@ -497,7 +498,12 @@
       $("titulo").textContent = d.titulo || "Cotización";
       $("atencion").textContent = d.cliente || "—";
       if(d.direccion){ $("direccion").textContent = d.direccion; $("fila-direccion").classList.remove("oculto"); }
-      $("m2").textContent = d.m2 ? (Number(d.m2).toLocaleString("es-MX") + " m²") : "—";
+      $("m2").textContent = d.m2 ? ((d.medidaAprox ? "≈ " : "") + Number(d.m2).toLocaleString("es-MX") + " m²") : "—";
+      if(d.medidaAprox){   // eligió un tamaño aproximado en /cotiza/
+        var ap = document.createElement("small"); ap.id = "m2-aprox";
+        ap.textContent = "Medida aproximada (" + d.medidaAprox + ") · se confirma en la visita";
+        $("m2").appendChild(ap);
+      }
       $("total").textContent = peso(d.total);
       DATOS = d;
       if(d.url) ponerPdf(d.url);

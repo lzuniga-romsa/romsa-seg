@@ -107,6 +107,9 @@ const CONDICIONES_HOME = {
   condEntrega: "Al término de los trabajos, se realizará una entrega formal del área aplicada junto con la factura final. La recepción por parte del cliente confirmará la aceptación de los trabajos realizados.",
 };
 const NOTA_WEB = "Precio sujeto a confirmación en visita técnica (reparaciones o preparación especial)";
+function notaAprox(txt, m2) {
+  return "Medida aproximada (" + txt + ", " + m2 + " m²). Precio sujeto a confirmación en visita técnica (medidas, reparaciones o preparación especial)";
+}
 const IVA_HOME = 0.08;
 
 // Antes / Después (copia de index.html, PR del Antes / Después)
@@ -124,6 +127,14 @@ const HOME_AD_PARES_DEFAULT = [
 // Límites contra abuso
 // Menos de 10 m²: la página manda al cliente directo a WhatsApp (no se cotiza)
 const M2_MIN = 10, M2_MAX = 500;
+// "¿No tienes las medidas?": tamaños aproximados (mismos que /cotiza/). La
+// cotización sale igual, marcada como aproximada (se confirma en la visita).
+const TAMANOS_APROX = {
+  cochera1: { m2: 15, txt: "Cochera de 1 auto" },
+  cochera2: { m2: 30, txt: "Cochera de 2 autos" },
+  patio:    { m2: 40, txt: "Patio o terraza mediana" },
+  grande:   { m2: 60, txt: "Patio grande" },
+};
 // Por IP: las compañías de celular comparten una IP entre muchos clientes,
 // por eso no es más estricto
 const LIMITE_HORA_IP = 6, LIMITE_DIA_IP = 20, LIMITE_DIA_GLOBAL = 300;
@@ -344,6 +355,8 @@ async function crear(request) {
   if (!tel) faltan.push("un WhatsApp de 10 dígitos");
   if (!(m2 >= M2_MIN && m2 <= M2_MAX)) faltan.push("los m² (de " + M2_MIN + " a " + M2_MAX + ")");
   if (faltan.length) throw new HttpsError("invalid-argument", "Revisa " + faltan.join(", ") + ".");
+  // Tamaño aproximado: solo si los m² son los del tamaño elegido
+  const aprox = TAMANOS_APROX[d.aprox] && TAMANOS_APROX[d.aprox].m2 === m2 ? TAMANOS_APROX[d.aprox].txt : "";
 
   const ipHash = hash("cotizador|" + ipDe(request)).slice(0, 32);
   // En paralelo: límite, catálogo, antes / después y lead con ese teléfono
@@ -360,9 +373,11 @@ async function crear(request) {
   const costeoId = "cos_" + ahora;
   const token = crypto.randomBytes(24).toString("base64url");
   const cotAuto = { sistema: opcion.sistema, m2, reparacion: "no", preparacion: "baja", direccion, tel, origen: "web" };
+  if (aprox) cotAuto.medidaAprox = aprox;
   const promociones = d.promociones === true;
   // Datos del prospecto en su lead (tabla de Leads HOME y exportación)
-  const datosWeb = { m2, sistemaWeb: titulo, totalWeb: c.totales.total, ultimaCotizacionWeb: hoy };
+  const datosWeb = { m2, sistemaWeb: titulo, totalWeb: c.totales.total, ultimaCotizacionWeb: hoy, medidaAprox: aprox,
+                    interesWeb: { clave: "solo", ts: iso } };   // Leads HOME: "Solo cotizó" hasta que responda en /c/
 
   const res = await db().runTransaction(async (tx) => {
     const folioDe = await siguienteFolio(tx);
@@ -380,7 +395,7 @@ async function crear(request) {
     };
     const cot = {
       id: cotId, ts: ahora, folio, modalidad: "home", proyecto, atencion: nombre, empresa: nombre, fecha: hoy,
-      ciudad: "Mexicali, Baja California", email: "", tel, rfc: "", nota: NOTA_WEB,
+      ciudad: "Mexicali, Baja California", email: "", tel, rfc: "", nota: aprox ? notaAprox(aprox, m2) : NOTA_WEB,
       romsaTel: "686 175 4812", romsaEmail: "ventas@romsaindustrial.com", romsaWeb: "www.romsaindustrial.com", vigencia: "15",
       ...CONDICIONES_HOME,
       clausulasEliminadas: [], clausulasSaltos: [], clausulasCustom: [],
@@ -397,9 +412,9 @@ async function crear(request) {
     };
     const enlace = {
       url: "", folio, titulo, m2, total: c.totales.total, cliente: nombre, direccion, paginas: [], antesDespues: ad,
-      cotizacionId: cotId, ts: ahora, creadoPor: ORIGEN, origen: "web",
+      cotizacionId: cotId, ts: ahora, creadoPor: ORIGEN, origen: "web", medidaAprox: aprox,
     };
-    const notaLead = hoy + " · " + ORIGEN + ": " + folio + " · " + titulo + " · " + m2 + " m² · $" + c.totales.total.toLocaleString("es-MX", { minimumFractionDigits: 2 })
+    const notaLead = hoy + " · " + ORIGEN + ": " + folio + " · " + titulo + " · " + m2 + " m²" + (aprox ? " (aprox.: " + aprox + ")" : "") + " · $" + c.totales.total.toLocaleString("es-MX", { minimumFractionDigits: 2 })
       + (c.fuera ? " · ⚠️ más de 149 m²: revisar el costeo" : "");
     let lead;
     if (leadPrevio) {
@@ -438,7 +453,7 @@ async function crear(request) {
   // Aviso a ROMSA (correo + WhatsApp). Máximo 4 s: si tarda más, la
   // cotización sigue y el error queda anotado en cotizador_web/{código}.
   await Promise.race([
-    avisar({ codigo: res.codigo, cot: res.cot, nombre, tel, direccion, titulo, m2, total: c.totales.total, fuera: c.fuera, leadPrevio: !!leadPrevio }),
+    avisar({ codigo: res.codigo, cot: res.cot, nombre, tel, direccion, titulo, m2, aprox, total: c.totales.total, fuera: c.fuera, leadPrevio: !!leadPrevio }),
     new Promise((r) => setTimeout(r, 4000)),
   ]).catch((e) => logger.warn("[Cotizador web] Aviso:", e.message));
   // Lo que necesita el generador de PDF (lo mismo que imprime la cotización)
@@ -478,7 +493,7 @@ async function avisar(d) {
   const telBonito = d.tel.slice(0, 3) + " " + d.tel.slice(3, 6) + " " + d.tel.slice(6);
   const lineas = [
     "🏠 Nueva cotización web " + d.cot.folio,
-    d.titulo + " · " + d.m2 + " m² · " + peso(d.total),
+    d.titulo + " · " + d.m2 + " m²" + (d.aprox ? " (aprox.: " + d.aprox + ")" : "") + " · " + peso(d.total),
     "Cliente: " + d.nombre,
     "WhatsApp: " + telBonito + " (wa.me/52" + d.tel + ")",
     "Dirección: " + d.direccion,
@@ -491,7 +506,7 @@ async function avisar(d) {
   const html = '<div style="font-family:Arial,sans-serif;font-size:15px;color:#1B2430;max-width:560px;">'
     + '<div style="background:#0B1F3A;color:#fff;padding:16px 18px;border-radius:12px 12px 0 0;"><b style="font-size:17px;">Nueva cotización web</b><br><span style="opacity:.8;">' + escHtml(d.cot.folio) + "</span></div>"
     + '<div style="border:1px solid #E3E8EF;border-top:0;padding:16px 18px;border-radius:0 0 12px 12px;">'
-    + '<p style="margin:0 0 6px;font-size:13px;color:#5B6672;">' + escHtml(d.titulo) + " · " + d.m2 + " m²</p>"
+    + '<p style="margin:0 0 6px;font-size:13px;color:#5B6672;">' + escHtml(d.titulo) + " · " + d.m2 + " m²" + (d.aprox ? " <b>(medida aproximada: " + escHtml(d.aprox) + ")</b>" : "") + "</p>"
     + '<p style="margin:0 0 14px;font-size:24px;font-weight:bold;color:#0B1F3A;">' + peso(d.total) + "</p>"
     + "<p style=\"margin:0 0 4px;\"><b>Cliente:</b> " + escHtml(d.nombre) + "</p>"
     + "<p style=\"margin:0 0 4px;\"><b>WhatsApp:</b> " + escHtml(telBonito) + "</p>"
@@ -634,6 +649,7 @@ async function ahoraNo(request) {
       tx.set(leadRef, {
         notas: previas.concat(hoy + marca + txt).join("\n"),
         motivoAhoraNo: txt, motivoAhoraNoClave: motivo, proximoSeguimiento: seguimiento, actualizadoEn: iso,
+        interesWeb: { clave: motivo, ts: iso },
       }, { merge: true });
     }
     tx.set(privRef, { ahoraNo: (p.ahoraNo || 0) + 1, ultimoAhoraNo: { motivo, cuando, ts: iso } }, { merge: true });
@@ -657,7 +673,7 @@ async function pequeno(request) {
   const titulo = RECETAS_HOME[opcion.sistema].cot.titulo;
   const nota = hoy + " · " + ORIGEN + ": pidió cotizar " + titulo + " · " + m2 + " m² (menos de " + M2_MIN + " m²: lo atiende un asesor por WhatsApp)";
   const promociones = d.promociones === true;
-  const datosWeb = { m2, sistemaWeb: titulo, totalWeb: null, ultimaCotizacionWeb: hoy };
+  const datosWeb = { m2, sistemaWeb: titulo, totalWeb: null, ultimaCotizacionWeb: hoy, interesWeb: { clave: "pequeno", ts: iso } };
   if (leadPrevio) {
     const l = leadPrevio.data();
     const cambio = { notas: (l.notas ? l.notas + "\n" : "") + nota, proximoSeguimiento: hoy, actualizadoEn: iso };
@@ -849,6 +865,7 @@ async function agendar(request) {
         notas: (l.notas ? l.notas + "\n" : "") + hoy + " · " + ORIGEN + " (" + p.folio + "): " + solicitud,
         proximoSeguimiento: hoy, actualizadoEn: iso,
         solicitudWeb: { tipo, dia, franja: franja ? FRANJAS[franja] : "", folio: p.folio, ts: iso },
+        interesWeb: { clave: "interesado", ts: iso },
       }, { merge: true });
     }
     tx.set(privRef, { agendas: (p.agendas || 0) + 1, ultimaSolicitud: { tipo, dia, franja, ts: iso } }, { merge: true });

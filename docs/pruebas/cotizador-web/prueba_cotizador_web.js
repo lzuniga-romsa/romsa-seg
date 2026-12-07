@@ -1,6 +1,6 @@
 // Cotizador web HOME (/cotiza/ → Cloud Functions → /c/ → Leads HOME).
 // Emuladores de Auth, Firestore, Storage y Functions; nunca producción.
-// Uso: firebase emulators:exec --config firebase_cotizador.json --project romsa-industrial "node prueba_cotizador_web.js <raíz del repo>"
+// Uso (con TZ=America/Tijuana: el servidor fecha en hora de Mexicali): firebase emulators:exec --config firebase_cotizador.json --project romsa-industrial "node prueba_cotizador_web.js <raíz del repo>"
 const { chromium } = require('/opt/node22/lib/node_modules/playwright');
 const path = require('path'), fs = require('fs');
 const RAIZ = process.argv[2] || '/home/user/romsa-seg';
@@ -107,6 +107,15 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     await p.fill('#telefono', '555'); await p.click('#enviar'); await p.waitForTimeout(200);
     ok(/WhatsApp de 10 dígitos/.test(await p.textContent('#error')), 'Teléfono incompleto: lo marca');
     await p.fill('#telefono', '686 555 1234');
+    // ¿No tienes las medidas? → tamaños aproximados
+    ok((await p.$$('.tam')).length === 4 && /¿No tienes las medidas\?/.test(await p.textContent('.bloque:has(#m2)')), '"¿No tienes las medidas?": 4 tamaños aproximados');
+    await p.click('.tam[data-tam="cochera2"]');
+    ok(await p.inputValue('#m2') === '30' && await p.isVisible('#tam-nota') && await p.$eval('.tam[data-tam="cochera2"]', b => b.classList.contains('sel')), 'Tamaño "Cochera de 2 autos": llena 30 m² y avisa que la cotización será aproximada');
+    await p.screenshot({ path: path.join(OUT, 'cotizador-2c-tamanos.png'), fullPage: true });
+    await p.fill('#m2', '33'); await p.dispatchEvent('#m2', 'input');
+    ok(!(await p.isVisible('#tam-nota')) && !(await p.$('.tam.sel')), 'Si escribe otra medida, deja de ser aproximada');
+    await p.click('.tam[data-tam="cochera1"]'); await p.fill('#largo', '8,5'); await p.fill('#ancho', '8');
+    ok(await p.inputValue('#m2') === '68' && !(await p.$('.tam.sel')), 'Largo × ancho quita el tamaño aproximado');
     // Menos de 10 m²: no se cotiza, se va a WhatsApp con un asesor
     await p.fill('#m2', '8'); await p.click('#enviar'); await p.waitForTimeout(400);
     const peq = await p.evaluate(() => ({ vis: !document.getElementById('pequeno').hidden, href: document.getElementById('pequeno-wa').href, url: location.pathname }));
@@ -175,6 +184,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     ok(enl.origen === 'web' && enl.total === cot.granTotal && enl.m2 === 68 && enl.cliente === 'Ana López' && /^https?:\/\//.test(enl.url) && Array.isArray(enl.paginas) && enl.paginas.length >= 2, 'Enlace: origen web, total, m², PDF y ' + (enl.paginas || []).length + ' hojas');
     ok(Array.isArray(enl.antesDespues) && enl.antesDespues.length === 7, 'Enlace: Antes / Después del sistema (' + (enl.antesDespues || []).length + ' pares, sin configuración guardada)');
     ok(!('costoTotal' in enl) && !JSON.stringify(enl).includes('costoUnit'), 'Enlace público sin costos');
+    ok(lead.interesWeb && lead.interesWeb.clave === 'solo' && !lead.medidaAprox, 'Lead: interés "Solo cotizó" al recibir su cotización (medida exacta)');
     ok(lead.promociones === true && lead.m2 === 68 && lead.totalWeb === cot.granTotal && lead.sistemaWeb === 'Renovación de Piso Estampado - Brillo', 'Lead: m², total, sistema y "acepta promociones" (marcó la casilla)');
     ok(lead.canal === 'Cotizador web' && lead.etapa === 'Cotización enviada' && lead.telefono === '6865551234' && lead.cotizacionId === priv.cotizacionId && lead.cotizacionFolio === cot.folio && lead.servicio === 'Piso estampado' && /68 m²/.test(lead.notas), 'Lead HOME: canal Cotizador web, Cotización enviada, folio ' + lead.cotizacionFolio);
 
@@ -338,6 +348,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     await p.waitForURL(/wa\.me/, { timeout: 20000 }).catch(() => {});
     ok(/Qué días tienen disponibles/.test(decodeURIComponent(WA[0] || '')), 'Opción "Prefiero que me contacte un asesor" → WhatsApp pidiendo fechas');
     const lead3 = await leer(a, 'home_leads', priv.leadId);
+    ok(lead3.interesWeb && lead3.interesWeb.clave === 'interesado', 'Lead: interés "🔥 Interesado" al picar ESTOY INTERESADO');
     ok(lead3.solicitudWeb.tipo === 'contacto' && /pidió que lo contacte un asesor/.test(lead3.notas), 'Lead: se anota que prefiere que lo contacten');
 
     // ═══ Leads HOME en el CRM ═══
@@ -352,10 +363,18 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     await a.evaluate(() => lhSetVista('tabla')); await a.waitForTimeout(400);
     const filaT = await a.evaluate(id => { const tr = document.querySelector('.lh-tabla tr[data-lh-id="' + id + '"]'); return tr ? tr.innerText : ''; }, priv.leadId);
     ok(/Av\. Reforma 123/.test(filaT) && /68 m²/.test(filaT) && /✓ Sí/.test(filaT), 'Tabla de Leads HOME: dirección, m² · total y promociones');
+    ok(/🔥 Interesado/.test(filaT), 'Tabla de Leads HOME: columna Interés con "🔥 Interesado"');
+    await a.selectOption('#lh-f-interes', 'solo');
+    const conSolo = await a.evaluate(id => !!document.querySelector('.lh-tabla tr[data-lh-id="' + id + '"]'), priv.leadId);
+    await a.selectOption('#lh-f-interes', 'interesado');
+    const conInt = await a.evaluate(id => !!document.querySelector('.lh-tabla tr[data-lh-id="' + id + '"]'), priv.leadId);
+    ok(!conSolo && conInt, 'Filtro "Interés": con "🔥 Interesado" aparece; con "Solo cotizó" no');
+    await a.screenshot({ path: path.join(OUT, 'cotizador-10b-interes.png') });
+    await a.selectOption('#lh-f-interes', '');
     await a.screenshot({ path: path.join(OUT, 'cotizador-10-tabla.png') });
     const [descarga] = await Promise.all([a.waitForEvent('download', { timeout: 10000 }), a.click('#lh-exportar')]);
     const csv = fs.readFileSync(await descarga.path(), 'utf8');
-    ok(csv.charCodeAt(0) === 0xFEFF && /^\uFEFFNombre,Teléfono,WhatsApp,Dirección/.test(csv) && /Ana López,686 555 1234,https:\/\/wa\.me\/526865551234,"?Av\. Reforma 123, Col\. Centro"?/.test(csv) && /,Sí,/.test(csv) && /\.csv$/.test(descarga.suggestedFilename()), '"⬇️ Exportar a Excel": CSV con nombre, teléfono, WhatsApp, dirección, m², total y promociones (' + descarga.suggestedFilename() + ')');
+    ok(csv.charCodeAt(0) === 0xFEFF && /^\uFEFFNombre,Teléfono,WhatsApp,Dirección/.test(csv) && /Ana López,686 555 1234,https:\/\/wa\.me\/526865551234,"?Av\. Reforma 123, Col\. Centro"?/.test(csv) && /,Sí,/.test(csv) && /,Interés,/.test(csv) && /,Interesado,/.test(csv) && /\.csv$/.test(descarga.suggestedFilename()), '"⬇️ Exportar a Excel": CSV con nombre, teléfono, WhatsApp, dirección, m², total y promociones (' + descarga.suggestedFilename() + ')');
     await a.screenshot({ path: path.join(OUT, 'cotizador-5-lead.png') });
     await a.evaluate(() => document.getElementById('lh-detalle')?.remove());
 
@@ -431,6 +450,26 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     ok(!hojaMala.ok && /invalid-argument/.test(hojaMala.code), 'Hojas que no son JPEG: rechazadas');
     const ping = await llamar('cotizadorHomeCrear', { accion: 'ping' });
     ok(ping.ok && ping.d.ok === true, 'Despertar la función ("ping") no crea nada');
+    // Tamaño aproximado (sin medidas): misma cotización, marcada como aproximada
+    await limpiarLimites();
+    const ap = await llamar('cotizadorHomeCrear', { opcion: 'color', nombre: 'Luis Aprox', direccion: 'Calle Pino 7, Col. Bosque', telefono: '6864440001', m2: 30, aprox: 'cochera2' });
+    const apMal = await llamar('cotizadorHomeCrear', { opcion: 'color', nombre: 'Rosa Medida', direccion: 'Calle Roble 9', telefono: '6864440002', m2: 22, aprox: 'cochera1' });
+    ok(ap.ok && apMal.ok, 'Cotizaciones con tamaño aproximado se generan');
+    if (ap.ok && apMal.ok) {
+      const apEnl = await leer(a, 'enlaces_cotizacion', ap.d.codigo), apMalEnl = await leer(a, 'enlaces_cotizacion', apMal.d.codigo);
+      const apLead = (await a.evaluate(async () => (await db.collection('home_leads').where('telefono', '==', '6864440001').get()).docs.map(d => d.data())))[0];
+      ok(/^Medida aproximada \(Cochera de 2 autos, 30 m²\)\. Precio sujeto a confirmación en visita técnica \(medidas,/.test(ap.d.cot.nota) && apEnl.medidaAprox === 'Cochera de 2 autos', 'Aproximada: nota del PDF "Medida aproximada (Cochera de 2 autos, 30 m²)…" y el enlace lo sabe');
+      ok(apLead && apLead.medidaAprox === 'Cochera de 2 autos' && /30 m² \(aprox\.: Cochera de 2 autos\)/.test(apLead.notas) && apLead.interesWeb.clave === 'solo', 'Aproximada: queda en el lead (medida aproximada, nota, "Solo cotizó")');
+      ok(!apMalEnl.medidaAprox && apMal.d.cot.nota === 'Precio sujeto a confirmación en visita técnica (reparaciones o preparación especial)', 'Tamaño que no coincide con los m² (22 con "Cochera de 1 auto"): se cotiza normal, no aproximada');
+      { const co = (() => { try{ return JSON.parse(fs.readFileSync(path.join(process.env.AVISO_PRUEBA_DIR, 'correo-' + ap.d.cot.folio + '.json'), 'utf8')); }catch(e){ return null; } })();
+        ok(co && /aprox\.: Cochera de 2 autos/.test(co.texto), 'Aproximada: el aviso a ROMSA dice que la medida es aproximada'); }
+      const c4 = await contexto(b, true); const r4 = await pagina(c4);
+      await r4.goto(BASE + '/c/#' + ap.d.codigo); await r4.waitForSelector('#ok:not(.oculto)', { timeout: 20000 }).catch(() => {});
+      const m2txt = await r4.textContent('#m2').catch(() => '');
+      ok(/^≈ 30 m²Medida aproximada \(Cochera de 2 autos\) · se confirma en la visita$/.test(m2txt.trim()), '/c/: "≈ 30 m²" con "Medida aproximada (Cochera de 2 autos) · se confirma en la visita"');
+      await r4.screenshot({ path: path.join(OUT, 'c-aproximada.png') });
+      await c4.close();
+    }
     const reuso = await llamar('cotizadorHomePdf', { codigo, token: 'cualquiera', pdf: 'JVBERi0=' });
     ok(!reuso.ok && /permission-denied/.test(reuso.code), 'PDF ya guardado: no se puede reemplazar');
     // Agenda: domingo y día pasado
@@ -487,7 +526,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     const nNo = (cotC2.notasSeguimiento || []).filter(n => /Ahora no/.test(n.texto));
     ok(nNo.length === 1 && /Es para más adelante \(le escribimos en 1 mes\)/.test(nNo[0].texto) && (cotC2.notasSeguimiento || []).length === 2, 'CRM · "Ahora no": una sola nota en la cotización con la última respuesta ("' + (nNo[0] || {}).texto + '")');
     const lineasNo = leadC2.notas.split('\n').filter(x => x.includes('(' + crm.folio + '): Ahora no'));
-    ok(lineasNo.length === 1 && /1 mes/.test(lineasNo[0]) && leadC2.motivoAhoraNoClave === 'despues' && /^\d{4}-\d{2}-\d{2}$/.test(leadC2.proximoSeguimiento) && leadC2.notas.startsWith('Nota previa\n'), 'CRM · "Ahora no": una línea en las notas del lead y próximo seguimiento ' + leadC2.proximoSeguimiento);
+    ok(lineasNo.length === 1 && /1 mes/.test(lineasNo[0]) && leadC2.motivoAhoraNoClave === 'despues' && leadC2.interesWeb.clave === 'despues' && /^\d{4}-\d{2}-\d{2}$/.test(leadC2.proximoSeguimiento) && leadC2.notas.startsWith('Nota previa\n'), 'CRM · "Ahora no": una línea en las notas del lead y próximo seguimiento ' + leadC2.proximoSeguimiento);
     const privC = await a.evaluate(async c => { try{ return (await db.collection('cotizador_web').doc(c).get()).data(); }catch(e){ return { error: e.code }; } }, crm.codigo);
     ok(!r3.errs.length, 'CRM · /c/: sin errores de JavaScript ' + r3.errs.join(' | ').slice(0, 200));
     // Enlace del CRM sin lead con ese teléfono: igual se anota en la cotización
