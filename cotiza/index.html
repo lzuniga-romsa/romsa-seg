@@ -32,6 +32,9 @@
   main{ max-width:560px; margin:-42px auto 0; padding:0 12px; position:relative; }
   .bloque{ background:#fff; border-radius:18px; box-shadow:0 14px 40px rgba(11,31,58,.13); padding:16px 14px; margin:0 0 16px; }
   .paso{ font-size:11px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:var(--azul); }
+  .paso-fila{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .atras{ display:inline-flex; align-items:center; gap:4px; background:none; border:1.5px solid var(--linea); border-radius:999px; padding:5px 11px 5px 7px; font:700 12.5px Inter,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--azul); cursor:pointer; }
+  .atras svg{ width:16px; height:16px; }
   h2{ font-size:18px; line-height:1.25; margin:3px 0 12px; color:var(--navy); font-weight:800; }
   /* Mosaico 2 × 2: las 4 opciones en un solo vistazo */
   .ops{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
@@ -121,7 +124,8 @@
     </section>
 
     <form class="bloque" id="forma" novalidate aria-labelledby="t-paso2">
-      <div class="paso">Paso 2</div>
+      <div class="paso-fila"><div class="paso">Paso 2</div>
+        <button type="button" class="atras" id="volver-paso1" title="Regresar al Paso 1 (no se borra nada)"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg>Paso 1: cambiar opción</button></div>
       <h2 id="t-paso2">Tus datos</h2>
       <label class="campo"><span class="lbl">Nombre</span>
         <input class="in" id="nombre" name="nombre" autocomplete="name" maxlength="80" required></label>
@@ -269,7 +273,7 @@
     var t = String(conf.whatsapp || "").replace(/\D/g, "");
     if(t.length === 10) WA_ASESOR = "52" + t;
     return pintarOpciones(conf);
-  });
+  }).then(function(){ restaurarOpcion(); });
 
   // ── Largo × ancho ──
   $("abrir-calc").addEventListener("click", function(){
@@ -366,6 +370,7 @@
       sitio: $("sitio").value
     };
     if(tam) datos.aprox = tam;
+    guardarForma();
     var faltan = [];
     marcar("nombre", datos.nombre.length < 2); if(datos.nombre.length < 2) faltan.push("tu nombre");
     marcar("direccion", datos.direccion.length < 4); if(datos.direccion.length < 4) faltan.push("tu dirección");
@@ -381,6 +386,10 @@
     // Menos de 10 m²: no se cotiza en automático; lo atiende un asesor por WhatsApp
     if(datos.m2 < 10){ pequeno(datos); return; }
     ocultarError();
+    // Regresó con "← Modificar" y no cambió nada: la misma cotización (no otra)
+    var firma = JSON.stringify([datos.opcion, datos.nombre, datos.direccion, telefono10(datos.telefono), datos.m2, datos.aprox || "", datos.promociones]);
+    var previa = leerForma();
+    if(previa && previa.codigo && previa.firma === firma){ location.href = "/c/#" + previa.codigo; return; }
     $("enviar").disabled = true;
     espera(true, "Calculando tu cotización…", "Unos segundos.");
     preparar();
@@ -389,6 +398,7 @@
       // La cotización ya existe: se abre de inmediato. El PDF y las hojas se
       // terminan en /c/ (con el token de un solo uso, solo en esta pestaña).
       try{ sessionStorage.setItem("cw_pdf_" + res.codigo, JSON.stringify({ token: res.token, cot: res.cot })); }catch(e){}
+      guardarForma({ codigo: res.codigo, firma: firma });
       espera(true, "¡Listo!", "Abriendo tu cotización…");
       location.href = "/c/#" + res.codigo;
     }).catch(function(err){
@@ -400,6 +410,53 @@
       mostrarError(msg);
     });
   });
+
+  // ── Lo escrito no se pierde: se guarda en esta pestaña (sessionStorage) y
+  // se vuelve a llenar al regresar con "← Modificar" o con el botón Atrás.
+  // "Cotizar otro piso" (/cotiza/?nuevo=1): conserva nombre, dirección,
+  // WhatsApp y promociones; la opción y los m² quedan en blanco.
+  function leerForma(){ try{ return JSON.parse(sessionStorage.getItem("cw_form") || "null"); }catch(e){ return null; } }
+  function guardarForma(extra){
+    try{
+      var g = Object.assign({}, leerForma() || {}, {
+        opcion: elegida, nombre: $("nombre").value, direccion: $("direccion").value, telefono: $("telefono").value,
+        m2: $("m2").value, tam: tam, promociones: $("promociones").checked
+      }, extra || {});
+      sessionStorage.setItem("cw_form", JSON.stringify(g));
+    }catch(e){}
+  }
+  var nuevo = /[?&]nuevo=1\b/.test(location.search);
+  if(nuevo){
+    var g0 = leerForma();
+    try{
+      if(g0) sessionStorage.setItem("cw_form", JSON.stringify({ nombre: g0.nombre || "", direccion: g0.direccion || "", telefono: g0.telefono || "", promociones: !!g0.promociones }));
+      history.replaceState(null, "", "/cotiza/");
+    }catch(e){}
+  }
+  (function restaurarCampos(){
+    var g = leerForma();
+    if(!g) return;
+    ["nombre", "direccion", "telefono", "m2"].forEach(function(id){ if(g[id] && !$(id).value) $(id).value = g[id]; });
+    if(g.promociones) $("promociones").checked = true;
+    var b = g.tam && document.querySelector('.tam[data-tam="' + g.tam + '"]');
+    if(b && num($("m2").value) === num(b.getAttribute("data-m2"))) elegirTam(g.tam);
+  })();
+  function restaurarOpcion(){
+    var g = leerForma();
+    if(!g || !g.opcion || elegida) return;
+    var b = document.querySelector('.op[data-op="' + g.opcion + '"]');
+    if(!b) return;
+    elegida = g.opcion;
+    Array.prototype.forEach.call(document.querySelectorAll(".op"), function(y){ var on = y === b; y.classList.toggle("sel", on); y.setAttribute("aria-checked", on ? "true" : "false"); });
+  }
+  $("forma").addEventListener("input", function(){ guardarForma(); });
+  $("forma").addEventListener("change", function(){ guardarForma(); });
+  $("ops").addEventListener("click", function(){ setTimeout(guardarForma, 0); });
+  $("tamanos").addEventListener("click", function(){ setTimeout(guardarForma, 0); });
+  // ← Paso 1: sube a las opciones sin borrar nada
+  $("volver-paso1").addEventListener("click", function(){ $("ops").scrollIntoView({ behavior: "smooth", block: "start" }); });
+  // Botón Atrás del navegador (página guardada en memoria): quitar el "Calculando…"
+  window.addEventListener("pageshow", function(e){ if(e.persisted){ espera(false); $("enviar").disabled = false; } });
 })();
 </script>
 </body>

@@ -99,6 +99,22 @@ También queda en **Notas de seguimiento** de la cotización (autor
 Avisos por correo y WhatsApp: solo de **cotización web nueva** y de
 **prospecto de menos de 10 m²**.
 
+### Navegación (← Modificar, Cotizar otro piso, ✕)
+
+- `/c/` tiene una barra arriba:
+  - **← Modificar**: solo si la cotización se hizo en esa misma pestaña. Regresa a
+    `/cotiza/` con todo lleno; si no cambia nada y vuelve a enviar, abre la misma
+    cotización (no crea otra).
+  - **Cotizar otro piso** (`/cotiza/?nuevo=1`): conserva nombre, dirección,
+    WhatsApp y promociones; la opción y los m² quedan en blanco. Desde un enlace
+    abierto en otra pestaña lleva nombre y dirección del enlace.
+  - **✕**: intenta cerrar la pestaña; si el navegador no lo permite (lo normal),
+    muestra "¡Gracias por cotizar con HOME by ROMSA!" con el folio, "Volver a mi
+    cotización" y "Cotizar otro piso".
+- En `/cotiza/`, Paso 2 tiene "← Paso 1: cambiar opción" (sube a las opciones).
+- Lo escrito se guarda en la pestaña (`sessionStorage`, `cw_form`): no se pierde
+  con ← Modificar ni con el botón Atrás del navegador.
+
 ### Aviso "Desliza para ver tu cotización"
 
 Las hojas de la cotización quedan abajo de la tarjeta y de Antes / Después. Al

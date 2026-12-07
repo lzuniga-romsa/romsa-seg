@@ -26,7 +26,20 @@
   *{ box-sizing:border-box; }
   html,body{ margin:0; padding:0; -webkit-text-size-adjust:100%; text-size-adjust:100%; }
   body{ background:var(--fondo); color:var(--tx); font-family:Inter,-apple-system,"Segoe UI",Roboto,sans-serif; min-height:100vh; }
-  .hero{ background:radial-gradient(120% 140% at 85% 0%, #1E5BA8 0%, #0B1F3A 60%); color:#fff; padding:34px 20px 70px; text-align:center; }
+  .hero{ background:radial-gradient(120% 140% at 85% 0%, #1E5BA8 0%, #0B1F3A 60%); color:#fff; padding:58px 20px 70px; text-align:center; position:relative; }
+  /* Barra: ← Modificar · Cotizar otro piso · ✕ */
+  .barra{ position:absolute; top:12px; left:12px; right:12px; display:flex; align-items:center; gap:8px; }
+  .barra .der{ margin-left:auto; display:flex; align-items:center; gap:8px; }
+  .b-nav{ display:inline-flex; align-items:center; gap:5px; height:34px; padding:0 12px; border-radius:999px; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.28); color:#fff; font:700 13px Inter,-apple-system,"Segoe UI",Roboto,sans-serif; text-decoration:none; cursor:pointer; white-space:nowrap; -webkit-tap-highlight-color:transparent; }
+  .b-nav svg{ width:16px; height:16px; flex:none; }
+  .b-x{ width:34px; padding:0; justify-content:center; font-size:17px; }
+  .b-nav:active{ background:rgba(255,255,255,.24); }
+  /* Al salir (si el navegador no deja cerrar la pestaña) */
+  .salida{ position:fixed; inset:0; z-index:40; background:rgba(11,31,58,.72); display:flex; align-items:center; justify-content:center; padding:20px; }
+  .salida-caja{ width:100%; max-width:400px; background:#fff; border-radius:20px; padding:24px 20px 18px; text-align:center; box-shadow:0 20px 60px rgba(0,0,0,.35); }
+  .salida-caja h2{ font-size:20px; line-height:1.25; color:var(--navy); margin:4px 0 8px; font-weight:800; }
+  .salida-caja p{ font-size:14px; color:var(--tx2); line-height:1.5; margin:0 0 6px; }
+  .salida-caja .chico{ font-size:12.5px; margin:12px 0 0; }
   .hero img{ width:120px; height:auto; display:block; margin:0 auto; }
   .hero .linea{ width:160px; height:2px; margin:18px auto 0; background:linear-gradient(90deg,transparent,var(--cobre),transparent); }
   .tarjeta{ max-width:460px; margin:-46px auto 0; background:#fff; border-radius:18px; box-shadow:0 14px 40px rgba(11,31,58,.14); padding:22px 20px 20px; position:relative; }
@@ -121,9 +134,26 @@
 </head>
 <body>
   <header class="hero">
+    <nav class="barra" aria-label="Navegación">
+      <a id="b-modificar" class="b-nav oculto" href="/cotiza/" title="Regresar a tus datos sin perder nada"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg>Modificar</a>
+      <div class="der">
+        <a id="b-nuevo" class="b-nav" href="/cotiza/?nuevo=1"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.6 6.4A8 8 0 1 0 19.7 14h-2.1a6 6 0 1 1-1.4-6.2L13 11h7V4z"/></svg>Cotizar otro piso</a>
+        <button type="button" id="b-salir" class="b-nav b-x" aria-label="Salir" title="Salir">✕</button>
+      </div>
+    </nav>
     <img src="/assets/home/logo-blanco.png" alt="HOME by ROMSA">
     <div class="linea"></div>
   </header>
+  <div id="salida" class="salida oculto" role="dialog" aria-modal="true" aria-labelledby="salida-t">
+    <div class="salida-caja">
+      <div style="font-size:34px;" aria-hidden="true">🏠</div>
+      <h2 id="salida-t">¡Gracias por cotizar con HOME by ROMSA!</h2>
+      <p>Tu cotización <b id="salida-folio"></b> queda guardada en este enlace y es válida por 15 días.</p>
+      <button type="button" id="salida-volver" class="btn btn-pdf">Volver a mi cotización</button>
+      <a id="salida-nuevo" class="btn btn-compartir" href="/cotiza/?nuevo=1">Cotizar otro piso</a>
+      <p class="chico">Ya puedes cerrar esta pestaña.</p>
+    </div>
+  </div>
 
   <main class="tarjeta">
     <div id="cargando" class="cargando">Cargando su cotización…</div>
@@ -234,6 +264,31 @@
     ["cargando","ok","error"].forEach(function(x){ $(x).classList.toggle("oculto", x !== id); });
   }
   function error(){ wa("Hola, quisiera recibir mi cotización de HOME by ROMSA."); mostrar("error"); }
+  // ── Barra: ← Modificar (vuelve al formulario con todo lleno), Cotizar
+  // otro piso (conserva nombre, dirección y WhatsApp) y ✕ Salir ──
+  var DATOS_FORMA = null;
+  try{ DATOS_FORMA = JSON.parse(sessionStorage.getItem("cw_form") || "null"); }catch(e){}
+  // Solo si esta cotización se hizo en esta misma pestaña desde /cotiza/
+  if(DATOS_FORMA && DATOS_FORMA.codigo && DATOS_FORMA.codigo === codigo) $("b-modificar").classList.remove("oculto");
+  function cotizarOtro(e){
+    // Desde un enlace (sin formulario en esta pestaña): lleva nombre y dirección
+    if(!DATOS_FORMA && DATOS){
+      try{ sessionStorage.setItem("cw_form", JSON.stringify({ nombre: DATOS.cliente || "", direccion: DATOS.direccion || "" })); }catch(x){}
+    }
+  }
+  $("b-nuevo").addEventListener("click", cotizarOtro);
+  $("salida-nuevo").addEventListener("click", cotizarOtro);
+  $("b-salir").addEventListener("click", function(){
+    try{ window.close(); }catch(e){}
+    // Casi siempre el navegador no deja cerrar la pestaña: pantalla de salida
+    setTimeout(function(){
+      var f = document.getElementById("flecha-hojas"); if(f && f.parentNode) f.parentNode.removeChild(f);
+      $("salida-folio").textContent = (DATOS && DATOS.folio) || "";
+      $("salida").classList.remove("oculto");
+      $("salida-volver").focus();
+    }, 250);
+  });
+  $("salida-volver").addEventListener("click", function(){ $("salida").classList.add("oculto"); });
   if(!codigo || typeof firebase === "undefined"){ error(); return; }
 
   // ── Cotizador web: "Quiero continuar con el proceso" ──
