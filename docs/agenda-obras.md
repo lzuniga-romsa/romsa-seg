@@ -4,6 +4,19 @@ Calendario de obras en el CRM. Una obra puede durar uno o varios días y puede e
 ligada o no a una cotización. Se ve en el inicio del CRM (tarjeta "Agenda de obras"
 con los próximos 7 días, debajo de Dashboard General) y en su propia pantalla.
 
+## Tipo, marca y búsqueda
+
+- **Tipo**: 🏗️ Obra, 📐 Visita técnica o 🤝 Cita. Las visitas y citas llevan su ícono
+  en el calendario.
+- **Marca**: ROMSA Industrial (azul), HOME by ROMSA (terracota) o RACKLINE (azul marino).
+  - Se elige sola si se liga una cotización (según su modalidad).
+  - Pone el color en el calendario y la etiqueta en el detalle.
+  - El correo, el mensaje de WhatsApp y la página `/a/` salen con esa marca y ese tipo
+    ("Visita técnica agendada · HOME by ROMSA").
+- **Cotización**: se busca tecleando folio, cliente, obra, dirección o teléfono (sin
+  importar acentos; todas las palabras deben aparecer). Al elegirla queda como etiqueta
+  con "Quitar".
+
 ## Qué muestra
 
 - **Obras agendadas** (`obras_agenda/{id}`), con estos datos:
@@ -23,6 +36,11 @@ con los próximos 7 días, debajo de Dashboard General) y en su propia pantalla.
   `agenda_invitaciones/{código}`.
   - La invitación trae obra, fechas, hora, dirección, notas y su respuesta.
   - **No** trae el correo ni el celular; esos datos se quedan en la obra.
+- **Al guardar**, el correo con el enlace sale solo a quien tenga correo (si es nuevo,
+  si cambió su correo o si cambió la fecha). Se puede apagar con la casilla
+  "Al guardar, mandar el correo…".
+- A quien solo tiene celular hay que mandarle el WhatsApp a mano: el CRM avisa "Falta
+  mandarle el enlace por WhatsApp a …" hasta que se toque **💬 Enviar por WhatsApp**.
 - Botones por persona en el CRM:
   - **✉️ Enviar correo**: la Cloud Function `cotizadorHomeCrear` (acción
     `agendaInvitar`) manda el correo desde la cuenta de avisos, con el botón
@@ -60,4 +78,4 @@ con los próximos 7 días, debajo de Dashboard General) y en su propia pantalla.
 
 ## Prueba
 
-`docs/pruebas/agenda/prueba_agenda.js` (emuladores, nunca producción): 33/33.
+`docs/pruebas/agenda/prueba_agenda.js` (emuladores, nunca producción): 50/50.
