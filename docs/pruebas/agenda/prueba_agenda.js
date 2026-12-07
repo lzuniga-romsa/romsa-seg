@@ -59,7 +59,7 @@ const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
     // Cotizaciones de ejemplo: una aceptada con fechas de obra (sale sola en la agenda) y otra para ligar
     await a.evaluate(async ([i1, i2, f1]) => {
       await db.collection('cotizaciones').doc('cot_ag_1').set({ id: 'cot_ag_1', folio: 'COT-ACE-001', estado: 'aceptada', empresa: 'Bodegas del Norte', proyecto: 'Epóxico bodega 3', fechaInicioEst: i1, fechaFinEst: i2, ts: Date.now(), creadoPorUid: 'x' });
-      await db.collection('cotizaciones').doc('cot_ag_2').set({ id: 'cot_ag_2', folio: 'HOME-20261207-099', estado: 'aceptada', empresa: 'Ana Ruiz', atencion: 'Ana Ruiz', proyecto: 'Renovación de piso estampado', direccionCliente: 'Calle Sauce 123, Col. Jardines', fechaInicioEst: f1, fechaFinEst: f1, ts: Date.now() + 1, creadoPorUid: 'x' });
+      await db.collection('cotizaciones').doc('cot_ag_2').set({ id: 'cot_ag_2', folio: 'HOME-20261207-099', modalidad: 'home', estado: 'aceptada', empresa: 'Ana Ruiz', atencion: 'Ana Ruiz', proyecto: 'Renovación de piso estampado', direccionCliente: 'Calle Sauce 123, Col. Jardines', fechaInicioEst: f1, fechaFinEst: f1, ts: Date.now() + 1, creadoPorUid: 'x' });
     }, [iso(5), iso(6), iso(2)]);
     await a.waitForFunction(() => (cotizaciones || []).some(c => c.id === 'cot_ag_2'), null, { timeout: 15000 }).catch(() => {});
 
@@ -75,8 +75,16 @@ const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
     ok(await a.isVisible('#screen-agenda') && await a.isVisible('#ag-editor'), '"+ Agendar obra" abre la Agenda con el formulario');
     await a.click('#ag-guardar');
     ok(/nombre de la obra/.test(await a.textContent('#ag-error')), 'Sin nombre: no guarda y lo dice');
-    await a.selectOption('#ag-cot', 'cot_ag_2');
-    ok(await a.inputValue('#ag-titulo') === 'Renovación de piso estampado' && await a.inputValue('#ag-cliente') === 'Ana Ruiz' && await a.inputValue('#ag-dir') === 'Calle Sauce 123, Col. Jardines', 'Al ligar una cotización se llenan obra, cliente y dirección');
+    ok((await a.$$('[data-ag-grupo="tipo"] .lh-pill')).length === 3 && (await a.$$('[data-ag-grupo="marca"] .lh-pill')).length === 3 && /Obra/.test(await a.textContent('[data-ag-grupo="tipo"] .lh-pill-on')) && /ROMSA Industrial/.test(await a.textContent('[data-ag-grupo="marca"] .lh-pill-on')), 'Tipo (Obra · Visita técnica · Cita) y marca (ROMSA Industrial · HOME · RACKLINE); por default Obra de ROMSA Industrial');
+    // Buscador de cotizaciones: se teclea (sin acentos, varias palabras)
+    await a.fill('#ag-cot-q', 'renovacion sauce');
+    await a.waitForSelector('#ag-cot-lista:not([hidden])', { timeout: 3000 }).catch(() => {});
+    const hits = await a.$$eval('#ag-cot-lista [data-ag-cot]', els => els.map(e => e.dataset.agCot));
+    ok(hits.length === 1 && hits[0] === 'cot_ag_2', 'Buscador de cotización: "renovacion sauce" (sin acento) encuentra la cotización por obra y dirección ' + JSON.stringify(hits));
+    await a.fill('#ag-cot-q', 'zzzz'); ok(/Sin coincidencias/.test(await a.textContent('#ag-cot-lista')), 'Buscador: sin coincidencias lo dice');
+    await a.fill('#ag-cot-q', 'HOME-20261207-099'); await a.click('[data-ag-cot="cot_ag_2"]');
+    ok(await a.inputValue('#ag-titulo') === 'Renovación de piso estampado' && await a.inputValue('#ag-cliente') === 'Ana Ruiz' && await a.inputValue('#ag-dir') === 'Calle Sauce 123, Col. Jardines' && /HOME-20261207-099/.test(await a.textContent('#ag-cot-sel')) && !(await a.isVisible('#ag-cot-q')), 'Al elegirla se llenan obra, cliente y dirección, y queda como etiqueta (con "Quitar")');
+    ok(/HOME by ROMSA/.test(await a.textContent('[data-ag-grupo="marca"] .lh-pill-on')), 'La marca se pone sola según la cotización (HOME by ROMSA)');
     await a.fill('#ag-inicio', iso(1)); await a.dispatchEvent('#ag-inicio', 'change'); await a.fill('#ag-fin', iso(3)); await a.fill('#ag-hora', '08:30');
     await a.fill('#ag-notas', 'Llevar extensiones y cinta.');
     await a.click('text=+ Agregar persona');
@@ -90,6 +98,12 @@ const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
     const obra = await a.evaluate(async () => { const q = await db.collection('obras_agenda').get(); return q.docs.map(d => d.data())[0] || null; });
     ok(obra && obra.titulo === 'Renovación de piso estampado' && obra.inicio && obra.fin && obra.hora === '08:30' && obra.cotizacionId === 'cot_ag_2' && obra.cotizacionFolio === 'HOME-20261207-099' && obra.invitados.length === 2, 'Se guarda la obra (3 días, 08:30, ligada a ' + (obra && obra.cotizacionFolio) + ', 2 invitados)');
     const [c1, c2] = obra.invitados.map(p => p.codigo);
+    ok(obra.marca === 'home' && obra.tipo === 'obra', 'Se guarda marca HOME y tipo Obra');
+    { const f = path.join(process.env.AVISO_PRUEBA_DIR, 'correo-agenda-' + c1 + '.json'); for (let i = 0; i < 40 && !fs.existsSync(f); i++) await a.waitForTimeout(250);
+      const co = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null;
+      ok(co && co.para.join() === 'mario@ejemplo.com' && /HOME by ROMSA/.test(co.html), 'Al guardar, el correo con el enlace sale solo a quien tiene correo (sin picar nada)');
+      ok(!fs.existsSync(path.join(process.env.AVISO_PRUEBA_DIR, 'correo-agenda-' + c2 + '.json')), 'A quien solo tiene celular no se le manda correo'); }
+    ok(/Falta mandarle el enlace por WhatsApp a Socia Laura/.test(await a.textContent('#ag-pend-wa')), 'Aviso: "Falta mandarle el enlace por WhatsApp a Socia Laura" (no tiene correo)');
     const inv1 = await leer(a, 'agenda_invitaciones', c1), inv2 = await leer(a, 'agenda_invitaciones', c2);
     ok(/^[2-9A-HJ-NP-Z]{12}$/.test(c1) && inv1 && inv1.estado === 'pendiente' && inv1.nombre === 'Mario Proveedor' && inv1.titulo === obra.titulo && inv1.inicio === obra.inicio && inv1.notas === 'Llevar extensiones y cinta.', 'Una invitación por persona, pendiente, con obra, fechas y notas');
     ok(!JSON.stringify(inv1).includes('mario@ejemplo.com') && !JSON.stringify(inv1).includes('6861234567') && obra.invitados[1].tel === '6861112222', 'La invitación pública no lleva correo ni celular (se quedan en la obra)');
@@ -98,8 +112,10 @@ const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
     await a.evaluate(() => agCerrarEditor());
     await a.evaluate(d => { _agDiaSel = d; const f = new Date(d + 'T12:00:00'); _agMes = { anio: f.getFullYear(), mes: f.getMonth() }; agRender(); }, iso(2));
     const enDia = await a.evaluate(d => Array.from(document.querySelectorAll('#ag-panel .ag-ev')).map(e => e.innerText), iso(2));
-    ok(enDia.length === 1 && /Renovación de piso estampado/.test(enDia[0]) && /Día 2 de 3/.test(enDia[0]) && /08:30/.test(enDia[0]) && /⏳ 2 pendientes/.test(enDia[0]), 'Día 2 de la obra: aparece una sola vez (la cotización ligada no se duplica), "Día 2 de 3", hora e invitados pendientes');
+    ok(enDia.length === 1 && /Renovación de piso estampado/.test(enDia[0]) && /Día 2 de 3/.test(enDia[0]) && /08:30/.test(enDia[0]) && /⏳ 2 pendientes/.test(enDia[0]) && /HOME/.test(enDia[0]), 'Día 2 de la obra: aparece una sola vez (la cotización ligada no se duplica), "Día 2 de 3", hora e invitados pendientes');
     const chips = await a.evaluate(([d1, d3, d4]) => [d1, d3, d4].map(d => { const c = document.querySelector('.ag-dia[data-ag-dia="' + d + '"]'); return c ? c.querySelectorAll('.ag-chip').length : -1; }), [iso(1), iso(3), iso(4)]);
+    const colorChip = await a.evaluate(d => { const c = document.querySelector('.ag-dia[data-ag-dia="' + d + '"] .ag-chip'); return c ? c.style.getPropertyValue('--c') : ''; }, iso(1));
+    ok(colorChip === '' || colorChip === '#C36F4A', 'Color por marca: HOME en terracota (' + colorChip + ')');
     ok((chips[0] === 1 || chips[0] === -1) && (chips[1] === 1 || chips[1] === -1) && chips[2] <= 0, 'La obra se pinta del día 1 al 3 y no el 4 ' + JSON.stringify(chips));
     await a.evaluate(d => { agElegirDia(d); const f = new Date(d + 'T12:00:00'); _agMes = { anio: f.getFullYear(), mes: f.getMonth() }; agRender(); }, iso(5));
     const cotEv = await a.evaluate(() => Array.from(document.querySelectorAll('#ag-panel .ag-ev')).map(e => e.innerText).join(' | '));
@@ -122,14 +138,17 @@ const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
     const [popup] = await Promise.all([a.waitForEvent('popup', { timeout: 8000 }).catch(() => null), a.click('[data-ag-wa="' + c2 + '"]')]);
     await a.waitForTimeout(800);
     const waTxt = decodeURIComponent(((popup && popup.url()) || WA[0] || '').split('text=')[1] || '');
-    ok(/^https:\/\/wa\.me\/526861112222\?text=/.test((popup && popup.url()) || WA[0] || '') && /Hola Socia/.test(waTxt) && waTxt.includes('/a/#' + c2) && /08:30/.test(waTxt), '"💬 WhatsApp" abre el chat con Laura y el mensaje con la obra y su enlace');
+    ok(/^https:\/\/wa\.me\/526861112222\?text=/.test((popup && popup.url()) || WA[0] || '') && /Hola Socia/.test(waTxt) && /obra agendada con HOME by ROMSA/.test(waTxt) && waTxt.includes('/a/#' + c2) && /08:30/.test(waTxt), '"💬 WhatsApp" abre el chat con Laura y el mensaje con la obra y su enlace');
     if (popup) await popup.close();
     ok((await leer(a, 'agenda_invitaciones', c2)).waEnviado > 0, 'Queda anotado que se mandó por WhatsApp');
+    await a.waitForTimeout(600);
+    ok(!/Falta mandarle/.test(await a.textContent('#ag-pend-wa')), 'Ya enviado: desaparece el aviso de WhatsApp pendiente');
     await a.screenshot({ path: path.join(OUT, 'agenda-2-editor.png') });
 
     // ═══ Página pública /a/: confirmar sin cuenta ═══
     const ctxP = await contexto(b, true); const p = await pagina(ctxP);
     await p.goto(BASE + '/a/#' + c1); await p.waitForSelector('#ok:not(.oculto)', { timeout: 15000 }).catch(() => {});
+    ok((await p.textContent('#marca')) === 'HOME' && (await p.textContent('#tipo')) === 'Obra agendada', '/a/: con la marca HOME by ROMSA y "Obra agendada"');
     const vis = await p.evaluate(() => ({ nom: nombre.textContent, tit: titulo.textContent, fecha: document.getElementById('fecha').textContent, dir: direccion.textContent, mapa: document.getElementById('mapa').href, notas: notas.textContent }));
     ok(vis.nom === 'Mario' && vis.tit === 'Renovación de piso estampado' && /^Del .+ al .+ \(3 días\) · 08:30 h$/.test(vis.fecha) && vis.dir === 'Calle Sauce 123, Col. Jardines' && /google\.com\/maps/.test(vis.mapa) && vis.notas === 'Llevar extensiones y cinta.', '/a/: "Hola Mario", obra, fechas (3 días) y hora, dirección con mapa y notas ' + JSON.stringify(vis.fecha));
     await p.screenshot({ path: path.join(OUT, 'agenda-3-invitacion.png'), fullPage: true });
@@ -167,6 +186,29 @@ const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
     ok(!(await leer(a, 'agenda_invitaciones', c2)), 'Al quitar a una persona se borra su invitación');
     await p.goto('about:blank'); await p.goto(BASE + '/a/#' + c2); await p.waitForSelector('#noexiste:not(.oculto)', { timeout: 10000 }).catch(() => {});
     ok(await p.isVisible('#noexiste'), 'Su enlace dice "Este enlace ya no está disponible"');
+
+    // Visita técnica de ROMSA Industrial (un día, con hora)
+    await a.evaluate(() => agCerrarEditor()); await a.evaluate(d => agNueva(d), iso(2)); await a.waitForSelector('#ag-editor');
+    await a.click('[data-ag-grupo="tipo"] [data-valor="visita"]');
+    ok(/Visita técnica/.test(await a.textContent('#ag-titulo-lbl')), 'Tipo "Visita técnica": cambia el nombre del campo');
+    await a.fill('#ag-titulo', 'Levantamiento planta Kenworth'); await a.fill('#ag-hora', '10:00');
+    await a.click('text=+ Agregar persona'); await a.fill('#ag-invitados .ag-inv:nth-child(1) .ag-i-nombre', 'Ing. Pérez'); await a.fill('#ag-invitados .ag-inv:nth-child(1) .ag-i-correo', 'perez@ejemplo.com');
+    await a.click('#ag-guardar'); await a.waitForTimeout(1500);
+    const vis2 = await a.evaluate(async () => (await db.collection('obras_agenda').where('tipo', '==', 'visita').get()).docs.map(d => d.data())[0]);
+    ok(vis2 && vis2.marca === 'industrial' && vis2.inicio === vis2.fin, 'Se guarda la visita técnica de ROMSA Industrial (1 día)');
+    { const f = path.join(process.env.AVISO_PRUEBA_DIR, 'correo-agenda-' + vis2.invitados[0].codigo + '.json'); for (let i = 0; i < 40 && !fs.existsSync(f); i++) await a.waitForTimeout(250);
+      const co = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null;
+      ok(co && /^📅 Visita técnica agendada: Levantamiento planta Kenworth/.test(co.asunto) && /ROMSA Industrial/.test(co.html), 'Correo: "Visita técnica agendada" de ROMSA Industrial'); }
+    await a.evaluate(() => agCerrarEditor());
+    await a.evaluate(d => { _agDiaSel = d; const f = new Date(d + 'T12:00:00'); _agMes = { anio: f.getFullYear(), mes: f.getMonth() }; agRender(); }, iso(2));
+    const dia2 = await a.evaluate(() => Array.from(document.querySelectorAll('#ag-panel .ag-ev')).map(e => e.innerText).join(' | '));
+    ok(/📐 Levantamiento planta Kenworth/.test(dia2) && /ROMSA/.test(dia2) && /Visita técnica/.test(dia2) && /Renovación de piso estampado/.test(dia2), 'El día muestra la visita (📐, ROMSA) junto a la obra de HOME');
+    const ley = await a.textContent('#ag-leyenda');
+    ok(/ROMSA Industrial/.test(ley) && /HOME by ROMSA/.test(ley) && /RACKLINE/.test(ley), 'Leyenda con los colores de cada marca');
+    await a.screenshot({ path: path.join(OUT, 'agenda-1b-marcas.png') });
+    { const p2 = await pagina(ctxP); await p2.goto(BASE + '/a/#' + vis2.invitados[0].codigo); await p2.waitForSelector('#ok:not(.oculto)', { timeout: 15000 }).catch(() => {});
+      ok((await p2.textContent('#marca')) === 'ROMSA' && (await p2.textContent('#tipo')) === 'Visita técnica agendada', '/a/: ROMSA Industrial y "Visita técnica agendada"');
+      await p2.screenshot({ path: path.join(OUT, 'agenda-3b-visita.png'), fullPage: true }); await p2.close(); }
 
     // Inicio: la obra en los próximos días
     await a.evaluate(() => agCerrarEditor()); await a.evaluate(() => volverSelector()); await a.waitForTimeout(500);

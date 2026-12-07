@@ -559,7 +559,8 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
       await n.goto(BASE + '/cotiza/'); await n.waitForSelector('.op[data-op="color"]', { timeout: 20000 });
       await n.click('.op[data-op="color"]'); await n.fill('#nombre', 'Pedro Navarro'); await n.fill('#direccion', 'Calle Olmo 5, Col. Centro'); await n.fill('#telefono', '686 777 0001');
       await n.click('.tam[data-tam="cochera2"]');
-      await n.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await n.click('#volver-paso1'); await n.waitForTimeout(900);
+      await n.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await n.click('#volver-paso1');
+      await n.waitForFunction(() => { const r = document.getElementById('ops').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }, null, { timeout: 3000 }).catch(() => {});
       ok(await n.evaluate(() => { const r = document.getElementById('ops').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }) && await n.inputValue('#nombre') === 'Pedro Navarro', '"← Paso 1: cambiar opción" sube a las opciones sin borrar lo escrito');
       await n.screenshot({ path: path.join(OUT, 'nav-1-paso2.png') });
       await n.click('#enviar'); await n.waitForURL(/\/c\/#HOME-/, { timeout: 120000 }).catch(() => {});

@@ -898,24 +898,28 @@ function rangoAgenda(i) {
   const dias = Math.round((new Date(i.fin + "T12:00:00Z") - new Date(i.inicio + "T12:00:00Z")) / 864e5) + 1;
   return fechaBonita(i.inicio) + " al " + fechaBonita(i.fin) + " (" + dias + " días)";
 }
+const AGENDA_MARCAS = { industrial: "ROMSA Industrial", home: "HOME by ROMSA", rackline: "RACKLINE" };
+const AGENDA_TIPOS = { obra: ["Obra", "Obra agendada"], visita: ["Visita técnica", "Visita técnica agendada"], cita: ["Cita", "Cita agendada"] };
 function correoAgenda(i, enlace) {
+  const marca = AGENDA_MARCAS[i.marca] || AGENDA_MARCAS.industrial;
+  const [tipo, agendada] = AGENDA_TIPOS[i.tipo] || AGENDA_TIPOS.obra;
   const cuando = rangoAgenda(i) + (i.hora ? " · " + i.hora + " h" : "");
-  const asunto = "📅 Obra agendada: " + i.titulo + " · " + rangoAgenda(i);
-  const texto = ["Hola " + i.nombre + ",", "", "Te compartimos la obra agendada con ROMSA:", "",
-    "Obra: " + i.titulo, "Fecha: " + cuando, i.direccion ? "Dirección: " + i.direccion : "", i.notas ? "Notas: " + i.notas : "", "",
+  const asunto = "📅 " + agendada + ": " + i.titulo + " · " + rangoAgenda(i);
+  const texto = ["Hola " + i.nombre + ",", "", "Te compartimos la " + agendada.toLowerCase() + " con " + marca + ":", "",
+    tipo + ": " + i.titulo, "Fecha: " + cuando, i.direccion ? "Dirección: " + i.direccion : "", i.notas ? "Notas: " + i.notas : "", "",
     "Confirma tu asistencia aquí: " + enlace].filter((x, k, a) => x || a[k - 1]).join("\n");
   const fila = (t, v) => v ? '<tr><td style="padding:6px 12px 6px 0;color:#5B6672;white-space:nowrap;vertical-align:top;">' + t + '</td><td style="padding:6px 0;font-weight:bold;color:#0B1F3A;">' + escHtml(v) + "</td></tr>" : "";
   const html = '<div style="font-family:Arial,sans-serif;font-size:15px;color:#1B2430;max-width:560px;">'
-    + '<div style="background:#0B1F3A;color:#fff;padding:16px 18px;border-radius:12px 12px 0 0;"><b style="font-size:17px;">Agenda de obras · ROMSA</b></div>'
+    + '<div style="background:' + (i.marca === "home" ? "#0B1F3A" : (i.marca === "rackline" ? "#0C2340" : "#0B1F3A")) + ';color:#fff;padding:16px 18px;border-radius:12px 12px 0 0;"><b style="font-size:17px;">' + escHtml(agendada) + "</b><br><span style=\"opacity:.8;\">" + escHtml(marca) + "</span></div>"
     + '<div style="border:1px solid #E3E8EF;border-top:0;padding:18px;border-radius:0 0 12px 12px;">'
-    + '<p style="margin:0 0 12px;">Hola <b>' + escHtml(i.nombre) + "</b>, te compartimos la obra agendada:</p>"
-    + '<table style="border-collapse:collapse;margin:0 0 16px;">' + fila("Obra", i.titulo) + fila("Fecha", cuando) + fila("Dirección", i.direccion) + fila("Notas", i.notas) + "</table>"
+    + '<p style="margin:0 0 12px;">Hola <b>' + escHtml(i.nombre) + "</b>, te compartimos la " + escHtml(agendada.toLowerCase()) + " con " + escHtml(marca) + ":</p>"
+    + '<table style="border-collapse:collapse;margin:0 0 16px;">' + fila(tipo, i.titulo) + fila("Fecha", cuando) + fila("Dirección", i.direccion) + fila("Notas", i.notas) + "</table>"
     + '<a href="' + enlace + '" style="display:inline-block;background:#1DA851;color:#fff;text-decoration:none;font-weight:bold;padding:13px 20px;border-radius:10px;">Confirmar asistencia</a>'
     + '<p style="margin:14px 0 0;font-size:12.5px;color:#5B6672;">Si no puedes asistir, ábrelo también y elige "No puedo".</p>'
     + "</div></div>";
-  return { asunto, texto, html };
+  return { asunto, texto, html, remitente: marca + " · Agenda" };
 }
-async function enviarCorreoA(para, asunto, texto, html, archivo) {
+async function enviarCorreoA(para, asunto, texto, html, archivo, remitente) {
   const usuario = secreto(AVISO_CORREO_USUARIO);
   if (process.env.AVISO_PRUEBA_DIR) {
     require("fs").writeFileSync(require("path").join(process.env.AVISO_PRUEBA_DIR, "correo-" + archivo + ".json"), JSON.stringify({ de: usuario, para, asunto, texto, html }));
@@ -923,7 +927,7 @@ async function enviarCorreoA(para, asunto, texto, html, archivo) {
   }
   const t = correoTransporte();
   if (!t || !usuario) throw new Error("El correo de avisos no está configurado");
-  await t.sendMail({ from: '"ROMSA · Agenda de obras" <' + usuario + ">", to: para.join(", "), subject: asunto, text: texto, html });
+  await t.sendMail({ from: '"' + (remitente || "ROMSA · Agenda de obras").replace(/"/g, "") + '" <' + usuario + ">", to: para.join(", "), subject: asunto, text: texto, html });
 }
 async function agendaInvitar(request) {
   if (!(await puedeAgenda(request.auth))) throw new HttpsError("permission-denied", "Sin permiso para enviar invitaciones.");
@@ -940,9 +944,9 @@ async function agendaInvitar(request) {
     const p = obra.exists ? (obra.data().invitados || []).find((x) => x && x.codigo === codigo) : null;
     const correo = p && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(p.correo || "").trim()) ? String(p.correo).trim() : "";
     if (!correo) { resultados.push({ codigo, ok: false, error: "Sin correo" }); continue; }
-    const { asunto, texto, html } = correoAgenda(i, "https://romsaindustrial-obras.com/a/#" + codigo);
+    const { asunto, texto, html, remitente } = correoAgenda(i, "https://romsaindustrial-obras.com/a/#" + codigo);
     try {
-      await enviarCorreoA([correo], asunto, texto, html, "agenda-" + codigo);
+      await enviarCorreoA([correo], asunto, texto, html, "agenda-" + codigo, remitente);
       await ref.set({ correoEnviado: Date.now() }, { merge: true });
       resultados.push({ codigo, ok: true });
     } catch (e) {

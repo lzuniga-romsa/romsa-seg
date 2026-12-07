@@ -835,6 +835,18 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
 .ag-fechas{display:grid;grid-template-columns:1fr 1fr 120px;gap:8px;}
 .ag-mini{font-size:11.5px;padding:6px 10px;}
 .ag-error{color:#B42318;font-size:12.5px;font-weight:600;margin:8px 0 0;}
+.ag-marca{letter-spacing:.4px;}
+.ag-buscar{position:relative;}
+.ag-cot-lista{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;background:#fff;border:1px solid rgba(11,31,58,.16);border-radius:12px;box-shadow:0 12px 30px rgba(11,31,58,.18);max-height:280px;overflow-y:auto;padding:4px;}
+.ag-cot-op{display:block;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;color:#0B1F3A;cursor:pointer;}
+.ag-cot-op:hover,.ag-cot-op:focus{background:#EEF4FD;}
+.ag-cot-op .ag-tag{margin:0 4px 0 0;}
+.ag-cot-op small{display:block;font-size:11.5px;color:rgba(11,31,58,.55);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ag-cot-vacio{font-size:12.5px;color:rgba(11,31,58,.55);padding:10px;}
+.ag-cot-sel{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.ag-cot-chip{flex:1;min-width:0;font-size:13px;font-weight:700;background:#EEF4FD;border:1px solid rgba(30,91,168,.3);color:#0B1F3A;border-radius:10px;padding:9px 11px;}
+.ag-btn-wa{background:#1DA851;border:1px solid #1DA851;color:#fff;}
+.ag-pend{margin-top:10px;font-size:12.5px;line-height:1.45;background:#FEF3C7;color:#92400E;border-radius:10px;padding:9px 11px;}
 @media (max-width:860px){
   #ag-contenido{grid-template-columns:minmax(0,1fr);}
 }
@@ -2071,12 +2083,12 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
       <div class="sel-ag-head">
         <div class="sel-hero-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg></div>
         <div style="flex:1 1 220px;min-width:0;">
-          <div class="sel-hero-title">Agenda de obras</div>
-          <div class="sel-hero-desc" id="sel-agenda-resumen">Obras agendadas por día, con confirmación de asistencia.</div>
+          <div class="sel-hero-title">Agenda de obras y visitas</div>
+          <div class="sel-hero-desc" id="sel-agenda-resumen">Obras, visitas y citas por día, con confirmación de asistencia.</div>
         </div>
         <div class="sel-hero-actions">
           <button type="button" class="ds-btn ds-btn-primary" onclick="event.stopPropagation();selectModule('agenda')">Abrir calendario</button>
-          <button type="button" class="ds-btn ds-btn-secondary" onclick="event.stopPropagation();selectModule('agenda');agNueva()">+ Agendar obra</button>
+          <button type="button" class="ds-btn ds-btn-secondary" onclick="event.stopPropagation();selectModule('agenda');agNueva()">+ Agendar</button>
         </div>
       </div>
       <div class="sel-ag-sem" id="sel-agenda-semana"></div>
@@ -4194,10 +4206,10 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
       <div class="mod-header-top"><button class="mod-header-back" onclick="volverSelector()">← Menú</button></div>
       <div class="lh-head-eyebrow">ROMSA · Operación · AG-14</div>
       <div class="lh-head-row">
-        <div class="lh-head-tit">Agenda de obras</div>
-        <button type="button" class="lh-btn lh-btn-pri" id="ag-nueva" onclick="agNueva()">+ Agendar obra</button>
+        <div class="lh-head-tit">Agenda de obras y visitas</div>
+        <button type="button" class="lh-btn lh-btn-pri" id="ag-nueva" onclick="agNueva()">+ Agendar</button>
       </div>
-      <div class="lh-head-desc">Obras de uno o varios días, con o sin cotización. Las personas invitadas confirman asistencia desde un enlace (correo o WhatsApp).</div>
+      <div class="lh-head-desc">Obras, visitas técnicas y citas de ROMSA Industrial, HOME by ROMSA y RACKLINE. Las personas invitadas confirman asistencia desde un enlace (correo o WhatsApp).</div>
     </div>
     <div class="ag-barra">
       <button type="button" class="ag-flecha" onclick="agMesMover(-1)" aria-label="Mes anterior">‹</button>
@@ -39505,7 +39517,24 @@ window.leadsInit = leadsInit;
 //     sin sesión solo puede cambiar estado / respondidoEn / comentario.
 // ════════════════════════════════════════════════════════════════════
 const AG_DOMINIO = "https://romsaindustrial-obras.com";
-const AG_COLORES = ["#1E5BA8", "#0E9F6E", "#C36F4A", "#7C3AED", "#D97706", "#DB2777", "#0891B2", "#475467"];
+// Marca (misma clave que la modalidad de las cotizaciones) y tipo de evento
+const AG_MARCAS = {
+  industrial: { txt: "ROMSA Industrial", corto: "ROMSA", color: "#1E6FD9" },
+  home:       { txt: "HOME by ROMSA",    corto: "HOME",  color: "#C36F4A" },
+  rackline:   { txt: "RACKLINE",         corto: "RACKLINE", color: "#0C2340" }
+};
+const AG_TIPOS = {
+  obra:   { txt: "Obra",           ico: "🏗️", agendada: "Obra agendada" },
+  visita: { txt: "Visita técnica", ico: "📐", agendada: "Visita técnica agendada" },
+  cita:   { txt: "Cita",           ico: "🤝", agendada: "Cita agendada" }
+};
+function _agMarcaDe(o){
+  if(o && AG_MARCAS[o.marca]) return o.marca;
+  const c = o && o.cotizacionId ? (typeof cotizaciones !== "undefined" ? cotizaciones : []).find(x => x.id === o.cotizacionId) : null;
+  return c && typeof _modalidadDe === "function" ? _modalidadDe(c) : "industrial";
+}
+function _agTipoDe(o){ return (o && AG_TIPOS[o.tipo]) ? o.tipo : "obra"; }
+function _agSinAcentos(t){ return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
 const AG_MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
 const AG_MESES_C = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
 const AG_DSEM = ["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"];
@@ -39580,8 +39609,9 @@ function _agEventos(){
   const ligadas = new Set(_agObras.map(o => o.cotizacionId).filter(Boolean));
   const ev = _agObras.filter(o => /^\d{4}-\d{2}-\d{2}$/.test(o.inicio || "")).map(function(o){
     const fin = (o.fin && o.fin >= o.inicio) ? o.fin : o.inicio;
-    return { tipo: "obra", id: o.id, titulo: o.titulo || "Obra", inicio: o.inicio, fin: fin, hora: o.hora || "",
-             color: o.color || _agColorCuadrilla(o.cuadrillaId) || AG_COLORES[0], obra: o };
+    const marca = _agMarcaDe(o), clase = _agTipoDe(o);
+    return { tipo: "obra", clase: clase, marca: marca, id: o.id, titulo: o.titulo || AG_TIPOS[clase].txt, inicio: o.inicio, fin: fin, hora: o.hora || "",
+             color: AG_MARCAS[marca].color, obra: o };
   });
   (typeof cotizaciones !== "undefined" ? cotizaciones : []).forEach(function(c){
     if(!c || ["aceptada", "en_obra", "cerrada"].indexOf(c.estado) < 0 || ligadas.has(c.id)) return;
@@ -39589,11 +39619,14 @@ function _agEventos(){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(ini || "")) return;
     let fin = c.fechaFinReal || c.fechaFinEst || ini;
     if(fin < ini) fin = ini;
-    ev.push({ tipo: "cot", id: c.id, titulo: c.proyecto || c.empresa || c.atencion || "Cotización", folio: c.folio || "",
-              inicio: ini, fin: fin, hora: "", color: _agColorCuadrilla(c.cuadrillaId) || "#9CA3AF", cot: c });
+    const marca = typeof _modalidadDe === "function" ? _modalidadDe(c) : "industrial";
+    ev.push({ tipo: "cot", clase: "obra", marca: marca, id: c.id, titulo: c.proyecto || c.empresa || c.atencion || "Cotización", folio: c.folio || "",
+              inicio: ini, fin: fin, hora: "", color: AG_MARCAS[marca].color, cot: c });
   });
   return ev.sort((a, b) => a.inicio.localeCompare(b.inicio) || (a.hora || "99").localeCompare(b.hora || "99") || a.titulo.localeCompare(b.titulo));
 }
+function _agNombreChip(e){ return (e.clase && e.clase !== "obra" ? AG_TIPOS[e.clase].ico + " " : "") + e.titulo; }
+function _agEtiquetaMarca(m){ const x = AG_MARCAS[m] || AG_MARCAS.industrial; return '<span class="ag-tag ag-marca" style="background:' + x.color + ';color:#fff;">' + _agEsc(x.corto) + '</span>'; }
 function _agDelDia(iso, ev){ return (ev || _agEventos()).filter(e => e.inicio <= iso && e.fin >= iso); }
 function _agInvsDe(obraId){ return _agInvs.filter(i => i.obraId === obraId); }
 function _agEstadoInv(codigo){ const i = _agInvs.find(x => x.codigo === codigo); return i ? (i.estado || "pendiente") : ""; }
@@ -39636,16 +39669,19 @@ function _agFilaEvento(e, dia){
     const o = e.obra;
     if(o.cliente) sub.push("👤 " + o.cliente);
     if(o.direccion) sub.push("📍 " + o.direccion);
+    const cu = (typeof _cuadrillas !== "undefined" ? _cuadrillas : []).find(x => x.id === o.cuadrillaId);
+    if(cu) sub.push("👷 " + (cu.nombre || "Cuadrilla"));
   } else {
     if(e.cot.direccionCliente) sub.push("📍 " + e.cot.direccionCliente);
   }
-  const tags = e.tipo === "obra"
-    ? (e.obra.cotizacionFolio ? '<span class="ag-tag">📄 ' + _agEsc(e.obra.cotizacionFolio) + '</span>' : '') + _agTagsInvitados(e.obra)
-    : '<span class="ag-tag">📄 Cotización ' + _agEsc(e.folio) + '</span><span class="ag-tag">Desde Cotizaciones</span>';
+  const tags = _agEtiquetaMarca(e.marca) + (e.tipo === "obra"
+    ? '<span class="ag-tag">' + AG_TIPOS[e.clase].ico + ' ' + AG_TIPOS[e.clase].txt + '</span>'
+      + (e.obra.cotizacionFolio ? '<span class="ag-tag">📄 ' + _agEsc(e.obra.cotizacionFolio) + '</span>' : '') + _agTagsInvitados(e.obra)
+    : '<span class="ag-tag">📄 Cotización ' + _agEsc(e.folio) + '</span><span class="ag-tag">Desde Cotizaciones</span>');
   const click = e.tipo === "obra" ? "agAbrir('" + _agEsc(e.id) + "')" : "agAbrirCot('" + _agEsc(e.id) + "')";
   return '<div class="ag-ev" data-ag-ev="' + _agEsc(e.id) + '" style="--c:' + _agEsc(e.color) + '" onclick="' + click + '">'
     + '<div class="ag-ev-barra"></div><div style="min-width:0;flex:1;">'
-    + '<div class="ag-ev-tit">' + _agEsc(e.titulo) + '</div>'
+    + '<div class="ag-ev-tit">' + _agEsc(_agNombreChip(e)) + '</div>'
     + (sub.length ? '<div class="ag-ev-sub">' + sub.map(_agEsc).join("<br>") + '</div>' : '')
     + (tags ? '<div>' + tags + '</div>' : '')
     + '</div></div>';
@@ -39670,7 +39706,7 @@ function agRender(){
     h += '<div class="ag-dia' + (iso === hoy ? ' ag-hoy' : '') + (iso === _agDiaSel ? ' ag-sel' : '') + '" data-ag-dia="' + iso + '" onclick="agElegirDia(\'' + iso + '\')">'
       + '<div class="ag-num">' + d + '</div>'
       + del.slice(0, 3).map(e => '<div class="ag-chip' + (e.tipo === "cot" ? ' ag-chip-cot' : '') + (e.inicio < iso ? ' ag-cont' : '') + (e.fin > iso ? ' ag-sigue' : '')
-          + '" style="--c:' + _agEsc(e.color) + '" title="' + _agEsc(e.titulo) + '">' + (e.inicio === iso || d === 1 || _agFecha(iso).getDay() === 0 ? _agEsc(e.titulo) : '&nbsp;') + '</div>').join("")
+          + '" style="--c:' + _agEsc(e.color) + '" title="' + _agEsc(e.titulo) + '">' + (e.inicio === iso || d === 1 || _agFecha(iso).getDay() === 0 ? _agEsc(_agNombreChip(e)) : '&nbsp;') + '</div>').join("")
       + (del.length > 3 ? '<div class="ag-mas">+' + (del.length - 3) + ' más</div>' : '')
       + (del.length ? '<div class="ag-puntos">' + del.slice(0, 4).map(e => '<i style="background:' + _agEsc(e.color) + '"></i>').join("") + '</div>' : '')
       + '</div>';
@@ -39689,13 +39725,7 @@ function agRender(){
   if(ley){
     const ini = _agIso(primero), fin = _agIso(new Date(_agMes.anio, _agMes.mes, dias));
     const delMes = ev.filter(e => e.fin >= ini && e.inicio <= fin);
-    const cuads = {};
-    delMes.forEach(function(e){
-      const id = e.tipo === "obra" ? e.obra.cuadrillaId : e.cot.cuadrillaId;
-      const c = (typeof _cuadrillas !== "undefined" ? _cuadrillas : []).find(x => x.id === id);
-      if(c) cuads[c.id] = c;
-    });
-    ley.innerHTML = Object.keys(cuads).map(k => '<span><i style="background:' + _agEsc(cuads[k].color || "#9CA3AF") + '"></i>' + _agEsc(cuads[k].nombre) + '</span>').join("")
+    ley.innerHTML = Object.keys(AG_MARCAS).map(k => '<span><i style="background:' + AG_MARCAS[k].color + '"></i>' + AG_MARCAS[k].txt + '</span>').join("")
       + (delMes.some(e => e.tipo === "cot") ? '<span><i class="ag-ley-cot"></i>Desde Cotizaciones</span>' : '');
   }
 }
@@ -39713,7 +39743,7 @@ function agHomeRender(){
     h += '<div class="sel-ag-dia' + (i === 0 ? ' hoy' : '') + '" data-ag-home="' + iso + '" onclick="event.stopPropagation();selectModule(\'agenda\');agElegirDia(\'' + iso + '\')">'
       + '<div class="sel-ag-dn">' + (i === 0 ? 'Hoy' : AG_DSEM[d.getDay()]) + '</div>'
       + '<div class="sel-ag-dnum">' + d.getDate() + '</div>'
-      + (del.length ? del.slice(0, 2).map(e => '<div class="sel-ag-chip' + (e.tipo === "cot" ? ' cot' : '') + '" style="--c:' + _agEsc(e.color) + '" title="' + _agEsc(e.titulo) + '">' + _agEsc(e.titulo) + '</div>').join("")
+      + (del.length ? del.slice(0, 2).map(e => '<div class="sel-ag-chip' + (e.tipo === "cot" ? ' cot' : '') + '" style="--c:' + _agEsc(e.color) + '" title="' + _agEsc(AG_MARCAS[e.marca].corto + " · " + e.titulo) + '">' + _agEsc(_agNombreChip(e)) + '</div>').join("")
           + (del.length > 2 ? '<div class="sel-ag-mas">+' + (del.length - 2) + '</div>' : '')
         : '<div class="sel-ag-vacio">Libre</div>')
       + '</div>';
@@ -39722,7 +39752,7 @@ function agHomeRender(){
   const res = document.getElementById("sel-agenda-resumen");
   if(res){
     const deHoy = _agDelDia(hoy, ev).length;
-    res.textContent = (deHoy ? deHoy + (deHoy === 1 ? " obra hoy" : " obras hoy") : "Hoy sin obras")
+    res.textContent = (deHoy ? deHoy + (deHoy === 1 ? " pendiente hoy" : " pendientes hoy") : "Hoy sin obras ni visitas")
       + " · " + (total ? "esta semana hay obras agendadas" : "nada agendado en los próximos 7 días");
   }
 }
@@ -39730,7 +39760,7 @@ function agHomeRender(){
 // ── Editor de obra ──────────────────────────────────────────────────────
 function agNueva(fecha){
   const f = /^\d{4}-\d{2}-\d{2}$/.test(fecha || "") ? fecha : (_agDiaSel && _agDiaSel >= _agHoy() ? _agDiaSel : _agHoy());
-  _agEdit = { id: "", titulo: "", cliente: "", direccion: "", inicio: f, fin: f, hora: "", cotizacionId: "", cotizacionFolio: "",
+  _agEdit = { id: "", tipo: "obra", marca: "industrial", titulo: "", cliente: "", direccion: "", inicio: f, fin: f, hora: "", cotizacionId: "", cotizacionFolio: "",
               cuadrillaId: "", color: "", notas: "", invitados: [] };
   _agEditBase = null;
   _agPintarEditor();
@@ -39740,6 +39770,7 @@ function agAbrir(id){
   if(!o) return;
   _agEdit = JSON.parse(JSON.stringify(o));
   _agEdit.invitados = Array.isArray(_agEdit.invitados) ? _agEdit.invitados : [];
+  _agEdit.tipo = _agTipoDe(o); _agEdit.marca = _agMarcaDe(o);
   _agEditBase = JSON.parse(JSON.stringify(o));
   _agPintarEditor();
 }
@@ -39751,12 +39782,51 @@ function agAbrirCot(id){
 }
 function agCerrarEditor(){ document.getElementById("ag-editor")?.remove(); _agEdit = null; _agEditBase = null; }
 
-function _agOpcionesCot(sel){
-  const lista = (typeof cotizaciones !== "undefined" ? cotizaciones : []).slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
-  return '<option value="">— Sin cotización —</option>' + lista.map(function(c){
-    const txt = (c.folio || "") + " · " + (c.empresa || c.atencion || "") + (c.proyecto ? " · " + c.proyecto : "");
-    return '<option value="' + _agEsc(c.id) + '"' + (c.id === sel ? ' selected' : '') + '>' + _agEsc(txt.slice(0, 110)) + '</option>';
-  }).join("");
+// Buscador de cotizaciones: se teclea folio, cliente, obra o dirección (sin
+// importar acentos ni mayúsculas); todas las palabras deben aparecer.
+function _agTextoCot(c){ return (c.folio || "") + " · " + (c.empresa || c.atencion || "") + (c.proyecto ? " · " + c.proyecto : ""); }
+function agBuscarCot(){
+  const q = document.getElementById("ag-cot-q"), lista = document.getElementById("ag-cot-lista");
+  if(!q || !lista) return;
+  const palabras = _agSinAcentos(q.value).split(/\s+/).filter(Boolean);
+  const todas = (typeof cotizaciones !== "undefined" ? cotizaciones : []).slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  const hits = todas.filter(function(c){
+    const t = _agSinAcentos([c.folio, c.empresa, c.atencion, c.proyecto, c.direccionCliente, c.tel].join(" "));
+    return palabras.every(p => t.indexOf(p) !== -1);
+  }).slice(0, 25);
+  lista.innerHTML = hits.length ? hits.map(function(c){
+    const m = typeof _modalidadDe === "function" ? _modalidadDe(c) : "industrial";
+    return '<button type="button" class="ag-cot-op" data-ag-cot="' + _agEsc(c.id) + '" onmousedown="event.preventDefault()" onclick="agElegirCot(\'' + _agEsc(c.id) + '\')">'
+      + _agEtiquetaMarca(m) + ' <b>' + _agEsc(c.folio || "") + '</b> · ' + _agEsc(c.empresa || c.atencion || "")
+      + '<small>' + _agEsc([c.proyecto, c.direccionCliente].filter(Boolean).join(" — ")) + '</small></button>';
+  }).join("") : '<div class="ag-cot-vacio">Sin coincidencias' + (palabras.length ? ' para “' + _agEsc(q.value) + '”' : '') + '.</div>';
+  lista.hidden = false;
+}
+function agCerrarBusquedaCot(){ setTimeout(function(){ const l = document.getElementById("ag-cot-lista"); if(l) l.hidden = true; }, 150); }
+function _agPintarCotElegida(){
+  const box = document.getElementById("ag-cot-sel"), id = (document.getElementById("ag-cot") || {}).value || "";
+  if(!box) return;
+  const c = (typeof cotizaciones !== "undefined" ? cotizaciones : []).find(x => x.id === id);
+  box.innerHTML = id ? '<span class="ag-cot-chip">📄 ' + _agEsc(c ? _agTextoCot(c) : (_agEdit && _agEdit.cotizacionFolio) || id) + '</span>'
+    + '<button type="button" class="lh-btn lh-btn-sec ag-mini" onclick="agQuitarCot()">Quitar</button>' : '';
+  box.hidden = !id;
+  const q = document.getElementById("ag-cot-q"); if(q) q.parentNode.hidden = !!id;
+}
+function agQuitarCot(){ const h = document.getElementById("ag-cot"); if(h) h.value = ""; const q = document.getElementById("ag-cot-q"); if(q) q.value = ""; _agPintarCotElegida(); }
+function _agPills(grupo, mapa, sel){
+  return '<div class="lh-pills" data-ag-grupo="' + grupo + '">' + Object.keys(mapa).map(k =>
+    '<button type="button" class="lh-pill' + (k === sel ? ' lh-pill-on' : '') + '" data-valor="' + k + '" onclick="agElegirPill(\'' + grupo + '\',\'' + k + '\')"'
+    + (grupo === "marca" ? ' style="' + (k === sel ? 'background:' + mapa[k].color + ';border-color:' + mapa[k].color + ';' : '') + '"' : '') + '>'
+    + (grupo === "tipo" ? mapa[k].ico + ' ' : '<i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:' + mapa[k].color + ';' + (k === sel ? 'box-shadow:0 0 0 2px #fff;' : '') + '"></i> ') + mapa[k].txt + '</button>').join("") + '</div>';
+}
+function agElegirPill(grupo, valor){
+  if(!_agEdit) return;
+  _agEdit[grupo] = valor;
+  const cont = document.querySelector('[data-ag-grupo="' + grupo + '"]');
+  if(cont) cont.outerHTML = _agPills(grupo, grupo === "tipo" ? AG_TIPOS : AG_MARCAS, valor);
+  if(grupo === "tipo"){
+    const l = document.getElementById("ag-titulo-lbl"); if(l) l.firstChild.textContent = AG_TIPOS[valor].txt + " ";
+  }
 }
 function _agOpcionesCuadrilla(sel){
   return '<option value="">— Sin cuadrilla —</option>' + (typeof _cuadrillas !== "undefined" ? _cuadrillas : []).map(c =>
@@ -39772,10 +39842,15 @@ function _agPintarEditor(){
     + '<div class="lh-hoja-head"><div><div class="lh-eyebrow">Agenda de obras</div><div class="lh-hoja-tit" id="ag-ed-tit">' + (o.id ? 'Obra agendada' : 'Agendar obra') + '</div></div>'
     + '<button type="button" class="lh-cerrar" onclick="agCerrarEditor()" aria-label="Cerrar">×</button></div>'
     + '<div class="lh-hoja-body">'
-      + '<label class="lh-lbl" for="ag-titulo">Obra <span class="lh-req">*</span></label>'
+      + '<label class="lh-lbl">Tipo</label>' + _agPills("tipo", AG_TIPOS, _agTipoDe(o))
+      + '<label class="lh-lbl">Marca</label>' + _agPills("marca", AG_MARCAS, _agMarcaDe(o))
+      + '<label class="lh-lbl" for="ag-titulo" id="ag-titulo-lbl">' + AG_TIPOS[_agTipoDe(o)].txt + ' <span class="lh-req">*</span></label>'
       + '<input id="ag-titulo" class="lh-input" maxlength="120" placeholder="Ej. Piso epóxico bodega norte" value="' + _agEsc(o.titulo) + '">'
-      + '<label class="lh-lbl" for="ag-cot">Cotización <span class="lh-opc">(opcional)</span></label>'
-      + '<select id="ag-cot" class="lh-input" onchange="agElegirCot(this.value)">' + _agOpcionesCot(o.cotizacionId) + '</select>'
+      + '<label class="lh-lbl" for="ag-cot-q">Cotización <span class="lh-opc">(opcional)</span></label>'
+      + '<input type="hidden" id="ag-cot" value="' + _agEsc(o.cotizacionId) + '">'
+      + '<div class="ag-cot-sel" id="ag-cot-sel" hidden></div>'
+      + '<div class="ag-buscar"><input id="ag-cot-q" class="lh-input" autocomplete="off" placeholder="🔎 Busca por folio, cliente, obra o dirección…" oninput="agBuscarCot()" onfocus="agBuscarCot()" onblur="agCerrarBusquedaCot()">'
+      + '<div class="ag-cot-lista" id="ag-cot-lista" hidden></div></div>'
       + '<div class="ag-fechas">'
         + '<div><label class="lh-lbl" for="ag-inicio">Del <span class="lh-req">*</span></label><input id="ag-inicio" class="lh-input" type="date" value="' + _agEsc(o.inicio) + '" onchange="agFechaInicio()"></div>'
         + '<div><label class="lh-lbl" for="ag-fin">Al <span class="lh-req">*</span></label><input id="ag-fin" class="lh-input" type="date" value="' + _agEsc(o.fin) + '"></div>'
@@ -39785,13 +39860,15 @@ function _agPintarEditor(){
       + '<input id="ag-cliente" class="lh-input" maxlength="100" value="' + _agEsc(o.cliente) + '">'
       + '<label class="lh-lbl" for="ag-dir">Dirección <span class="lh-opc">(opcional)</span></label>'
       + '<input id="ag-dir" class="lh-input" maxlength="160" value="' + _agEsc(o.direccion) + '">'
-      + '<label class="lh-lbl" for="ag-cuad">Cuadrilla <span class="lh-opc">(opcional, pone el color)</span></label>'
+      + '<label class="lh-lbl" for="ag-cuad">Cuadrilla <span class="lh-opc">(opcional)</span></label>'
       + '<select id="ag-cuad" class="lh-input">' + _agOpcionesCuadrilla(o.cuadrillaId) + '</select>'
       + '<label class="lh-lbl" for="ag-notas">Notas <span class="lh-opc">(las ven las personas invitadas)</span></label>'
       + '<textarea id="ag-notas" class="lh-input" rows="2" maxlength="500">' + _agEsc(o.notas) + '</textarea>'
       + '<label class="lh-lbl">Personas invitadas <span class="lh-opc">(confirman asistencia con un enlace; correo y/o celular)</span></label>'
       + '<div id="ag-invitados"></div>'
       + '<button type="button" class="lh-btn lh-btn-sec ag-mini" onclick="agAgregarInvitado()">+ Agregar persona</button>'
+      + '<label class="lh-check" style="margin-top:10px;"><input type="checkbox" id="ag-auto-correo" checked> ✉️ Al guardar, mandar el correo con el enlace a quien tenga correo (nuevos o si cambia la fecha)</label>'
+      + '<div id="ag-pend-wa"></div>'
       + '<p class="ag-error" id="ag-error" role="alert" hidden></p>'
     + '</div>'
     + '<div class="lh-hoja-pie">'
@@ -39802,6 +39879,7 @@ function _agPintarEditor(){
   ov.addEventListener("click", function(e){ if(e.target === ov) agCerrarEditor(); });
   document.body.appendChild(ov);
   _agPintarInvitados();
+  _agPintarCotElegida();
   setTimeout(function(){ const t = document.getElementById("ag-titulo"); if(t && !o.id) t.focus(); }, 50);
 }
 function _agLeerEditor(){
@@ -39816,6 +39894,7 @@ function _agLeerEditor(){
   _agEdit.cuadrillaId = v("ag-cuad");
   _agEdit.notas = v("ag-notas").trim();
   _agEdit.cotizacionId = v("ag-cot");
+  _agEdit.tipo = _agTipoDe(_agEdit); _agEdit.marca = AG_MARCAS[_agEdit.marca] ? _agEdit.marca : "industrial";
   const c = (typeof cotizaciones !== "undefined" ? cotizaciones : []).find(x => x.id === _agEdit.cotizacionId);
   _agEdit.cotizacionFolio = c ? (c.folio || "") : "";
   document.querySelectorAll("#ag-invitados [data-ag-inv]").forEach(function(row){
@@ -39833,6 +39912,10 @@ function agFechaInicio(){
 function agElegirCot(id){
   const c = (typeof cotizaciones !== "undefined" ? cotizaciones : []).find(x => x.id === id);
   if(!c) return;
+  const h = document.getElementById("ag-cot"); if(h) h.value = id;
+  const l = document.getElementById("ag-cot-lista"); if(l) l.hidden = true;
+  if(typeof _modalidadDe === "function") agElegirPill("marca", _modalidadDe(c));
+  _agPintarCotElegida();
   const pon = (campo, val) => { const el = document.getElementById(campo); if(el && !el.value.trim() && val) el.value = val; };
   pon("ag-titulo", c.proyecto || c.proyectoDesdeCosteo || "");
   pon("ag-cliente", c.empresa || c.atencion || "");
@@ -39882,19 +39965,26 @@ function _agPintarInvitados(){
       + '</div>'
       + '<div class="ag-inv-acc">' + chip
         + (guardado && g && _agCorreoOk(g.correo) ? '<button type="button" class="lh-btn lh-btn-sec ag-mini" data-ag-correo="' + _agEsc(p.codigo) + '" onclick="agEnviarCorreo([\'' + _agEsc(p.codigo) + '\'], this)">✉️ ' + (inv && inv.correoEnviado ? 'Reenviar correo' : 'Enviar correo') + '</button>' : '')
-        + (guardado && g && _agTel10(g.tel) ? '<button type="button" class="lh-btn lh-btn-sec ag-mini" data-ag-wa="' + _agEsc(p.codigo) + '" onclick="agWhatsApp(\'' + _agEsc(p.codigo) + '\')">💬 WhatsApp</button>' : '')
+        + (guardado && g && _agTel10(g.tel) ? '<button type="button" class="lh-btn ' + (inv && inv.waEnviado ? 'lh-btn-sec' : 'ag-btn-wa') + ' ag-mini" data-ag-wa="' + _agEsc(p.codigo) + '" onclick="agWhatsApp(\'' + _agEsc(p.codigo) + '\')">💬 ' + (inv && inv.waEnviado ? 'Reenviar WhatsApp' : 'Enviar por WhatsApp') + '</button>' : '')
         + (guardado ? '<button type="button" class="lh-btn lh-btn-sec ag-mini" onclick="agCopiarEnlace(\'' + _agEsc(p.codigo) + '\')">🔗 Copiar enlace</button>' : '<span class="ag-inv-nota">Guarda la obra para enviarle el enlace.</span>')
       + '</div>'
       + (env.length ? '<div class="ag-inv-nota">' + _agEsc(env.join(" · ")) + '</div>' : '')
     + '</div>';
   }).join("") : '<div class="ag-inv-nota" style="margin:0 0 8px;">Nadie invitado todavía.</div>';
+  // Aviso: a quién falta mandarle el WhatsApp (no sale solo: hay que darle Enviar)
+  const pend = document.getElementById("ag-pend-wa");
+  if(pend){
+    const faltan = guardados.filter(g => _agTel10(g.tel) && !((_agInvs.find(i => i.codigo === g.codigo) || {}).waEnviado) && !_agCorreoOk(g.correo));
+    pend.innerHTML = faltan.length ? '<div class="ag-pend">📲 Falta mandarle el enlace por WhatsApp a <b>' + faltan.map(g => _agEsc(g.nombre)).join(", ")
+      + '</b> (no tiene correo). Toca <b>💬 Enviar por WhatsApp</b> y en WhatsApp dale Enviar.</div>' : '';
+  }
 }
 function _agErrorEditor(t){ const e = document.getElementById("ag-error"); if(e){ e.textContent = t || ""; e.hidden = !t; } }
 
 async function agGuardar(){
   _agLeerEditor();
   const o = _agEdit;
-  if(!o.titulo){ _agErrorEditor("Escribe el nombre de la obra."); return; }
+  if(!o.titulo){ _agErrorEditor(o.tipo === "obra" ? "Escribe el nombre de la obra." : "Escribe de qué es la " + AG_TIPOS[o.tipo].txt.toLowerCase() + "."); return; }
   if(!/^\d{4}-\d{2}-\d{2}$/.test(o.inicio) || !/^\d{4}-\d{2}-\d{2}$/.test(o.fin)){ _agErrorEditor("Elige las fechas de la obra."); return; }
   if(o.fin < o.inicio){ _agErrorEditor("La fecha final no puede ser antes de la inicial."); return; }
   o.invitados = o.invitados.filter(p => p.nombre || p.correo || p.tel);
@@ -39917,8 +40007,8 @@ async function agGuardar(){
     const ahora = new Date().toISOString();
     const c = (typeof _cuadrillas !== "undefined" ? _cuadrillas : []).find(x => x.id === o.cuadrillaId);
     const doc = {
-      id: o.id, titulo: o.titulo, cliente: o.cliente, direccion: o.direccion, inicio: o.inicio, fin: o.fin, hora: o.hora,
-      cotizacionId: o.cotizacionId, cotizacionFolio: o.cotizacionFolio, cuadrillaId: o.cuadrillaId, color: c ? (c.color || "") : "",
+      id: o.id, tipo: o.tipo, marca: o.marca, titulo: o.titulo, cliente: o.cliente, direccion: o.direccion, inicio: o.inicio, fin: o.fin, hora: o.hora,
+      cotizacionId: o.cotizacionId, cotizacionFolio: o.cotizacionFolio, cuadrillaId: o.cuadrillaId, color: AG_MARCAS[o.marca].color,
       notas: o.notas, invitados: o.invitados.map(p => ({ id: p.id, nombre: p.nombre, correo: p.correo, tel: p.tel, codigo: p.codigo })),
       actualizadoEn: ahora, actualizadoPor: _agUsuario()
     };
@@ -39931,7 +40021,7 @@ async function agGuardar(){
     o.invitados.forEach(function(p){
       const previo = _agInvs.find(i => i.codigo === p.codigo);
       const pub = { obraId: o.id, invitadoId: p.id, nombre: p.nombre, titulo: o.titulo, direccion: o.direccion, inicio: o.inicio, fin: o.fin,
-                    hora: o.hora, notas: o.notas, actualizadoEn: ahora };
+                    hora: o.hora, notas: o.notas, tipo: o.tipo, marca: o.marca, actualizadoEn: ahora };
       if(!previo || cambioFecha){ pub.estado = "pendiente"; pub.respondidoEn = ""; pub.comentario = ""; }
       batch.set(invRef.doc(p.codigo), pub, { merge: true });
     });
@@ -39939,6 +40029,13 @@ async function agGuardar(){
     const actuales = new Set(o.invitados.map(p => p.codigo));
     ((base && base.invitados) || []).forEach(function(p){ if(p.codigo && !actuales.has(p.codigo)) batch.delete(invRef.doc(p.codigo)); });
     await batch.commit();
+    // Correo automático: a quien tenga correo y sea nuevo, haya cambiado de correo o cambió la fecha
+    const auto = (document.getElementById("ag-auto-correo") || {}).checked !== false;
+    const paraCorreo = auto ? o.invitados.filter(function(p){
+      if(!_agCorreoOk(p.correo)) return false;
+      const antes = ((base && base.invitados) || []).find(x => x.codigo === p.codigo);
+      return !antes || cambioFecha || String(antes.correo || "").trim().toLowerCase() !== String(p.correo).trim().toLowerCase();
+    }).map(p => p.codigo) : [];
     _agEditBase = JSON.parse(JSON.stringify(doc));
     _agEdit = JSON.parse(JSON.stringify(doc));
     if(!_agObras.some(x => x.id === doc.id)) _agObras.push(Object.assign({}, doc));
@@ -39947,8 +40044,9 @@ async function agGuardar(){
     const f = _agFecha(o.inicio); _agMes = { anio: f.getFullYear(), mes: f.getMonth() };
     agRefrescar();
     _agPintarEditor();
-    showToast(o.invitados.length ? "✅ Obra guardada · ahora puedes enviar el enlace a cada persona" : "✅ Obra guardada");
-    if(cambioFecha && o.invitados.length) showToast("📅 Cambió la fecha: las confirmaciones quedan pendientes otra vez; reenvía el enlace");
+    showToast("✅ Guardado" + (paraCorreo.length ? " · enviando correo…" : ""));
+    if(paraCorreo.length) agEnviarCorreo(paraCorreo, null);
+    if(cambioFecha && o.invitados.length) setTimeout(function(){ showToast("📅 Cambió la fecha: las confirmaciones quedan pendientes otra vez" + (o.invitados.some(p => _agTel10(p.tel) && !_agCorreoOk(p.correo)) ? "; reenvía los WhatsApp" : "")); }, 3000);
   }catch(e){
     console.error("[Agenda] Guardar:", e);
     _agErrorEditor("No se pudo guardar: " + ((e && e.message) || e));
@@ -39974,8 +40072,9 @@ async function agEliminar(){
 // ── Enviar el enlace de confirmación ────────────────────────────────────
 function _agEnlace(codigo){ return AG_DOMINIO + "/a/#" + codigo; }
 function _agMensaje(obra, p){
-  return "Hola " + (p.nombre || "").split(" ")[0] + ", te compartimos la obra agendada con ROMSA:\n\n"
-    + "🏗️ " + obra.titulo + "\n"
+  const t = AG_TIPOS[_agTipoDe(obra)], m = AG_MARCAS[_agMarcaDe(obra)];
+  return "Hola " + (p.nombre || "").split(" ")[0] + ", te compartimos la " + t.agendada.toLowerCase() + " con " + m.txt + ":\n\n"
+    + t.ico + " " + obra.titulo + "\n"
     + "📅 " + _agRango(obra) + (obra.hora ? " · " + obra.hora + " h" : "") + "\n"
     + (obra.direccion ? "📍 " + obra.direccion + "\n" : "")
     + "\nPor favor confirma tu asistencia aquí:\n" + _agEnlace(p.codigo);
@@ -39990,7 +40089,7 @@ async function agEnviarCorreo(codigos, btn){
     const r = await fns.httpsCallable("cotizadorHomeCrear", { timeout: 30000 })({ accion: "agendaInvitar", codigos: codigos });
     const res = (r.data && r.data.resultados) || [];
     const ok = res.filter(x => x.ok).length;
-    showToast(ok === res.length ? "✉️ Correo enviado" : "⚠️ No se pudo enviar: " + ((res.find(x => !x.ok) || {}).error || "error"));
+    showToast(ok === res.length ? (ok === 1 ? "✉️ Correo enviado" : "✉️ " + ok + " correos enviados") : "⚠️ No se pudo enviar el correo: " + ((res.find(x => !x.ok) || {}).error || "error"));
   }catch(e){
     console.warn("[Agenda] Correo:", e);
     showToast("⚠️ No se pudo enviar el correo: " + ((e && e.message) || e));
@@ -40014,7 +40113,7 @@ function agCopiarEnlace(codigo){
 window.agInit = agInit; window.agNueva = agNueva; window.agAbrir = agAbrir; window.agAbrirCot = agAbrirCot;
 window.agMesMover = agMesMover; window.agIrHoy = agIrHoy; window.agElegirDia = agElegirDia;
 window.agCerrarEditor = agCerrarEditor; window.agGuardar = agGuardar; window.agEliminar = agEliminar;
-window.agElegirCot = agElegirCot; window.agFechaInicio = agFechaInicio; window.agAgregarInvitado = agAgregarInvitado; window.agQuitarInvitado = agQuitarInvitado;
+window.agElegirCot = agElegirCot; window.agBuscarCot = agBuscarCot; window.agCerrarBusquedaCot = agCerrarBusquedaCot; window.agQuitarCot = agQuitarCot; window.agElegirPill = agElegirPill; window.agFechaInicio = agFechaInicio; window.agAgregarInvitado = agAgregarInvitado; window.agQuitarInvitado = agQuitarInvitado;
 window.agEnviarCorreo = agEnviarCorreo; window.agWhatsApp = agWhatsApp; window.agCopiarEnlace = agCopiarEnlace;
 window.agSuscribir = agSuscribir; window.agRefrescar = agRefrescar; window.agHomeRender = agHomeRender;
 

@@ -51,8 +51,8 @@
 </head>
 <body>
   <header class="hero">
-    <div class="marca">ROMSA</div>
-    <div class="marca-sub">Agenda de obras</div>
+    <div class="marca" id="marca">ROMSA</div>
+    <div class="marca-sub" id="marca-sub">Agenda de obras</div>
     <div class="linea"></div>
   </header>
 
@@ -61,7 +61,7 @@
 
     <section id="ok" class="oculto">
       <p class="hola">Hola <b id="nombre"></b>,</p>
-      <div class="eyebrow">Obra agendada</div>
+      <div class="eyebrow" id="tipo">Obra agendada</div>
       <h1 id="titulo"></h1>
       <div class="dato"><span class="ico" aria-hidden="true">📅</span><span id="fecha"></span></div>
       <div class="dato oculto" id="fila-dir"><span class="ico" aria-hidden="true">📍</span><span><span id="direccion"></span><br><a id="mapa" href="#" target="_blank" rel="noopener">Ver en el mapa</a></span></div>
@@ -86,7 +86,7 @@
       <p class="hola">La obra pudo cambiar o eliminarse. Pide un enlace nuevo a quien te lo envió.</p>
     </section>
   </main>
-  <div class="pie">ROMSA Industrial · Mexicali, Baja California</div>
+  <div class="pie" id="pie">ROMSA Industrial · Mexicali, Baja California</div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -163,7 +163,14 @@
         $("fila-dir").classList.remove("oculto");
       }
       if(datos.notas){ $("notas").textContent = datos.notas; $("fila-notas").classList.remove("oculto"); }
-      document.title = "Confirma tu asistencia · " + (datos.titulo || "ROMSA");
+      // Marca y tipo (los pone el CRM): HOME by ROMSA, ROMSA Industrial o RACKLINE; obra, visita técnica o cita
+      var MARCAS = { industrial: ["ROMSA", "Industrial · Agenda", "ROMSA Industrial"], home: ["HOME", "by ROMSA · Agenda", "HOME by ROMSA"], rackline: ["RACKLINE", "Storage Systems · Agenda", "RACKLINE"] };
+      var TIPOS = { obra: "Obra agendada", visita: "Visita técnica agendada", cita: "Cita agendada" };
+      var m = MARCAS[datos.marca] || MARCAS.industrial;
+      $("marca").textContent = m[0]; $("marca-sub").textContent = m[1];
+      $("pie").textContent = m[2] + " · Mexicali, Baja California";
+      $("tipo").textContent = TIPOS[datos.tipo] || TIPOS.obra;
+      document.title = "Confirma tu asistencia · " + m[2];
       pintarRespuesta();
       mostrar("ok");
     }).catch(function(e){ console.warn("[Agenda]", e); noExiste(); });
