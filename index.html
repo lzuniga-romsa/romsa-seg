@@ -768,7 +768,8 @@ body.in-dashboardgeneral #topbar, body.in-dashboardgeneral #subnav, body.in-dash
 body.in-contactos #topbar, body.in-contactos #subnav, body.in-contactos #navbar, body.in-contactos .fab, body.in-contactos #fab,
 body.in-contactosdb #topbar, body.in-contactosdb #subnav, body.in-contactosdb #navbar, body.in-contactosdb .fab, body.in-contactosdb #fab,
 body.in-plantrabajo #topbar, body.in-plantrabajo #subnav, body.in-plantrabajo #navbar, body.in-plantrabajo .fab, body.in-plantrabajo #fab,
-body.in-leadshome #topbar, body.in-leadshome #subnav, body.in-leadshome #navbar, body.in-leadshome .fab, body.in-leadshome #fab{
+body.in-leadshome #topbar, body.in-leadshome #subnav, body.in-leadshome #navbar, body.in-leadshome .fab, body.in-leadshome #fab,
+body.in-agenda #topbar, body.in-agenda #subnav, body.in-agenda #navbar, body.in-agenda .fab, body.in-agenda #fab{
   display:none !important;
 }
 /* Seguimiento de Obras: oculta el topbar (avatar/logo/salir) Y el
@@ -782,8 +783,91 @@ body.in-seguimiento #topbar, body.in-seguimiento #subnav{
 body.in-cotizaciones #app, body.in-costeo #app, body.in-fotoeditor #app,
 body.in-reportes #app, body.in-auditoria #app, body.in-dashboardgeneral #app,
 body.in-contactos #app, body.in-contactosdb #app,
-body.in-plantrabajo #app, body.in-leadshome #app{
+body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
   padding-bottom:0 !important;
+}
+
+/* ═══════════════ AGENDA DE OBRAS (AG-14) ═══════════════ */
+#screen-agenda{padding:0;overflow-y:auto;background:#F4F6FA;font-family:var(--font);color:#0B1F3A;}
+.ag-barra{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 14px 4px;max-width:1240px;margin:0 auto;}
+.ag-mes-tit{font-size:18px;font-weight:800;min-width:170px;text-align:center;}
+.ag-flecha{width:36px;height:36px;border-radius:50%;border:1px solid rgba(11,31,58,.16);background:#fff;color:#0B1F3A;font-size:20px;line-height:1;cursor:pointer;display:grid;place-items:center;}
+.ag-leyenda{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:rgba(11,31,58,.6);}
+.ag-leyenda i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px;}
+.ag-leyenda i.ag-ley-cot{background:#fff;box-shadow:inset 0 0 0 1.5px #9CA3AF;}
+#ag-contenido{max-width:1240px;margin:0 auto;padding:8px 14px 40px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:start;}
+.ag-cal{background:#fff;border-radius:14px;box-shadow:0 4px 18px rgba(11,31,58,.07);overflow:hidden;}
+.ag-sem,.ag-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));}
+.ag-sem div{font-size:10.5px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:rgba(11,31,58,.5);padding:9px 8px;border-bottom:1px solid #EEF1F5;}
+.ag-dia{min-height:104px;border-right:1px solid #EEF1F5;border-bottom:1px solid #EEF1F5;padding:5px 4px 6px;cursor:pointer;position:relative;min-width:0;}
+.ag-dia:nth-child(7n){border-right:0;}
+.ag-dia:hover{background:#F8FAFD;}
+.ag-fuera{background:#FAFBFC;cursor:default;}
+.ag-num{font-size:12px;font-weight:700;color:rgba(11,31,58,.65);margin:0 0 4px 3px;width:24px;height:24px;display:grid;place-items:center;border-radius:50%;}
+.ag-hoy .ag-num{background:#1E5BA8;color:#fff;}
+.ag-sel{background:#EEF4FD !important;box-shadow:inset 0 0 0 2px #1E5BA8;}
+.ag-chip{font-size:11px;font-weight:700;color:#fff;background:var(--c);border-radius:6px;padding:3px 6px;margin:0 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ag-chip.ag-cont{border-top-left-radius:0;border-bottom-left-radius:0;margin-left:-4px;}
+.ag-chip.ag-sigue{border-top-right-radius:0;border-bottom-right-radius:0;margin-right:-4px;}
+.ag-chip-cot{background:#fff;color:var(--c);box-shadow:inset 0 0 0 1.5px var(--c);}
+.ag-mas{font-size:10.5px;font-weight:700;color:#1E5BA8;margin-left:3px;}
+.ag-puntos{display:none;gap:3px;justify-content:center;margin-top:2px;}
+.ag-puntos i{width:7px;height:7px;border-radius:50%;}
+.ag-panel{background:#fff;border-radius:14px;box-shadow:0 4px 18px rgba(11,31,58,.07);padding:14px;}
+.ag-panel-tit{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px;font-weight:800;margin-bottom:10px;}
+.ag-panel-tit span::first-letter{text-transform:uppercase;}
+.ag-ev{display:flex;gap:10px;padding:10px;border:1px solid #EEF1F5;border-radius:12px;margin-bottom:8px;cursor:pointer;background:#fff;}
+.ag-ev:hover{border-color:rgba(30,91,168,.35);}
+.ag-ev-barra{width:5px;border-radius:4px;background:var(--c);flex:none;}
+.ag-ev-tit{font-size:13.5px;font-weight:800;line-height:1.25;}
+.ag-ev-sub{font-size:11.5px;color:rgba(11,31,58,.62);margin-top:3px;line-height:1.4;}
+.ag-tag{display:inline-block;font-size:10px;font-weight:800;padding:2px 7px;border-radius:8px;background:#EEF1F5;color:#475467;margin:4px 4px 0 0;}
+.ag-tag-si{background:#DCFCE7;color:#166534;}
+.ag-tag-no{background:#FEE4E2;color:#B42318;}
+.ag-tag-pend{background:#FEF3C7;color:#92400E;}
+.ag-vacio-dia{font-size:12.5px;color:rgba(11,31,58,.5);padding:10px 2px;}
+.ag-vacio{grid-column:1/-1;background:#fff;border-radius:14px;padding:30px;text-align:center;color:rgba(11,31,58,.6);}
+.ag-inv{border:1px solid #EEF1F5;border-radius:12px;padding:10px;margin:0 0 8px;background:#FBFCFE;}
+.ag-inv-fila{display:grid;grid-template-columns:1.1fr 1.3fr 1fr auto;gap:6px;align-items:center;}
+.ag-inv-acc{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;}
+.ag-inv-nota{font-size:11px;color:rgba(11,31,58,.55);margin-top:6px;}
+.ag-quitar{background:none;border:none;color:#B42318;font-size:20px;cursor:pointer;padding:0 4px;line-height:1;}
+.ag-fechas{display:grid;grid-template-columns:1fr 1fr 120px;gap:8px;}
+.ag-mini{font-size:11.5px;padding:6px 10px;}
+.ag-error{color:#B42318;font-size:12.5px;font-weight:600;margin:8px 0 0;}
+@media (max-width:860px){
+  #ag-contenido{grid-template-columns:minmax(0,1fr);}
+}
+@media (max-width:640px){
+  .ag-dia{min-height:52px;padding:3px 2px;}
+  .ag-num{margin:0 auto 2px;font-size:11.5px;}
+  .ag-chip,.ag-mas{display:none;}
+  .ag-puntos{display:flex;}
+  .ag-sem div{padding:7px 2px;text-align:center;font-size:9.5px;letter-spacing:.3px;}
+  .ag-leyenda{display:none;}
+  .ag-mes-tit{min-width:0;flex:1;}
+  .ag-inv-fila{grid-template-columns:1fr 1fr;}
+  .ag-fechas{grid-template-columns:1fr 1fr;}
+}
+/* Tarjeta en el inicio del CRM: esta semana a la vista */
+.sel-agenda{background:linear-gradient(135deg,#0F2A4A,#123B66);border:1px solid rgba(124,169,232,.3);border-radius:16px;padding:18px 20px;margin:-12px 0 26px;cursor:pointer;}
+.sel-ag-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px;}
+.sel-ag-head .sel-hero-icon{margin:0;}
+.sel-ag-head .sel-hero-desc{margin:0;}
+.sel-ag-sem{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;}
+.sel-ag-dia{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:10px;padding:8px 6px;min-height:92px;min-width:0;}
+.sel-ag-dia.hoy{border-color:rgba(212,167,44,.7);background:rgba(212,167,44,.08);}
+.sel-ag-dn{font-family:var(--ds-font-body);font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.5);}
+.sel-ag-dnum{font-family:var(--ds-font-title);font-size:17px;font-weight:700;color:#fff;margin:1px 0 6px;}
+.sel-ag-chip{font-family:var(--ds-font-body);font-size:10px;font-weight:700;color:#fff;background:var(--c);border-radius:5px;padding:3px 5px;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.sel-ag-chip.cot{background:transparent;box-shadow:inset 0 0 0 1.5px var(--c);}
+.sel-ag-mas{font-family:var(--ds-font-body);font-size:9.5px;color:rgba(255,255,255,.55);font-weight:600;}
+.sel-ag-vacio{font-family:var(--ds-font-body);font-size:10px;color:rgba(255,255,255,.28);}
+@media (max-width:640px){
+  .sel-ag-sem{gap:4px;}
+  .sel-ag-dia{min-height:64px;padding:6px 3px;text-align:center;}
+  .sel-ag-chip{font-size:0;padding:0;height:6px;border-radius:3px;}
+  .sel-ag-vacio{display:none;}
 }
 
 /* ═══════════════ LEADS HOME (LD-13) — marca HOME: navy, terracota, crema ═══════════════ */
@@ -1980,6 +2064,22 @@ body.in-plantrabajo #app, body.in-leadshome #app{
           <div class="sel-hero-kpi-val" id="sel-kpi-porvencer">—</div>
         </div>
       </div>
+    </div>
+
+    <!-- Agenda de obras (AG-14): esta semana a la vista -->
+    <div class="sel-agenda" id="sel-agenda" onclick="selectModule('agenda')">
+      <div class="sel-ag-head">
+        <div class="sel-hero-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg></div>
+        <div style="flex:1 1 220px;min-width:0;">
+          <div class="sel-hero-title">Agenda de obras</div>
+          <div class="sel-hero-desc" id="sel-agenda-resumen">Obras agendadas por día, con confirmación de asistencia.</div>
+        </div>
+        <div class="sel-hero-actions">
+          <button type="button" class="ds-btn ds-btn-primary" onclick="event.stopPropagation();selectModule('agenda')">Abrir calendario</button>
+          <button type="button" class="ds-btn ds-btn-secondary" onclick="event.stopPropagation();selectModule('agenda');agNueva()">+ Agendar obra</button>
+        </div>
+      </div>
+      <div class="sel-ag-sem" id="sel-agenda-semana"></div>
     </div>
 
     <!-- Grid de módulos -->
@@ -4087,6 +4187,26 @@ body.in-plantrabajo #app, body.in-leadshome #app{
       </div>
     </div>
     <div id="lh-contenido"></div>
+  </div>
+
+  <div id="screen-agenda" class="screen">
+    <div class="lh-head">
+      <div class="mod-header-top"><button class="mod-header-back" onclick="volverSelector()">← Menú</button></div>
+      <div class="lh-head-eyebrow">ROMSA · Operación · AG-14</div>
+      <div class="lh-head-row">
+        <div class="lh-head-tit">Agenda de obras</div>
+        <button type="button" class="lh-btn lh-btn-pri" id="ag-nueva" onclick="agNueva()">+ Agendar obra</button>
+      </div>
+      <div class="lh-head-desc">Obras de uno o varios días, con o sin cotización. Las personas invitadas confirman asistencia desde un enlace (correo o WhatsApp).</div>
+    </div>
+    <div class="ag-barra">
+      <button type="button" class="ag-flecha" onclick="agMesMover(-1)" aria-label="Mes anterior">‹</button>
+      <div class="ag-mes-tit" id="ag-mes-tit"></div>
+      <button type="button" class="ag-flecha" onclick="agMesMover(1)" aria-label="Mes siguiente">›</button>
+      <button type="button" class="lh-btn lh-btn-sec" onclick="agIrHoy()">Hoy</button>
+      <div class="ag-leyenda" id="ag-leyenda"></div>
+    </div>
+    <div id="ag-contenido"></div>
   </div>
 
   <div id="screen-auditoria" class="screen" style="padding:0;overflow-y:auto;background:var(--off);">
@@ -7262,7 +7382,7 @@ function goScreen(n){
   // Modo fullscreen — ocultar el shell general (topbar/subnav/navbar) para
   // que cada módulo dependa únicamente de su propio header, sin duplicar
   // el botón de menú principal.
-  document.body.classList.remove("in-cotizaciones","in-costeo","in-fotoeditor","in-reportes","in-auditoria","in-dashboardgeneral","in-seguimiento","in-contactos","in-contactosdb","in-plantrabajo","in-leadshome");
+  document.body.classList.remove("in-cotizaciones","in-costeo","in-fotoeditor","in-reportes","in-auditoria","in-dashboardgeneral","in-seguimiento","in-contactos","in-contactosdb","in-plantrabajo","in-leadshome","in-agenda");
   if(n === "cotizaciones") document.body.classList.add("in-cotizaciones");
   if(n === "costeo" || n === "costeo-editor") document.body.classList.add("in-costeo");
   if(n === "fotoeditor") document.body.classList.add("in-fotoeditor");
@@ -7273,6 +7393,7 @@ function goScreen(n){
   if(n === "contactosdb") document.body.classList.add("in-contactosdb");
   if(n === "plantrabajo") document.body.classList.add("in-plantrabajo");
   if(n === "leadshome") document.body.classList.add("in-leadshome");
+  if(n === "agenda") document.body.classList.add("in-agenda");
   // Seguimiento de Obras: oculta el topbar y el subnav global viejo —
   // su navegación interna real (Inicio/Obras/+Nueva) sigue funcionando
   // vía las mismas onclick, ahora como .mod-tabs dentro de la pantalla.
@@ -7313,7 +7434,7 @@ function goScreen(n){
   // Modo vista amplia para módulos de escritorio (Costeo y Cotizaciones)
   const _appEl = document.getElementById("app");
   if(_appEl){
-    if(n==="costeo" || n==="costeo-editor" || n==="cotizaciones" || n==="leadshome"){
+    if(n==="costeo" || n==="costeo-editor" || n==="cotizaciones" || n==="leadshome" || n==="agenda"){
       _appEl.classList.add("wide-mode");
     } else {
       _appEl.classList.remove("wide-mode");
@@ -10185,6 +10306,7 @@ function showModuleSelector(){
   _aplicarRestriccionSoloFotos();
   if(typeof _actualizarBadgesMenu === "function") _actualizarBadgesMenu();
   if(typeof _actualizarHeroSelector === "function") _actualizarHeroSelector();
+  if(typeof agHomeRender === "function") agHomeRender();
 }
 
 // Para el rol "editor_fotos": el menú principal solo debe mostrar la
@@ -10196,6 +10318,8 @@ function _aplicarRestriccionSoloFotos(){
   if(!window._esSoloFotos) return;
   const hero = document.querySelector(".sel-hero");
   if(hero) hero.style.display = "none";
+  const agenda = document.getElementById("sel-agenda");
+  if(agenda) agenda.style.display = "none";
   document.querySelectorAll(".mod-card").forEach(c=>{
     if(c.id !== "mod-card-fotoeditor") c.style.display = "none";
   });
@@ -10242,6 +10366,10 @@ function selectModule(mod){
   } else if(mod === 'taurina'){
     goScreen('taurina');
     if(typeof taurinaInit === "function") taurinaInit();
+  } else if(mod === 'agenda'){
+    if(window._esSoloFotos){ showToast("🔒 Sin acceso a este módulo"); volverSelector(); return; }
+    goScreen('agenda');
+    if(typeof agInit === "function") agInit();
   } else if(mod === 'leadshome'){
     if(!window._leadsAcceso){ showToast("🔒 Sin acceso a este módulo"); volverSelector(); return; }
     goScreen('leadshome');
@@ -10333,7 +10461,9 @@ function subscribeCotizaciones(){
       renderListaCot();
     if(typeof _actualizarBadgesMenu === "function") _actualizarBadgesMenu();
     if(typeof _actualizarHeroSelector === "function") _actualizarHeroSelector();
+    if(typeof agRefrescar === "function") agRefrescar();
   }));
+  if(typeof agSuscribir === "function") agSuscribir();
 }
 
 // Mapa de los IDs estándar de cláusulas con sus textos default y títulos
@@ -11486,6 +11616,8 @@ let _cotSubtabActiva = "dashboard";
 
 function showCotSubtab(tab, btnEl){
   if(typeof _cotConfirmarSalida === "function" && !_cotConfirmarSalida()) return;
+  // El calendario de obras vive en la Agenda de obras (incluye estas cotizaciones)
+  if(tab === "calendario" && typeof agInit === "function"){ selectModule("agenda"); return; }
   _cotSubtabActiva = tab;
   // Ocultar formulario si está abierto (cambio de pestaña principal)
   document.getElementById("cot-form-wrap").style.display = "none";
@@ -39356,6 +39488,536 @@ function lhAbrirCotizacion(id){
 }
 
 window.leadsInit = leadsInit;
+
+// ════════════════════════════════════════════════════════════════════
+// AGENDA DE OBRAS (AG-14)
+// Calendario de obras agendadas (uno o varios días), vinculadas o no a una
+// cotización. Cada obra puede tener personas invitadas (proveedor, socio…)
+// con correo y/o celular: reciben un enlace romsaindustrial-obras.com/a/#código
+// para confirmar asistencia (correo automático por la Cloud Function y botón
+// de WhatsApp con el mensaje ya escrito).
+// También muestra, en automático, las cotizaciones aceptadas / en obra con
+// fechas de obra (lo que antes era Cotizaciones → Calendario), salvo las que
+// ya están ligadas a una obra de la agenda.
+//   obras_agenda/{id}: la obra (con invitados: nombre, correo, tel, código)
+//   agenda_invitaciones/{código}: lo que ve el invitado sin sesión y su
+//     respuesta (estado: pendiente | confirmado | no). Reglas: get público;
+//     sin sesión solo puede cambiar estado / respondidoEn / comentario.
+// ════════════════════════════════════════════════════════════════════
+const AG_DOMINIO = "https://romsaindustrial-obras.com";
+const AG_COLORES = ["#1E5BA8", "#0E9F6E", "#C36F4A", "#7C3AED", "#D97706", "#DB2777", "#0891B2", "#475467"];
+const AG_MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+const AG_MESES_C = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+const AG_DSEM = ["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"];
+let _agObras = [], _agInvs = [], _agCargado = false, _agError = "", _agSuscrito = false;
+let _agMes = (function(){ const d = new Date(); return { anio: d.getFullYear(), mes: d.getMonth() }; })();
+let _agDiaSel = "";
+let _agEdit = null;          // obra abierta en el editor (copia)
+let _agEditBase = null;      // cómo estaba guardada (para saber si cambiaron las fechas)
+
+function _agIso(d){ return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function _agHoy(){ return _agIso(new Date()); }
+function _agFecha(iso){ return new Date(iso + "T12:00:00"); }
+function _agSumar(iso, n){ const d = _agFecha(iso); d.setDate(d.getDate() + n); return _agIso(d); }
+function _agDias(a, b){ return Math.round((_agFecha(b) - _agFecha(a)) / 864e5) + 1; }
+function _agEsc(t){ return String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function _agFechaCorta(iso){ const d = _agFecha(iso); return AG_DSEM[d.getDay()].toLowerCase() + " " + d.getDate() + " " + AG_MESES_C[d.getMonth()]; }
+function _agFechaLarga(iso){ try{ return _agFecha(iso).toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" }); }catch(e){ return iso; } }
+function _agRango(o){
+  if(!o.fin || o.fin === o.inicio) return _agFechaLarga(o.inicio);
+  return _agFechaCorta(o.inicio) + " al " + _agFechaCorta(o.fin) + " · " + _agDias(o.inicio, o.fin) + " días";
+}
+function _agTel10(t){
+  let d = String(t || "").replace(/\D/g, "");
+  if(d.length === 12 && d.indexOf("52") === 0) d = d.slice(2);
+  if(d.length === 13 && d.indexOf("521") === 0) d = d.slice(3);
+  return d.length === 10 ? d : "";
+}
+function _agCorreoOk(c){ return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(c || "").trim()); }
+function _agCodigo(){
+  const abc = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ", r = new Uint32Array(12);
+  (window.crypto || window.msCrypto).getRandomValues(r);
+  return Array.from(r, n => abc[n % abc.length]).join("");
+}
+function _agRef(){ return (typeof db !== "undefined" && db) ? db.collection("obras_agenda") : null; }
+function _agInvRef(){ return (typeof db !== "undefined" && db) ? db.collection("agenda_invitaciones") : null; }
+function _agUsuario(){ return (typeof currentUserProfile !== "undefined" && currentUserProfile && currentUserProfile.nombre) || (typeof currentUser !== "undefined" && currentUser && currentUser.email) || ""; }
+
+// ── Datos en vivo ───────────────────────────────────────────────────────
+function agSuscribir(){
+  if(_agSuscrito || !_agRef() || typeof currentUser === "undefined" || !currentUser || window._esSoloFotos) return;
+  _agSuscrito = true;
+  const un1 = _agRef().onSnapshot(function(snap){
+    _agObras = snap.docs.map(d => Object.assign({}, d.data(), { id: d.id }));
+    _agCargado = true; _agError = "";
+    agRefrescar();
+  }, function(err){
+    _agCargado = true;
+    _agError = "No se pudo cargar la agenda: " + ((err && err.message) || err);
+    agRefrescar();
+  });
+  const un2 = _agInvRef().onSnapshot(function(snap){
+    _agInvs = snap.docs.map(d => Object.assign({}, d.data(), { codigo: d.id }));
+    agRefrescar();
+  }, function(err){ console.warn("[Agenda] Invitaciones:", err && err.message); });
+  if(typeof fevRegistrarUnsubFirestore === "function"){
+    fevRegistrarUnsubFirestore("obras_agenda", function(){ try{ un1(); }catch(e){} _agSuscrito = false; });
+    fevRegistrarUnsubFirestore("agenda_invitaciones", function(){ try{ un2(); }catch(e){} });
+  }
+}
+function agRefrescar(){
+  if(document.getElementById("screen-agenda")?.classList.contains("active")) agRender();
+  agHomeRender();
+  if(_agEdit && _agEdit.id && document.getElementById("ag-editor")) _agPintarInvitados();
+}
+
+function _agColorCuadrilla(id){
+  const c = (typeof _cuadrillas !== "undefined" ? _cuadrillas : []).find(x => x.id === id);
+  return c ? c.color : "";
+}
+// Todo lo que va en el calendario: obras de la agenda + cotizaciones con fechas de obra
+function _agEventos(){
+  const ligadas = new Set(_agObras.map(o => o.cotizacionId).filter(Boolean));
+  const ev = _agObras.filter(o => /^\d{4}-\d{2}-\d{2}$/.test(o.inicio || "")).map(function(o){
+    const fin = (o.fin && o.fin >= o.inicio) ? o.fin : o.inicio;
+    return { tipo: "obra", id: o.id, titulo: o.titulo || "Obra", inicio: o.inicio, fin: fin, hora: o.hora || "",
+             color: o.color || _agColorCuadrilla(o.cuadrillaId) || AG_COLORES[0], obra: o };
+  });
+  (typeof cotizaciones !== "undefined" ? cotizaciones : []).forEach(function(c){
+    if(!c || ["aceptada", "en_obra", "cerrada"].indexOf(c.estado) < 0 || ligadas.has(c.id)) return;
+    const ini = c.fechaInicioReal || c.fechaInicioEst;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(ini || "")) return;
+    let fin = c.fechaFinReal || c.fechaFinEst || ini;
+    if(fin < ini) fin = ini;
+    ev.push({ tipo: "cot", id: c.id, titulo: c.proyecto || c.empresa || c.atencion || "Cotización", folio: c.folio || "",
+              inicio: ini, fin: fin, hora: "", color: _agColorCuadrilla(c.cuadrillaId) || "#9CA3AF", cot: c });
+  });
+  return ev.sort((a, b) => a.inicio.localeCompare(b.inicio) || (a.hora || "99").localeCompare(b.hora || "99") || a.titulo.localeCompare(b.titulo));
+}
+function _agDelDia(iso, ev){ return (ev || _agEventos()).filter(e => e.inicio <= iso && e.fin >= iso); }
+function _agInvsDe(obraId){ return _agInvs.filter(i => i.obraId === obraId); }
+function _agEstadoInv(codigo){ const i = _agInvs.find(x => x.codigo === codigo); return i ? (i.estado || "pendiente") : ""; }
+function _agTagsInvitados(obra){
+  const l = (obra.invitados || []);
+  if(!l.length) return "";
+  const est = l.map(p => _agEstadoInv(p.codigo));
+  const si = est.filter(e => e === "confirmado").length, no = est.filter(e => e === "no").length, pend = l.length - si - no;
+  return '<span class="ag-tag">👥 ' + l.length + '</span>'
+    + (si ? '<span class="ag-tag ag-tag-si">✅ ' + si + ' confirmó' + (si === 1 ? '' : 'ron') + '</span>' : '')
+    + (no ? '<span class="ag-tag ag-tag-no">❌ ' + no + ' no puede' + (no === 1 ? '' : 'n') + '</span>' : '')
+    + (pend ? '<span class="ag-tag ag-tag-pend">⏳ ' + pend + ' pendiente' + (pend === 1 ? '' : 's') + '</span>' : '');
+}
+
+// ── Pantalla ────────────────────────────────────────────────────────────
+function agInit(){
+  agSuscribir();
+  if(typeof cargarCuadrillas === "function" && typeof _cuadrillasCargadas !== "undefined" && !_cuadrillasCargadas){
+    try{ cargarCuadrillas().then(agRefrescar).catch(function(){}); }catch(e){}
+  }
+  if(!_agDiaSel) _agDiaSel = _agHoy();
+  agRender();
+}
+function agMesMover(n){
+  let m = _agMes.mes + n, a = _agMes.anio;
+  if(m < 0){ m = 11; a--; }
+  if(m > 11){ m = 0; a++; }
+  _agMes = { anio: a, mes: m };
+  agRender();
+}
+function agIrHoy(){ const d = new Date(); _agMes = { anio: d.getFullYear(), mes: d.getMonth() }; _agDiaSel = _agHoy(); agRender(); }
+function agElegirDia(iso){ _agDiaSel = iso; agRender(); }
+
+function _agFilaEvento(e, dia){
+  const n = _agDias(e.inicio, e.fin), k = dia ? _agDias(e.inicio, dia) : 0;
+  const sub = [];
+  if(n > 1) sub.push((dia ? "Día " + k + " de " + n + " · " : "") + _agRango(e));
+  if(e.hora) sub.push("⏰ " + e.hora);
+  if(e.tipo === "obra"){
+    const o = e.obra;
+    if(o.cliente) sub.push("👤 " + o.cliente);
+    if(o.direccion) sub.push("📍 " + o.direccion);
+  } else {
+    if(e.cot.direccionCliente) sub.push("📍 " + e.cot.direccionCliente);
+  }
+  const tags = e.tipo === "obra"
+    ? (e.obra.cotizacionFolio ? '<span class="ag-tag">📄 ' + _agEsc(e.obra.cotizacionFolio) + '</span>' : '') + _agTagsInvitados(e.obra)
+    : '<span class="ag-tag">📄 Cotización ' + _agEsc(e.folio) + '</span><span class="ag-tag">Desde Cotizaciones</span>';
+  const click = e.tipo === "obra" ? "agAbrir('" + _agEsc(e.id) + "')" : "agAbrirCot('" + _agEsc(e.id) + "')";
+  return '<div class="ag-ev" data-ag-ev="' + _agEsc(e.id) + '" style="--c:' + _agEsc(e.color) + '" onclick="' + click + '">'
+    + '<div class="ag-ev-barra"></div><div style="min-width:0;flex:1;">'
+    + '<div class="ag-ev-tit">' + _agEsc(e.titulo) + '</div>'
+    + (sub.length ? '<div class="ag-ev-sub">' + sub.map(_agEsc).join("<br>") + '</div>' : '')
+    + (tags ? '<div>' + tags + '</div>' : '')
+    + '</div></div>';
+}
+
+function agRender(){
+  const cont = document.getElementById("ag-contenido");
+  if(!cont) return;
+  const tit = document.getElementById("ag-mes-tit");
+  if(tit) tit.textContent = AG_MESES[_agMes.mes] + " " + _agMes.anio;
+  if(_agError){ cont.innerHTML = '<div class="ag-vacio">' + _agEsc(_agError) + '</div>'; return; }
+  const ev = _agEventos();
+  const hoy = _agHoy();
+  if(!_agDiaSel) _agDiaSel = hoy;
+  const primero = new Date(_agMes.anio, _agMes.mes, 1);
+  const dias = new Date(_agMes.anio, _agMes.mes + 1, 0).getDate();
+  let h = '<div class="ag-cal"><div class="ag-sem">' + AG_DSEM.map(d => '<div>' + d + '</div>').join("") + '</div><div class="ag-grid">';
+  for(let i = 0; i < primero.getDay(); i++) h += '<div class="ag-dia ag-fuera"></div>';
+  for(let d = 1; d <= dias; d++){
+    const iso = _agIso(new Date(_agMes.anio, _agMes.mes, d));
+    const del = _agDelDia(iso, ev);
+    h += '<div class="ag-dia' + (iso === hoy ? ' ag-hoy' : '') + (iso === _agDiaSel ? ' ag-sel' : '') + '" data-ag-dia="' + iso + '" onclick="agElegirDia(\'' + iso + '\')">'
+      + '<div class="ag-num">' + d + '</div>'
+      + del.slice(0, 3).map(e => '<div class="ag-chip' + (e.tipo === "cot" ? ' ag-chip-cot' : '') + (e.inicio < iso ? ' ag-cont' : '') + (e.fin > iso ? ' ag-sigue' : '')
+          + '" style="--c:' + _agEsc(e.color) + '" title="' + _agEsc(e.titulo) + '">' + (e.inicio === iso || d === 1 || _agFecha(iso).getDay() === 0 ? _agEsc(e.titulo) : '&nbsp;') + '</div>').join("")
+      + (del.length > 3 ? '<div class="ag-mas">+' + (del.length - 3) + ' más</div>' : '')
+      + (del.length ? '<div class="ag-puntos">' + del.slice(0, 4).map(e => '<i style="background:' + _agEsc(e.color) + '"></i>').join("") + '</div>' : '')
+      + '</div>';
+  }
+  const resto = (7 - ((primero.getDay() + dias) % 7)) % 7;
+  for(let i = 0; i < resto; i++) h += '<div class="ag-dia ag-fuera"></div>';
+  h += '</div></div>';
+  const delSel = _agDelDia(_agDiaSel, ev);
+  h += '<div class="ag-panel" id="ag-panel"><div class="ag-panel-tit"><span>' + _agEsc(_agFechaLarga(_agDiaSel)) + '</span>'
+    + '<button type="button" class="lh-btn lh-btn-sec ag-mini" onclick="agNueva(\'' + _agDiaSel + '\')">+ Agendar este día</button></div>'
+    + (delSel.length ? delSel.map(e => _agFilaEvento(e, _agDiaSel)).join("") : '<div class="ag-vacio-dia">Sin obras agendadas.</div>')
+    + '</div>';
+  cont.innerHTML = h;
+  // Leyenda: cuadrillas del mes y cotizaciones
+  const ley = document.getElementById("ag-leyenda");
+  if(ley){
+    const ini = _agIso(primero), fin = _agIso(new Date(_agMes.anio, _agMes.mes, dias));
+    const delMes = ev.filter(e => e.fin >= ini && e.inicio <= fin);
+    const cuads = {};
+    delMes.forEach(function(e){
+      const id = e.tipo === "obra" ? e.obra.cuadrillaId : e.cot.cuadrillaId;
+      const c = (typeof _cuadrillas !== "undefined" ? _cuadrillas : []).find(x => x.id === id);
+      if(c) cuads[c.id] = c;
+    });
+    ley.innerHTML = Object.keys(cuads).map(k => '<span><i style="background:' + _agEsc(cuads[k].color || "#9CA3AF") + '"></i>' + _agEsc(cuads[k].nombre) + '</span>').join("")
+      + (delMes.some(e => e.tipo === "cot") ? '<span><i class="ag-ley-cot"></i>Desde Cotizaciones</span>' : '');
+  }
+}
+
+// ── Tarjeta del inicio: los próximos 7 días ─────────────────────────────
+function agHomeRender(){
+  const sem = document.getElementById("sel-agenda-semana");
+  if(!sem) return;
+  if(window._esSoloFotos){ const c = document.getElementById("sel-agenda"); if(c) c.style.display = "none"; return; }
+  const ev = _agEventos(), hoy = _agHoy();
+  let h = "", total = 0;
+  for(let i = 0; i < 7; i++){
+    const iso = _agSumar(hoy, i), d = _agFecha(iso), del = _agDelDia(iso, ev);
+    total += del.length;
+    h += '<div class="sel-ag-dia' + (i === 0 ? ' hoy' : '') + '" data-ag-home="' + iso + '" onclick="event.stopPropagation();selectModule(\'agenda\');agElegirDia(\'' + iso + '\')">'
+      + '<div class="sel-ag-dn">' + (i === 0 ? 'Hoy' : AG_DSEM[d.getDay()]) + '</div>'
+      + '<div class="sel-ag-dnum">' + d.getDate() + '</div>'
+      + (del.length ? del.slice(0, 2).map(e => '<div class="sel-ag-chip' + (e.tipo === "cot" ? ' cot' : '') + '" style="--c:' + _agEsc(e.color) + '" title="' + _agEsc(e.titulo) + '">' + _agEsc(e.titulo) + '</div>').join("")
+          + (del.length > 2 ? '<div class="sel-ag-mas">+' + (del.length - 2) + '</div>' : '')
+        : '<div class="sel-ag-vacio">Libre</div>')
+      + '</div>';
+  }
+  sem.innerHTML = h;
+  const res = document.getElementById("sel-agenda-resumen");
+  if(res){
+    const deHoy = _agDelDia(hoy, ev).length;
+    res.textContent = (deHoy ? deHoy + (deHoy === 1 ? " obra hoy" : " obras hoy") : "Hoy sin obras")
+      + " · " + (total ? "esta semana hay obras agendadas" : "nada agendado en los próximos 7 días");
+  }
+}
+
+// ── Editor de obra ──────────────────────────────────────────────────────
+function agNueva(fecha){
+  const f = /^\d{4}-\d{2}-\d{2}$/.test(fecha || "") ? fecha : (_agDiaSel && _agDiaSel >= _agHoy() ? _agDiaSel : _agHoy());
+  _agEdit = { id: "", titulo: "", cliente: "", direccion: "", inicio: f, fin: f, hora: "", cotizacionId: "", cotizacionFolio: "",
+              cuadrillaId: "", color: "", notas: "", invitados: [] };
+  _agEditBase = null;
+  _agPintarEditor();
+}
+function agAbrir(id){
+  const o = _agObras.find(x => x.id === id);
+  if(!o) return;
+  _agEdit = JSON.parse(JSON.stringify(o));
+  _agEdit.invitados = Array.isArray(_agEdit.invitados) ? _agEdit.invitados : [];
+  _agEditBase = JSON.parse(JSON.stringify(o));
+  _agPintarEditor();
+}
+function agAbrirCot(id){
+  const existe = (typeof cotizaciones !== "undefined" ? cotizaciones : []).some(c => c.id === id);
+  if(!existe){ showToast("⚠️ No se encontró la cotización"); return; }
+  selectModule("cotizaciones");
+  setTimeout(function(){ if(typeof abrirCot === "function") abrirCot(id); }, 200);
+}
+function agCerrarEditor(){ document.getElementById("ag-editor")?.remove(); _agEdit = null; _agEditBase = null; }
+
+function _agOpcionesCot(sel){
+  const lista = (typeof cotizaciones !== "undefined" ? cotizaciones : []).slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  return '<option value="">— Sin cotización —</option>' + lista.map(function(c){
+    const txt = (c.folio || "") + " · " + (c.empresa || c.atencion || "") + (c.proyecto ? " · " + c.proyecto : "");
+    return '<option value="' + _agEsc(c.id) + '"' + (c.id === sel ? ' selected' : '') + '>' + _agEsc(txt.slice(0, 110)) + '</option>';
+  }).join("");
+}
+function _agOpcionesCuadrilla(sel){
+  return '<option value="">— Sin cuadrilla —</option>' + (typeof _cuadrillas !== "undefined" ? _cuadrillas : []).map(c =>
+    '<option value="' + _agEsc(c.id) + '"' + (c.id === sel ? ' selected' : '') + '>' + _agEsc(c.nombre || "Cuadrilla") + '</option>').join("");
+}
+function _agPintarEditor(){
+  document.getElementById("ag-editor")?.remove();
+  const o = _agEdit;
+  const ov = document.createElement("div");
+  ov.id = "ag-editor";
+  ov.className = "lh-overlay lh-overlay-centro";
+  ov.innerHTML = '<div class="lh-hoja lh-hoja-ancha" role="dialog" aria-modal="true" aria-labelledby="ag-ed-tit" style="border-radius:18px;">'
+    + '<div class="lh-hoja-head"><div><div class="lh-eyebrow">Agenda de obras</div><div class="lh-hoja-tit" id="ag-ed-tit">' + (o.id ? 'Obra agendada' : 'Agendar obra') + '</div></div>'
+    + '<button type="button" class="lh-cerrar" onclick="agCerrarEditor()" aria-label="Cerrar">×</button></div>'
+    + '<div class="lh-hoja-body">'
+      + '<label class="lh-lbl" for="ag-titulo">Obra <span class="lh-req">*</span></label>'
+      + '<input id="ag-titulo" class="lh-input" maxlength="120" placeholder="Ej. Piso epóxico bodega norte" value="' + _agEsc(o.titulo) + '">'
+      + '<label class="lh-lbl" for="ag-cot">Cotización <span class="lh-opc">(opcional)</span></label>'
+      + '<select id="ag-cot" class="lh-input" onchange="agElegirCot(this.value)">' + _agOpcionesCot(o.cotizacionId) + '</select>'
+      + '<div class="ag-fechas">'
+        + '<div><label class="lh-lbl" for="ag-inicio">Del <span class="lh-req">*</span></label><input id="ag-inicio" class="lh-input" type="date" value="' + _agEsc(o.inicio) + '" onchange="agFechaInicio()"></div>'
+        + '<div><label class="lh-lbl" for="ag-fin">Al <span class="lh-req">*</span></label><input id="ag-fin" class="lh-input" type="date" value="' + _agEsc(o.fin) + '"></div>'
+        + '<div><label class="lh-lbl" for="ag-hora">Hora <span class="lh-opc">(opc.)</span></label><input id="ag-hora" class="lh-input" type="time" value="' + _agEsc(o.hora) + '"></div>'
+      + '</div>'
+      + '<label class="lh-lbl" for="ag-cliente">Cliente <span class="lh-opc">(opcional)</span></label>'
+      + '<input id="ag-cliente" class="lh-input" maxlength="100" value="' + _agEsc(o.cliente) + '">'
+      + '<label class="lh-lbl" for="ag-dir">Dirección <span class="lh-opc">(opcional)</span></label>'
+      + '<input id="ag-dir" class="lh-input" maxlength="160" value="' + _agEsc(o.direccion) + '">'
+      + '<label class="lh-lbl" for="ag-cuad">Cuadrilla <span class="lh-opc">(opcional, pone el color)</span></label>'
+      + '<select id="ag-cuad" class="lh-input">' + _agOpcionesCuadrilla(o.cuadrillaId) + '</select>'
+      + '<label class="lh-lbl" for="ag-notas">Notas <span class="lh-opc">(las ven las personas invitadas)</span></label>'
+      + '<textarea id="ag-notas" class="lh-input" rows="2" maxlength="500">' + _agEsc(o.notas) + '</textarea>'
+      + '<label class="lh-lbl">Personas invitadas <span class="lh-opc">(confirman asistencia con un enlace; correo y/o celular)</span></label>'
+      + '<div id="ag-invitados"></div>'
+      + '<button type="button" class="lh-btn lh-btn-sec ag-mini" onclick="agAgregarInvitado()">+ Agregar persona</button>'
+      + '<p class="ag-error" id="ag-error" role="alert" hidden></p>'
+    + '</div>'
+    + '<div class="lh-hoja-pie">'
+      + (o.id ? '<button type="button" class="lh-btn lh-btn-sec" style="color:#B42318;" onclick="agEliminar()">Eliminar</button>' : '<span></span>')
+      + '<div style="display:flex;gap:8px;"><button type="button" class="lh-btn lh-btn-sec" onclick="agCerrarEditor()">Cerrar</button>'
+      + '<button type="button" class="lh-btn lh-btn-pri" id="ag-guardar" onclick="agGuardar()">Guardar</button></div>'
+    + '</div></div>';
+  ov.addEventListener("click", function(e){ if(e.target === ov) agCerrarEditor(); });
+  document.body.appendChild(ov);
+  _agPintarInvitados();
+  setTimeout(function(){ const t = document.getElementById("ag-titulo"); if(t && !o.id) t.focus(); }, 50);
+}
+function _agLeerEditor(){
+  const v = id => (document.getElementById(id) || {}).value || "";
+  if(!_agEdit) return;
+  _agEdit.titulo = v("ag-titulo").trim();
+  _agEdit.inicio = v("ag-inicio");
+  _agEdit.fin = v("ag-fin");
+  _agEdit.hora = v("ag-hora");
+  _agEdit.cliente = v("ag-cliente").trim();
+  _agEdit.direccion = v("ag-dir").trim();
+  _agEdit.cuadrillaId = v("ag-cuad");
+  _agEdit.notas = v("ag-notas").trim();
+  _agEdit.cotizacionId = v("ag-cot");
+  const c = (typeof cotizaciones !== "undefined" ? cotizaciones : []).find(x => x.id === _agEdit.cotizacionId);
+  _agEdit.cotizacionFolio = c ? (c.folio || "") : "";
+  document.querySelectorAll("#ag-invitados [data-ag-inv]").forEach(function(row){
+    const p = _agEdit.invitados.find(x => x.id === row.dataset.agInv);
+    if(!p) return;
+    p.nombre = row.querySelector(".ag-i-nombre").value.trim();
+    p.correo = row.querySelector(".ag-i-correo").value.trim();
+    p.tel = row.querySelector(".ag-i-tel").value.trim();
+  });
+}
+function agFechaInicio(){
+  const i = document.getElementById("ag-inicio"), f = document.getElementById("ag-fin");
+  if(i && f && (!f.value || f.value < i.value)) f.value = i.value;
+}
+function agElegirCot(id){
+  const c = (typeof cotizaciones !== "undefined" ? cotizaciones : []).find(x => x.id === id);
+  if(!c) return;
+  const pon = (campo, val) => { const el = document.getElementById(campo); if(el && !el.value.trim() && val) el.value = val; };
+  pon("ag-titulo", c.proyecto || c.proyectoDesdeCosteo || "");
+  pon("ag-cliente", c.empresa || c.atencion || "");
+  pon("ag-dir", c.direccionCliente || "");
+  if(c.cuadrillaId){ const s = document.getElementById("ag-cuad"); if(s && !s.value) s.value = c.cuadrillaId; }
+}
+function agAgregarInvitado(){
+  _agLeerEditor();
+  _agEdit.invitados.push({ id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), nombre: "", correo: "", tel: "", codigo: "" });
+  _agPintarInvitados();
+  const filas = document.querySelectorAll("#ag-invitados .ag-i-nombre");
+  if(filas.length) filas[filas.length - 1].focus();
+}
+function agQuitarInvitado(id){
+  _agLeerEditor();
+  _agEdit.invitados = _agEdit.invitados.filter(p => p.id !== id);
+  _agPintarInvitados();
+}
+function _agPintarInvitados(){
+  const cont = document.getElementById("ag-invitados");
+  if(!cont || !_agEdit) return;
+  // Conserva lo que se está escribiendo
+  document.querySelectorAll("#ag-invitados [data-ag-inv]").forEach(function(row){
+    const p = _agEdit.invitados.find(x => x.id === row.dataset.agInv);
+    if(p){ p.nombre = row.querySelector(".ag-i-nombre").value; p.correo = row.querySelector(".ag-i-correo").value; p.tel = row.querySelector(".ag-i-tel").value; }
+  });
+  const guardados = (_agEditBase && _agEditBase.invitados) || [];
+  cont.innerHTML = _agEdit.invitados.length ? _agEdit.invitados.map(function(p){
+    const guardado = p.codigo && guardados.some(g => g.codigo === p.codigo);
+    const inv = guardado ? _agInvs.find(i => i.codigo === p.codigo) : null;
+    const est = inv ? (inv.estado || "pendiente") : "";
+    const chip = !guardado ? '<span class="ag-tag">Sin guardar</span>'
+      : est === "confirmado" ? '<span class="ag-tag ag-tag-si">✅ Confirmó</span>'
+      : est === "no" ? '<span class="ag-tag ag-tag-no">❌ No puede</span>'
+      : '<span class="ag-tag ag-tag-pend">⏳ Pendiente</span>';
+    const env = [];
+    if(inv && inv.correoEnviado) env.push("correo enviado " + new Date(inv.correoEnviado).toLocaleDateString("es-MX", { day: "numeric", month: "short" }));
+    if(inv && inv.waEnviado) env.push("WhatsApp " + new Date(inv.waEnviado).toLocaleDateString("es-MX", { day: "numeric", month: "short" }));
+    if(inv && inv.comentario) env.push("comentario: “" + inv.comentario + "”");
+    const g = guardado ? guardados.find(x => x.codigo === p.codigo) : null;
+    return '<div class="ag-inv" data-ag-inv="' + _agEsc(p.id) + '">'
+      + '<div class="ag-inv-fila">'
+        + '<input class="lh-input ag-i-nombre" placeholder="Nombre" maxlength="80" value="' + _agEsc(p.nombre) + '" aria-label="Nombre">'
+        + '<input class="lh-input ag-i-correo" type="email" placeholder="Correo" maxlength="120" value="' + _agEsc(p.correo) + '" aria-label="Correo">'
+        + '<input class="lh-input ag-i-tel" type="tel" placeholder="Celular (10 dígitos)" maxlength="20" value="' + _agEsc(p.tel) + '" aria-label="Celular">'
+        + '<button type="button" class="ag-quitar" title="Quitar" aria-label="Quitar" onclick="agQuitarInvitado(\'' + _agEsc(p.id) + '\')">×</button>'
+      + '</div>'
+      + '<div class="ag-inv-acc">' + chip
+        + (guardado && g && _agCorreoOk(g.correo) ? '<button type="button" class="lh-btn lh-btn-sec ag-mini" data-ag-correo="' + _agEsc(p.codigo) + '" onclick="agEnviarCorreo([\'' + _agEsc(p.codigo) + '\'], this)">✉️ ' + (inv && inv.correoEnviado ? 'Reenviar correo' : 'Enviar correo') + '</button>' : '')
+        + (guardado && g && _agTel10(g.tel) ? '<button type="button" class="lh-btn lh-btn-sec ag-mini" data-ag-wa="' + _agEsc(p.codigo) + '" onclick="agWhatsApp(\'' + _agEsc(p.codigo) + '\')">💬 WhatsApp</button>' : '')
+        + (guardado ? '<button type="button" class="lh-btn lh-btn-sec ag-mini" onclick="agCopiarEnlace(\'' + _agEsc(p.codigo) + '\')">🔗 Copiar enlace</button>' : '<span class="ag-inv-nota">Guarda la obra para enviarle el enlace.</span>')
+      + '</div>'
+      + (env.length ? '<div class="ag-inv-nota">' + _agEsc(env.join(" · ")) + '</div>' : '')
+    + '</div>';
+  }).join("") : '<div class="ag-inv-nota" style="margin:0 0 8px;">Nadie invitado todavía.</div>';
+}
+function _agErrorEditor(t){ const e = document.getElementById("ag-error"); if(e){ e.textContent = t || ""; e.hidden = !t; } }
+
+async function agGuardar(){
+  _agLeerEditor();
+  const o = _agEdit;
+  if(!o.titulo){ _agErrorEditor("Escribe el nombre de la obra."); return; }
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(o.inicio) || !/^\d{4}-\d{2}-\d{2}$/.test(o.fin)){ _agErrorEditor("Elige las fechas de la obra."); return; }
+  if(o.fin < o.inicio){ _agErrorEditor("La fecha final no puede ser antes de la inicial."); return; }
+  o.invitados = o.invitados.filter(p => p.nombre || p.correo || p.tel);
+  for(const p of o.invitados){
+    if(!p.nombre){ _agErrorEditor("Falta el nombre de una persona invitada."); return; }
+    if(p.correo && !_agCorreoOk(p.correo)){ _agErrorEditor("Revisa el correo de " + p.nombre + "."); return; }
+    if(p.tel && !_agTel10(p.tel)){ _agErrorEditor("El celular de " + p.nombre + " debe tener 10 dígitos."); return; }
+    if(!p.correo && !p.tel){ _agErrorEditor("Agrega el correo o el celular de " + p.nombre + "."); return; }
+    p.tel = p.tel ? _agTel10(p.tel) : "";
+    if(!p.codigo) p.codigo = _agCodigo();
+  }
+  _agErrorEditor("");
+  const ref = _agRef(), invRef = _agInvRef();
+  if(!ref){ showToast("⚠️ Sin conexión a la base de datos"); return; }
+  const btn = document.getElementById("ag-guardar");
+  if(btn) btn.disabled = true;
+  try{
+    const nuevo = !o.id;
+    if(nuevo) o.id = ref.doc().id;
+    const ahora = new Date().toISOString();
+    const c = (typeof _cuadrillas !== "undefined" ? _cuadrillas : []).find(x => x.id === o.cuadrillaId);
+    const doc = {
+      id: o.id, titulo: o.titulo, cliente: o.cliente, direccion: o.direccion, inicio: o.inicio, fin: o.fin, hora: o.hora,
+      cotizacionId: o.cotizacionId, cotizacionFolio: o.cotizacionFolio, cuadrillaId: o.cuadrillaId, color: c ? (c.color || "") : "",
+      notas: o.notas, invitados: o.invitados.map(p => ({ id: p.id, nombre: p.nombre, correo: p.correo, tel: p.tel, codigo: p.codigo })),
+      actualizadoEn: ahora, actualizadoPor: _agUsuario()
+    };
+    if(nuevo){ doc.creadoEn = ahora; doc.creadoPor = _agUsuario(); }
+    // Si cambian fecha u hora, las confirmaciones anteriores ya no valen
+    const base = _agEditBase;
+    const cambioFecha = base && (base.inicio !== o.inicio || base.fin !== o.fin || (base.hora || "") !== (o.hora || ""));
+    const batch = db.batch();
+    batch.set(ref.doc(o.id), doc, { merge: true });
+    o.invitados.forEach(function(p){
+      const previo = _agInvs.find(i => i.codigo === p.codigo);
+      const pub = { obraId: o.id, invitadoId: p.id, nombre: p.nombre, titulo: o.titulo, direccion: o.direccion, inicio: o.inicio, fin: o.fin,
+                    hora: o.hora, notas: o.notas, actualizadoEn: ahora };
+      if(!previo || cambioFecha){ pub.estado = "pendiente"; pub.respondidoEn = ""; pub.comentario = ""; }
+      batch.set(invRef.doc(p.codigo), pub, { merge: true });
+    });
+    // Quitar las invitaciones de quien ya no está
+    const actuales = new Set(o.invitados.map(p => p.codigo));
+    ((base && base.invitados) || []).forEach(function(p){ if(p.codigo && !actuales.has(p.codigo)) batch.delete(invRef.doc(p.codigo)); });
+    await batch.commit();
+    _agEditBase = JSON.parse(JSON.stringify(doc));
+    _agEdit = JSON.parse(JSON.stringify(doc));
+    if(!_agObras.some(x => x.id === doc.id)) _agObras.push(Object.assign({}, doc));
+    else _agObras = _agObras.map(x => x.id === doc.id ? Object.assign({}, doc) : x);
+    _agDiaSel = o.inicio;
+    const f = _agFecha(o.inicio); _agMes = { anio: f.getFullYear(), mes: f.getMonth() };
+    agRefrescar();
+    _agPintarEditor();
+    showToast(o.invitados.length ? "✅ Obra guardada · ahora puedes enviar el enlace a cada persona" : "✅ Obra guardada");
+    if(cambioFecha && o.invitados.length) showToast("📅 Cambió la fecha: las confirmaciones quedan pendientes otra vez; reenvía el enlace");
+  }catch(e){
+    console.error("[Agenda] Guardar:", e);
+    _agErrorEditor("No se pudo guardar: " + ((e && e.message) || e));
+  }finally{
+    const b = document.getElementById("ag-guardar"); if(b) b.disabled = false;
+  }
+}
+async function agEliminar(){
+  if(!_agEdit || !_agEdit.id) return;
+  if(!confirm("¿Eliminar la obra \"" + (_agEdit.titulo || "") + "\" de la agenda? Los enlaces de las personas invitadas dejan de funcionar.")) return;
+  try{
+    const batch = db.batch();
+    batch.delete(_agRef().doc(_agEdit.id));
+    ((_agEditBase && _agEditBase.invitados) || []).forEach(p => { if(p.codigo) batch.delete(_agInvRef().doc(p.codigo)); });
+    await batch.commit();
+    _agObras = _agObras.filter(x => x.id !== _agEdit.id);
+    agCerrarEditor();
+    agRefrescar();
+    showToast("🗑️ Obra eliminada de la agenda");
+  }catch(e){ showToast("⚠️ No se pudo eliminar: " + ((e && e.message) || e)); }
+}
+
+// ── Enviar el enlace de confirmación ────────────────────────────────────
+function _agEnlace(codigo){ return AG_DOMINIO + "/a/#" + codigo; }
+function _agMensaje(obra, p){
+  return "Hola " + (p.nombre || "").split(" ")[0] + ", te compartimos la obra agendada con ROMSA:\n\n"
+    + "🏗️ " + obra.titulo + "\n"
+    + "📅 " + _agRango(obra) + (obra.hora ? " · " + obra.hora + " h" : "") + "\n"
+    + (obra.direccion ? "📍 " + obra.direccion + "\n" : "")
+    + "\nPor favor confirma tu asistencia aquí:\n" + _agEnlace(p.codigo);
+}
+async function agEnviarCorreo(codigos, btn){
+  if(!codigos || !codigos.length) return;
+  const fns = (typeof firebase !== "undefined" && firebase.app && firebase.app().functions) ? firebase.app().functions("us-central1") : null;
+  if(!fns){ showToast("⚠️ No se pudo conectar para enviar el correo"); return; }
+  const antes = btn ? btn.textContent : "";
+  if(btn){ btn.disabled = true; btn.textContent = "Enviando…"; }
+  try{
+    const r = await fns.httpsCallable("cotizadorHomeCrear", { timeout: 30000 })({ accion: "agendaInvitar", codigos: codigos });
+    const res = (r.data && r.data.resultados) || [];
+    const ok = res.filter(x => x.ok).length;
+    showToast(ok === res.length ? "✉️ Correo enviado" : "⚠️ No se pudo enviar: " + ((res.find(x => !x.ok) || {}).error || "error"));
+  }catch(e){
+    console.warn("[Agenda] Correo:", e);
+    showToast("⚠️ No se pudo enviar el correo: " + ((e && e.message) || e));
+  }finally{
+    if(btn){ btn.disabled = false; btn.textContent = antes; }
+  }
+}
+function agWhatsApp(codigo){
+  const obra = _agEditBase || _agObras.find(o => (o.invitados || []).some(p => p.codigo === codigo));
+  const p = obra && (obra.invitados || []).find(x => x.codigo === codigo);
+  if(!p || !_agTel10(p.tel)) return;
+  window.open("https://wa.me/52" + _agTel10(p.tel) + "?text=" + encodeURIComponent(_agMensaje(obra, p)), "_blank", "noopener");
+  try{ _agInvRef().doc(codigo).set({ waEnviado: Date.now() }, { merge: true }); }catch(e){}
+}
+function agCopiarEnlace(codigo){
+  const url = _agEnlace(codigo);
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(() => showToast("🔗 Enlace copiado"), () => prompt("Copia el enlace:", url));
+  else prompt("Copia el enlace:", url);
+}
+
+window.agInit = agInit; window.agNueva = agNueva; window.agAbrir = agAbrir; window.agAbrirCot = agAbrirCot;
+window.agMesMover = agMesMover; window.agIrHoy = agIrHoy; window.agElegirDia = agElegirDia;
+window.agCerrarEditor = agCerrarEditor; window.agGuardar = agGuardar; window.agEliminar = agEliminar;
+window.agElegirCot = agElegirCot; window.agFechaInicio = agFechaInicio; window.agAgregarInvitado = agAgregarInvitado; window.agQuitarInvitado = agQuitarInvitado;
+window.agEnviarCorreo = agEnviarCorreo; window.agWhatsApp = agWhatsApp; window.agCopiarEnlace = agCopiarEnlace;
+window.agSuscribir = agSuscribir; window.agRefrescar = agRefrescar; window.agHomeRender = agHomeRender;
+
 window.lhRender = lhRender;
 window.lhSetVista = lhSetVista;
 window.lhLeerFiltros = lhLeerFiltros;

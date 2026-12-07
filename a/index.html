@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="format-detection" content="telephone=no">
+<title>Confirma tu asistencia · ROMSA</title>
+<meta name="description" content="Obra agendada con ROMSA: confirma si asistirás.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ROMSA">
+<meta property="og:title" content="Obra agendada · Confirma tu asistencia">
+<meta property="og:description" content="Toca para ver la fecha, la dirección y confirmar.">
+<meta name="theme-color" content="#0B1F3A">
+<link rel="icon" href="/favicon-32x32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{ --navy:#0B1F3A; --azul:#1E5BA8; --dorado:#D4A72C; --tx:#1B2430; --tx2:#5B6672; --linea:#E3E8EF; --fondo:#F3F6FA; }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+  body{ background:var(--fondo); color:var(--tx); font-family:Inter,-apple-system,"Segoe UI",Roboto,sans-serif; min-height:100vh; }
+  .hero{ background:radial-gradient(120% 140% at 85% 0%, #1E5BA8 0%, #0B1F3A 60%); color:#fff; padding:30px 20px 64px; text-align:center; }
+  .marca{ font-size:30px; font-weight:800; letter-spacing:6px; }
+  .marca-sub{ font-size:11px; font-weight:700; letter-spacing:2.5px; text-transform:uppercase; color:rgba(255,255,255,.7); margin-top:4px; }
+  .linea{ width:150px; height:2px; margin:14px auto 0; background:linear-gradient(90deg,transparent,var(--dorado),transparent); }
+  .tarjeta{ max-width:460px; margin:-44px auto 24px; background:#fff; border-radius:18px; box-shadow:0 14px 40px rgba(11,31,58,.14); padding:22px 20px 20px; position:relative; }
+  .oculto{ display:none !important; }
+  .eyebrow{ font-size:11px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:var(--azul); }
+  h1{ font-size:21px; line-height:1.25; margin:6px 0 14px; color:var(--navy); font-weight:800; }
+  .hola{ font-size:15px; color:var(--tx2); margin:0 0 4px; }
+  .dato{ display:flex; gap:10px; align-items:flex-start; padding:11px 0; border-top:1px solid var(--linea); font-size:14.5px; line-height:1.45; }
+  .dato .ico{ width:22px; text-align:center; flex:none; }
+  .dato b{ color:var(--navy); }
+  .dato a{ color:var(--azul); font-weight:600; }
+  .btn{ display:flex; align-items:center; justify-content:center; gap:8px; width:100%; border:none; border-radius:14px; padding:16px; font:inherit; font-size:16px; font-weight:800; cursor:pointer; margin-top:12px; }
+  .btn-si{ background:linear-gradient(180deg,#25D366 0%,#1DA851 100%); color:#fff; box-shadow:0 8px 22px rgba(29,168,81,.32); margin-top:18px; }
+  .btn-no{ background:#fff; color:#B42318; border:2px solid #F4C7C3; }
+  .btn:disabled{ opacity:.6; }
+  .lbl{ display:block; font-size:13px; font-weight:700; color:var(--navy); margin:16px 0 6px; }
+  textarea{ width:100%; font:inherit; font-size:15px; padding:11px 12px; border:1.5px solid #CBD3DE; border-radius:12px; resize:vertical; min-height:70px; }
+  .estado{ border-radius:14px; padding:16px; margin-top:16px; text-align:center; font-size:14.5px; line-height:1.5; }
+  .estado b{ display:block; font-size:17px; margin-bottom:4px; }
+  .estado.si{ background:#ECFDF3; color:#0B6B33; }
+  .estado.no{ background:#FEF3F2; color:#B42318; }
+  .cambiar{ background:none; border:none; color:var(--azul); font:inherit; font-size:14px; font-weight:700; text-decoration:underline; cursor:pointer; margin-top:10px; }
+  .error{ color:#B42318; font-size:13.5px; font-weight:600; margin:10px 0 0; text-align:center; }
+  .cargando{ text-align:center; color:var(--tx2); font-size:14px; padding:18px 0; }
+  .pie{ text-align:center; font-size:11.5px; color:#8993A3; padding:0 16px 34px; line-height:1.6; }
+</style>
+</head>
+<body>
+  <header class="hero">
+    <div class="marca">ROMSA</div>
+    <div class="marca-sub">Agenda de obras</div>
+    <div class="linea"></div>
+  </header>
+
+  <main class="tarjeta">
+    <div id="cargando" class="cargando">Cargando…</div>
+
+    <section id="ok" class="oculto">
+      <p class="hola">Hola <b id="nombre"></b>,</p>
+      <div class="eyebrow">Obra agendada</div>
+      <h1 id="titulo"></h1>
+      <div class="dato"><span class="ico" aria-hidden="true">📅</span><span id="fecha"></span></div>
+      <div class="dato oculto" id="fila-dir"><span class="ico" aria-hidden="true">📍</span><span><span id="direccion"></span><br><a id="mapa" href="#" target="_blank" rel="noopener">Ver en el mapa</a></span></div>
+      <div class="dato oculto" id="fila-notas"><span class="ico" aria-hidden="true">📝</span><span id="notas"></span></div>
+
+      <div id="preguntar">
+        <button type="button" class="btn btn-si" id="si">✅ Sí, confirmo mi asistencia</button>
+        <button type="button" class="btn btn-no" id="no">❌ No puedo asistir</button>
+        <div id="caja-comentario" class="oculto">
+          <label class="lbl" for="comentario">¿Quieres dejar un comentario? <small style="font-weight:500;color:var(--tx2);">(opcional)</small></label>
+          <textarea id="comentario" maxlength="280" placeholder="Ej. puedo llegar a partir del segundo día"></textarea>
+          <button type="button" class="btn btn-no" id="no-enviar">Enviar: no puedo asistir</button>
+        </div>
+      </div>
+      <div id="respuesta" class="estado oculto" role="status"></div>
+      <div style="text-align:center;"><button type="button" class="cambiar oculto" id="cambiar">Cambiar mi respuesta</button></div>
+      <p id="error" class="error oculto" role="alert"></p>
+    </section>
+
+    <section id="noexiste" class="oculto" style="text-align:center;">
+      <h1 style="margin-top:4px;">Este enlace ya no está disponible</h1>
+      <p class="hola">La obra pudo cambiar o eliminarse. Pide un enlace nuevo a quien te lo envió.</p>
+    </section>
+  </main>
+  <div class="pie">ROMSA Industrial · Mexicali, Baja California</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script>
+(function(){
+  // Invitación a una obra de la Agenda de obras del CRM. Lee SOLO
+  // agenda_invitaciones/{código} (regla pública "get") y guarda la respuesta
+  // en ese mismo documento (las reglas solo dejan cambiar estado,
+  // respondidoEn y comentario).
+  var CFG = {
+    apiKey: "AIzaSyCXsuZy7eDrjyUUVw08GUaD8-g-QGh_BQo",
+    authDomain: "romsa-industrial.firebaseapp.com",
+    projectId: "romsa-industrial",
+    storageBucket: "romsa-industrial.firebasestorage.app",
+    messagingSenderId: "123562811640",
+    appId: "1:123562811640:web:88b8ebe51f5c326fcadb0d"
+  };
+  var $ = function(id){ return document.getElementById(id); };
+  var codigo = (location.hash || "").replace(/^#/, "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  var MESES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+  var DIAS = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+  function fecha(iso){ var d = new Date(iso + "T12:00:00"); return isNaN(d) ? iso : DIAS[d.getDay()] + " " + d.getDate() + " de " + MESES[d.getMonth()]; }
+  function rango(i){
+    if(!i.fin || i.fin === i.inicio) return fecha(i.inicio);
+    var n = Math.round((new Date(i.fin + "T12:00:00") - new Date(i.inicio + "T12:00:00")) / 864e5) + 1;
+    return "Del " + fecha(i.inicio) + " al " + fecha(i.fin) + " (" + n + " días)";
+  }
+  function mostrar(id){ ["cargando", "ok", "noexiste"].forEach(function(x){ $(x).classList.toggle("oculto", x !== id); }); }
+  function noExiste(){ mostrar("noexiste"); }
+  window.addEventListener("hashchange", function(){ location.reload(); });
+  if(!/^[A-Z0-9]{8,20}$/.test(codigo) || typeof firebase === "undefined"){ noExiste(); return; }
+
+  var ref, datos = {};
+  function pintarRespuesta(){
+    var est = datos.estado || "pendiente";
+    var r = $("respuesta");
+    if(est === "confirmado"){
+      r.className = "estado si"; r.innerHTML = "<b>✅ ¡Gracias! Confirmaste tu asistencia.</b>Te esperamos " + (datos.fin && datos.fin !== datos.inicio ? "a partir del " + fecha(datos.inicio) : "el " + fecha(datos.inicio)) + (datos.hora ? " a las " + datos.hora + " h" : "") + ".";
+    } else if(est === "no"){
+      r.className = "estado no"; r.innerHTML = "<b>Gracias por avisar.</b>Registramos que no puedes asistir.";
+    }
+    var resp = est === "confirmado" || est === "no";
+    r.classList.toggle("oculto", !resp);
+    $("preguntar").classList.toggle("oculto", resp);
+    $("cambiar").classList.toggle("oculto", !resp);
+  }
+  function responder(estado){
+    var btns = [$("si"), $("no"), $("no-enviar")];
+    btns.forEach(function(b){ b.disabled = true; });
+    $("error").classList.add("oculto");
+    var cambio = { estado: estado, respondidoEn: new Date().toISOString(), comentario: estado === "no" ? String($("comentario").value || "").trim().slice(0, 280) : "" };
+    ref.update(cambio).then(function(){
+      Object.assign(datos, cambio);
+      $("caja-comentario").classList.add("oculto");
+      pintarRespuesta();
+    }).catch(function(e){
+      console.warn("[Agenda]", e);
+      $("error").textContent = "No se pudo guardar tu respuesta. Revisa tu conexión e inténtalo de nuevo.";
+      $("error").classList.remove("oculto");
+    }).then(function(){ btns.forEach(function(b){ b.disabled = false; }); });
+  }
+  try{
+    var app = firebase.initializeApp(CFG);
+    ref = app.firestore().collection("agenda_invitaciones").doc(codigo);
+    ref.get().then(function(snap){
+      if(!snap.exists){ noExiste(); return; }
+      datos = snap.data() || {};
+      $("nombre").textContent = String(datos.nombre || "").split(" ")[0] || "";
+      $("titulo").textContent = datos.titulo || "Obra";
+      $("fecha").textContent = rango(datos) + (datos.hora ? " · " + datos.hora + " h" : "");
+      if(datos.direccion){
+        $("direccion").textContent = datos.direccion;
+        $("mapa").href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(datos.direccion);
+        $("fila-dir").classList.remove("oculto");
+      }
+      if(datos.notas){ $("notas").textContent = datos.notas; $("fila-notas").classList.remove("oculto"); }
+      document.title = "Confirma tu asistencia · " + (datos.titulo || "ROMSA");
+      pintarRespuesta();
+      mostrar("ok");
+    }).catch(function(e){ console.warn("[Agenda]", e); noExiste(); });
+  }catch(e){ noExiste(); return; }
+  $("si").addEventListener("click", function(){ responder("confirmado"); });
+  $("no").addEventListener("click", function(){ $("caja-comentario").classList.remove("oculto"); $("no").classList.add("oculto"); $("comentario").focus(); });
+  $("no-enviar").addEventListener("click", function(){ responder("no"); });
+  $("cambiar").addEventListener("click", function(){
+    $("preguntar").classList.remove("oculto"); $("respuesta").classList.add("oculto"); this.classList.add("oculto");
+    $("no").classList.remove("oculto"); $("caja-comentario").classList.add("oculto");
+  });
+})();
+</script>
+</body>
+</html>

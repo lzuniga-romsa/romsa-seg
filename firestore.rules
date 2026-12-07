@@ -136,6 +136,22 @@ service cloud.firestore {
       allow write: if esAdmin();
     }
 
+    // ── Agenda de obras (CRM → romsaindustrial-obras.com/a/#CÓDIGO) ──
+    // Una invitación por persona: lo que ve el invitado (obra, fechas,
+    // dirección, notas) y su respuesta. Sin sesión: se lee UN documento por su
+    // código exacto (no se puede listar) y solo se pueden cambiar estado
+    // ("confirmado" o "no"), respondidoEn y comentario. El correo y el
+    // celular viven en obras_agenda (catch-all de abajo: solo con sesión).
+    match /agenda_invitaciones/{codigo} {
+      allow get: if true;
+      allow list, create, update, delete: if request.auth != null && !esSoloFotos();
+      allow update: if request.auth == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["estado", "respondidoEn", "comentario"])
+        && request.resource.data.estado in ["confirmado", "no"]
+        && request.resource.data.respondidoEn is string && request.resource.data.respondidoEn.size() <= 40
+        && (!("comentario" in request.resource.data) || (request.resource.data.comentario is string && request.resource.data.comentario.size() <= 300));
+    }
+
     // ── EXCEPCIÓN: Vista pública de obras (link para clientes) ───────
     // La lectura pública (sin login) NO SE TOCA — sigue funcionando
     // exactamente igual. La escritura ya requería sesión iniciada; se le
