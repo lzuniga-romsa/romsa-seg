@@ -335,6 +335,7 @@ exports.cotizadorHomeCrear = onCall(OPCIONES_CREAR, async (request) => {
   if (accion === "agendar") return agendar(request);
   if (accion === "ahorano") return ahoraNo(request);
   if (accion === "pequeno") return pequeno(request);
+  if (accion === "agendaInvitar") return agendaInvitar(request);
   return crear(request);
 });
 
@@ -872,6 +873,84 @@ async function agendar(request) {
     return { folio: p.folio };
   });
   return { ok: true, folio: r.folio, franja: franja ? FRANJAS[franja] : "" };
+}
+
+// ═══ Agenda de obras (CRM): correo con el enlace para confirmar asistencia ═══
+// El CRM guarda la obra (obras_agenda) y una invitación pública por persona
+// (agenda_invitaciones/{código}); aquí solo se manda el correo, con sesión
+// del CRM. El correo y el celular viven en la obra (no en la invitación).
+const AGENDA_ADMINS = ["lzuniga@romsaindustrial.com", "sroman@romsaindustrial.com"];
+async function puedeAgenda(auth) {
+  if (!auth) return false;
+  const correo = String((auth.token && auth.token.email) || "").toLowerCase();
+  if (auth.uid === "OVsuuX8DsSdhLqXmK01gW2K8Rrh1" || AGENDA_ADMINS.includes(correo)) return true;
+  const u = await db().collection("usuarios").doc(auth.uid).get();
+  return u.exists && u.data().rol !== "editor_fotos" && u.data().activo !== false;
+}
+const MESES_C = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const DIAS_C = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+function fechaBonita(iso) {
+  const d = new Date(iso + "T12:00:00Z");
+  return isNaN(d) ? iso : DIAS_C[d.getUTCDay()] + " " + d.getUTCDate() + " " + MESES_C[d.getUTCMonth()] + " " + d.getUTCFullYear();
+}
+function rangoAgenda(i) {
+  if (!i.fin || i.fin === i.inicio) return fechaBonita(i.inicio);
+  const dias = Math.round((new Date(i.fin + "T12:00:00Z") - new Date(i.inicio + "T12:00:00Z")) / 864e5) + 1;
+  return fechaBonita(i.inicio) + " al " + fechaBonita(i.fin) + " (" + dias + " días)";
+}
+function correoAgenda(i, enlace) {
+  const cuando = rangoAgenda(i) + (i.hora ? " · " + i.hora + " h" : "");
+  const asunto = "📅 Obra agendada: " + i.titulo + " · " + rangoAgenda(i);
+  const texto = ["Hola " + i.nombre + ",", "", "Te compartimos la obra agendada con ROMSA:", "",
+    "Obra: " + i.titulo, "Fecha: " + cuando, i.direccion ? "Dirección: " + i.direccion : "", i.notas ? "Notas: " + i.notas : "", "",
+    "Confirma tu asistencia aquí: " + enlace].filter((x, k, a) => x || a[k - 1]).join("\n");
+  const fila = (t, v) => v ? '<tr><td style="padding:6px 12px 6px 0;color:#5B6672;white-space:nowrap;vertical-align:top;">' + t + '</td><td style="padding:6px 0;font-weight:bold;color:#0B1F3A;">' + escHtml(v) + "</td></tr>" : "";
+  const html = '<div style="font-family:Arial,sans-serif;font-size:15px;color:#1B2430;max-width:560px;">'
+    + '<div style="background:#0B1F3A;color:#fff;padding:16px 18px;border-radius:12px 12px 0 0;"><b style="font-size:17px;">Agenda de obras · ROMSA</b></div>'
+    + '<div style="border:1px solid #E3E8EF;border-top:0;padding:18px;border-radius:0 0 12px 12px;">'
+    + '<p style="margin:0 0 12px;">Hola <b>' + escHtml(i.nombre) + "</b>, te compartimos la obra agendada:</p>"
+    + '<table style="border-collapse:collapse;margin:0 0 16px;">' + fila("Obra", i.titulo) + fila("Fecha", cuando) + fila("Dirección", i.direccion) + fila("Notas", i.notas) + "</table>"
+    + '<a href="' + enlace + '" style="display:inline-block;background:#1DA851;color:#fff;text-decoration:none;font-weight:bold;padding:13px 20px;border-radius:10px;">Confirmar asistencia</a>'
+    + '<p style="margin:14px 0 0;font-size:12.5px;color:#5B6672;">Si no puedes asistir, ábrelo también y elige "No puedo".</p>'
+    + "</div></div>";
+  return { asunto, texto, html };
+}
+async function enviarCorreoA(para, asunto, texto, html, archivo) {
+  const usuario = secreto(AVISO_CORREO_USUARIO);
+  if (process.env.AVISO_PRUEBA_DIR) {
+    require("fs").writeFileSync(require("path").join(process.env.AVISO_PRUEBA_DIR, "correo-" + archivo + ".json"), JSON.stringify({ de: usuario, para, asunto, texto, html }));
+    return;
+  }
+  const t = correoTransporte();
+  if (!t || !usuario) throw new Error("El correo de avisos no está configurado");
+  await t.sendMail({ from: '"ROMSA · Agenda de obras" <' + usuario + ">", to: para.join(", "), subject: asunto, text: texto, html });
+}
+async function agendaInvitar(request) {
+  if (!(await puedeAgenda(request.auth))) throw new HttpsError("permission-denied", "Sin permiso para enviar invitaciones.");
+  const d = request.data || {};
+  const codigos = (Array.isArray(d.codigos) ? d.codigos : []).filter((c) => typeof c === "string" && /^[A-Z0-9]{8,20}$/.test(c)).slice(0, 30);
+  if (!codigos.length) throw new HttpsError("invalid-argument", "Sin invitaciones.");
+  const resultados = [];
+  for (const codigo of codigos) {
+    const ref = db().collection("agenda_invitaciones").doc(codigo);
+    const inv = await ref.get();
+    if (!inv.exists) { resultados.push({ codigo, ok: false, error: "La invitación no existe" }); continue; }
+    const i = inv.data();
+    const obra = await db().collection("obras_agenda").doc(String(i.obraId || "-")).get();
+    const p = obra.exists ? (obra.data().invitados || []).find((x) => x && x.codigo === codigo) : null;
+    const correo = p && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(p.correo || "").trim()) ? String(p.correo).trim() : "";
+    if (!correo) { resultados.push({ codigo, ok: false, error: "Sin correo" }); continue; }
+    const { asunto, texto, html } = correoAgenda(i, "https://romsaindustrial-obras.com/a/#" + codigo);
+    try {
+      await enviarCorreoA([correo], asunto, texto, html, "agenda-" + codigo);
+      await ref.set({ correoEnviado: Date.now() }, { merge: true });
+      resultados.push({ codigo, ok: true });
+    } catch (e) {
+      logger.warn("[Agenda] Correo:", e.message);
+      resultados.push({ codigo, ok: false, error: e.message });
+    }
+  }
+  return { ok: true, resultados };
 }
 
 // Para la prueba (mismo cálculo sin escribir)
