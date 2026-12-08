@@ -190,10 +190,10 @@ const COTS = [
     const rosaL = await leer(a, 'home_leads', ids[0]);
     ok(rosaL.ultimoMensaje && rosaL.ultimoMensaje.plantilla === 'Seguimiento de cotización' && (rosaL.mensajes || []).length === 1 && /💬 WhatsApp: «Seguimiento de cotización»/.test(rosaL.notas) && rosaL.proximoSeguimiento === iso(3), 'Queda anotado en el lead (nota, último mensaje) y su seguimiento pasa a dentro de 3 días');
     await a.click('#lh-campania .lh-camp-botones button:has-text("Omitir")'); await a.waitForTimeout(200);
-    // Promoción: solo a quien aceptó promociones; lo de [corchetes] se completa antes
+    // Promoción: va a todos (aunque no hayan marcado la casilla), menos a quien pidió BAJA; lo de [corchetes] se completa antes
     await a.click('[data-lh-tpl="promo"]'); await a.waitForTimeout(200);
     const pr = await a.evaluate(() => ({ tit: document.querySelector('#lh-campania .lh-hoja-tit').textContent, al: document.getElementById('lh-campania').innerText }));
-    ok(/Enviar plantilla$/.test(pr.tit.trim()) && /1 sin permiso de promociones/.test(pr.al) && /Completa antes de enviar: \[PROMOCIÓN\]/.test(pr.al) && /responde BAJA/.test(await a.inputValue('#lh-camp-texto')), 'Promoción: solo Rosa (Beto no aceptó), pide completar [PROMOCIÓN] y trae "responde BAJA"');
+    ok(/Enviar plantilla a 2 leads/.test(pr.tit) && !/no recibir promociones/.test(pr.al) && /Completa antes de enviar: \[PROMOCIÓN\]/.test(pr.al) && /responde BAJA/.test(await a.inputValue('#lh-camp-texto')), 'Promoción: va a Rosa y a Beto (aunque Beto no marcó la casilla), pide completar [PROMOCIÓN] y trae "responde BAJA"');
     WA.length = 0; await a.click('#lh-camp-enviar'); await a.waitForTimeout(400);
     ok(!WA.length, 'Con [PROMOCIÓN] sin completar no abre WhatsApp');
     await a.fill('#lh-camp-texto', (await a.inputValue('#lh-camp-texto')).replace('[PROMOCIÓN]', '10% de descuento'));
@@ -201,6 +201,14 @@ const COTS = [
     await a.waitForTimeout(600);
     ok(/10% de descuento/.test(decodeURIComponent(((pop2 && pop2.url()) || WA[0] || '')) ), 'Ya completada, se envía con el texto editado');
     if (pop2) await pop2.close();
+    // Beto responde "BAJA": se marca desde el envío y ya no le llegan promociones
+    ok(/Beto Dos/.test(await a.textContent('.lh-camp-quien')), 'Sigue Beto en la promoción');
+    await a.click('#lh-campania button:has-text("🚫 BAJA")'); await a.waitForTimeout(800);
+    const bj = await a.evaluate(() => ({ tit: document.querySelector('#lh-campania .lh-hoja-tit').textContent, al: document.getElementById('lh-campania').innerText }));
+    const betoL = await leer(a, 'home_leads', ids[1]);
+    ok(/Enviar plantilla$/.test(bj.tit.trim()) && /1 pidió no recibir promociones/.test(bj.al) && betoL.promocionesBaja === true && betoL.promociones === false && /Pidió no recibir promociones/.test(betoL.notas || ''), 'Botón 🚫 BAJA: Beto queda marcado en su lead (y nota) y sale de la promoción');
+    await a.click('[data-lh-tpl="' + await a.evaluate(() => _lhPlantillas.find(p => p.tipo === 'seguimiento').id) + '"]'); await a.waitForTimeout(200);
+    ok(/Enviar plantilla a 2 leads/.test(await a.textContent('#lh-campania .lh-hoja-tit')), 'La BAJA solo aplica a promociones: los seguimientos sí le llegan');
     // Editor de plantillas
     await a.click('text=✏️ Editar o crear plantillas'); await a.waitForSelector('#lh-plantillas');
     ok((await a.$$('.lh-tpl-item')).length === 7, 'Vienen 7 plantillas sugeridas');
@@ -227,7 +235,12 @@ const COTS = [
     await a.evaluate(id => lhAbrirDetalle(id), ids[1]); await a.waitForTimeout(300);
     await a.click('#lh-d-plantilla'); await a.waitForSelector('#lh-campania');
     ok(/Beto Dos/.test(await a.textContent('.lh-camp-quien')) && !/de 2/.test(await a.textContent('#lh-campania .lh-hoja-tit')) && (await a.$$('.lh-camp-tpls .lh-pill')).length === 8, 'Desde el detalle: "💬 Plantilla" para ese lead, con la plantilla nueva en la lista');
+    ok(await a.isChecked('#lh-d-baja') && !(await a.isChecked('#lh-d-promos')), 'En el detalle de Beto aparece marcado "🚫 Pidió no recibir promociones (BAJA)"');
     await a.evaluate(() => { lhCerrarCampania(); document.getElementById('lh-detalle')?.remove(); lhRender(); }); await a.waitForTimeout(300);
+    await a.evaluate(() => lhSetFiltro('promos', ['baja'])); await a.waitForTimeout(200);
+    const fb = await a.evaluate(() => Array.from(document.querySelectorAll('.lh-tabla tbody tr')).map(tr => tr.innerText));
+    ok(fb.length === 1 && /Beto Dos/.test(fb[0]) && /🚫 Baja/.test(fb[0]), 'Filtro "🚫 Pidió no recibir": solo Beto, con la marca en la tabla');
+    await a.evaluate(() => lhLimpiarFiltros()); await a.waitForTimeout(200);
     const filaR = await a.evaluate(id => (document.querySelector('.lh-tabla tr[data-lh-id="' + id + '"]') || {}).innerText || '', ids[0]);
     ok(/💬/.test(filaR), 'La tabla marca "💬 fecha" del último mensaje enviado');
 
