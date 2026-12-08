@@ -282,8 +282,23 @@ const COTS = [
     ok(/^https:\/\/web\.whatsapp\.com\/send\?phone=526861000009&text=/.test((pop3 && pop3.url()) || WA[WA.length - 1] || ''), 'Y se abre el chat de Irma con el texto');
     // Elegir la app de WhatsApp (se recuerda) y "Copiar texto"
     await a.evaluate(id => lhAbrirCampania([id]), irmaId); await a.waitForSelector('#lh-camp-texto');
-    await a.check('input[name="lh-wa-dest"][value="app"]'); await a.waitForTimeout(200);
-    ok(/emojis como/.test(await a.textContent('#lh-campania')) && await a.evaluate(() => _waUrl('526861000009', 'Hola 👋').startsWith('https://wa.me/526861000009?text=Hola%20%F0%9F%91%8B')), '"App de WhatsApp": usa wa.me y avisa lo de los emojis en Windows');
+    await a.check('input[name="lh-wa-dest"][value="app"]'); await a.waitForTimeout(600);
+    ok(/el mensaje se copia y lo pegas con Ctrl \+ V/.test(await a.textContent('#lh-campania')) && await a.evaluate(() => _waUrl('526861000009', '') === 'https://wa.me/526861000009'), '"App de WhatsApp": avisa que el mensaje se copia y se pega');
+    WA.length = 0;
+    const [pop4] = await Promise.all([a.waitForEvent('popup', { timeout: 8000 }).catch(() => null), a.click('#lh-camp-enviar')]);
+    await a.waitForTimeout(800);
+    const urlApp = (pop4 && pop4.url()) || WA[WA.length - 1] || '';
+    const txtApp = await a.evaluate(async () => { try{ return await navigator.clipboard.readText(); }catch(e){ return 'error ' + e.message; } });
+    ok(urlApp === 'https://wa.me/526861000009' && /^Hola Irma/.test(txtApp) && txtApp.includes('📄 Cotización HOME-20261206-017') && txtApp.includes('👋'), 'Con la app: abre el chat SIN texto en el enlace (ahí se dañan los emojis) y deja el mensaje copiado con sus emojis ' + urlApp);
+    const paso = await a.evaluate(() => ({ vis: !!document.querySelector('.lh-camp-paso'), txt: (document.querySelector('.lh-camp-paso') || {}).innerText || '', quien: document.querySelector('.lh-camp-quien').innerText }));
+    ok(paso.vis && /pega con Ctrl \+ V/.test(paso.txt) && /Copiar flyer/.test(paso.txt) && /Irma/.test(paso.quien), 'Se queda en Irma con los pasos: 1) pega el mensaje, 2) "📋 Copiar flyer"');
+    await a.screenshot({ path: path.join(OUT, 'leads-8-app-pasos.png') });
+    await a.click('#lh-camp-paso2'); await a.waitForTimeout(600);
+    const clipApp = await a.evaluate(async () => { try{ const it = await navigator.clipboard.read(); const b = await it[0].getType('image/png'); const bm = await createImageBitmap(b); return { w: bm.width, h: bm.height }; }catch(e){ return 'error: ' + e.message; } });
+    ok(clipApp && clipApp.w === 960 && /Imagen copiada/.test(await a.textContent('#lh-camp-paso2')), 'Paso 2: copia el flyer para pegarlo después del mensaje ' + JSON.stringify(clipApp));
+    await a.click('.lh-camp-paso button:has-text("Listo")'); await a.waitForTimeout(300);
+    ok(!(await a.$('.lh-camp-paso')), '"Listo" cierra los pasos');
+    if (pop4) await pop4.close();
     await a.check('input[name="lh-wa-dest"][value="web"]'); await a.waitForTimeout(200);
     ok(await a.evaluate(() => localStorage.getItem('romsa_wa_destino')) === 'web', 'La elección se recuerda en este equipo');
     await a.click('#lh-campania button:has-text("Copiar texto")'); await a.waitForTimeout(300);
