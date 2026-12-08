@@ -18,7 +18,7 @@ async function contexto(b, movil){
     if (m) return r.fulfill({ path: path.join(SDK, m[1]), contentType: 'application/javascript' });
     const lib = Object.keys(LIBS).find(k => u.includes('cdnjs.cloudflare.com') && u.endsWith(k));
     if (lib) return r.fulfill({ path: path.join(process.env.REGR_DIR || __dirname, LIBS[lib]), contentType: 'application/javascript' });
-    if (u.startsWith('https://wa.me/')) { WA.push(u); return r.fulfill({ body: '<html><body>WhatsApp</body></html>', contentType: 'text/html' }); }
+    if (u.startsWith('https://wa.me/') || u.startsWith('https://web.whatsapp.com/')) { WA.push(u); return r.fulfill({ body: '<html><body>WhatsApp</body></html>', contentType: 'text/html' }); }
     if (/^(file|data|blob):/.test(u) || /^http:\/\/(127\.0\.0\.1|localhost):(9099|8085|9199|8765|5001)\//.test(u)) return r.continue(); return r.abort(); });
   await ctx.addInitScript(() => {
     let real; Object.defineProperty(window, 'firebase', { configurable: true, get(){ return real; }, set(v){ real = v; const init = v.initializeApp.bind(v);
@@ -138,7 +138,7 @@ const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
     const [popup] = await Promise.all([a.waitForEvent('popup', { timeout: 8000 }).catch(() => null), a.click('[data-ag-wa="' + c2 + '"]')]);
     await a.waitForTimeout(800);
     const waTxt = decodeURIComponent(((popup && popup.url()) || WA[0] || '').split('text=')[1] || '');
-    ok(/^https:\/\/wa\.me\/526861112222\?text=/.test((popup && popup.url()) || WA[0] || '') && /Hola Socia/.test(waTxt) && /obra agendada con HOME by ROMSA/.test(waTxt) && waTxt.includes('/a/#' + c2) && /08:30/.test(waTxt), '"💬 WhatsApp" abre el chat con Laura y el mensaje con la obra y su enlace');
+    ok(/^https:\/\/web\.whatsapp\.com\/send\?phone=526861112222&text=/.test((popup && popup.url()) || WA[0] || '') && /Hola Socia/.test(waTxt) && /obra agendada con HOME by ROMSA/.test(waTxt) && waTxt.includes('/a/#' + c2) && /08:30/.test(waTxt), '"💬 WhatsApp" abre el chat con Laura y el mensaje con la obra y su enlace');
     if (popup) await popup.close();
     ok((await leer(a, 'agenda_invitaciones', c2)).waEnviado > 0, 'Queda anotado que se mandó por WhatsApp');
     await a.waitForTimeout(600);

@@ -18,7 +18,7 @@ async function contexto(b, movil){
     if (m) return r.fulfill({ path: path.join(SDK, m[1]), contentType: 'application/javascript' });
     const lib = Object.keys(LIBS).find(k => u.includes('cdnjs.cloudflare.com') && u.endsWith(k));
     if (lib) return r.fulfill({ path: path.join(process.env.REGR_DIR || __dirname, LIBS[lib]), contentType: 'application/javascript' });
-    if (u.startsWith('https://wa.me/')) { WA.push(u); return r.fulfill({ body: '<html><body>WhatsApp</body></html>', contentType: 'text/html' }); }
+    if (u.startsWith('https://wa.me/') || u.startsWith('https://web.whatsapp.com/')) { WA.push(u); return r.fulfill({ body: '<html><body>WhatsApp</body></html>', contentType: 'text/html' }); }
     if (/^(file|data|blob):/.test(u) || /^http:\/\/(127\.0\.0\.1|localhost):(9099|8085|9199|8765|5001)\//.test(u)) return r.continue(); return r.abort(); });
   await ctx.addInitScript(() => {
     let real; Object.defineProperty(window, 'firebase', { configurable: true, get(){ return real; }, set(v){ real = v; const init = v.initializeApp.bind(v);
@@ -184,7 +184,7 @@ const COTS = [
     const [pop1] = await Promise.all([a.waitForEvent('popup', { timeout: 8000 }).catch(() => null), a.click('#lh-camp-enviar')]);
     await a.waitForTimeout(800);
     const u1 = decodeURIComponent(((pop1 && pop1.url()) || WA[0] || '').split('text=')[1] || '');
-    ok(/^https:\/\/wa\.me\/526861000001\?text=/.test((pop1 && pop1.url()) || WA[0] || '') && /Hola Rosa/.test(u1), 'Abre WhatsApp de Rosa con el mensaje');
+    ok(/^https:\/\/web\.whatsapp\.com\/send\?phone=526861000001&text=/.test((pop1 && pop1.url()) || WA[0] || '') && /Hola Rosa/.test(u1) && /%F0%9F%91%8B/.test((pop1 && pop1.url()) || WA[0] || '') && u1.includes('👋'), 'Abre WhatsApp Web (default) con el chat de Rosa y el mensaje; los emojis van bien codificados (👋)');
     if (pop1) await pop1.close();
     ok(/Beto Dos/.test(await a.textContent('.lh-camp-quien')) && /1 de 2 enviados/.test(await a.textContent('.lh-camp-progreso')), 'Pasa sola a la siguiente (Beto) · "1 de 2 enviados"');
     const rosaL = await leer(a, 'home_leads', ids[0]);
@@ -266,7 +266,17 @@ const COTS = [
     await a.waitForTimeout(700);
     const clip = await a.evaluate(async () => { try{ const it = await navigator.clipboard.read(); if(!it.length || it[0].types.indexOf('image/png') < 0) return null; const b = await it[0].getType('image/png'); const bm = await createImageBitmap(b); return { w: bm.width, h: bm.height }; }catch(e){ return 'error: ' + e.message; } });
     ok(clip && clip.w === 960 && clip.h === 1200, 'Al "Abrir WhatsApp" el flyer (reducido a 1200 px) queda copiado (PNG) para pegar con Ctrl + V ' + JSON.stringify(clip));
-    ok(/^https:\/\/wa\.me\/526861000009\?text=/.test((pop3 && pop3.url()) || WA[WA.length - 1] || ''), 'Y se abre el chat de Irma con el texto');
+    ok(/^https:\/\/web\.whatsapp\.com\/send\?phone=526861000009&text=/.test((pop3 && pop3.url()) || WA[WA.length - 1] || ''), 'Y se abre el chat de Irma con el texto');
+    // Elegir la app de WhatsApp (se recuerda) y "Copiar texto"
+    await a.evaluate(id => lhAbrirCampania([id]), irmaId); await a.waitForSelector('#lh-camp-texto');
+    await a.check('input[name="lh-wa-dest"][value="app"]'); await a.waitForTimeout(200);
+    ok(/emojis como/.test(await a.textContent('#lh-campania')) && await a.evaluate(() => _waUrl('526861000009', 'Hola 👋').startsWith('https://wa.me/526861000009?text=Hola%20%F0%9F%91%8B')), '"App de WhatsApp": usa wa.me y avisa lo de los emojis en Windows');
+    await a.check('input[name="lh-wa-dest"][value="web"]'); await a.waitForTimeout(200);
+    ok(await a.evaluate(() => localStorage.getItem('romsa_wa_destino')) === 'web', 'La elección se recuerda en este equipo');
+    await a.click('#lh-campania button:has-text("Copiar texto")'); await a.waitForTimeout(300);
+    const txtClip = await a.evaluate(async () => { try{ return await navigator.clipboard.readText(); }catch(e){ return 'error ' + e.message; } });
+    ok(/^Hola Irma/.test(txtClip) && txtClip.includes('📄 Cotización HOME-20261206-017'), '"📋 Copiar texto" copia el mensaje con sus emojis');
+    await a.evaluate(() => lhCerrarCampania());
     if (pop3) await pop3.close();
     await a.evaluate(id => lhAbrirCampania([id]), irmaId); await a.waitForSelector('#lh-camp-adj [data-lh-adj="hoja"] button', { timeout: 15000 }).catch(() => {});
     await a.click('#lh-camp-adj [data-lh-adj="hoja"] button'); await a.waitForTimeout(600);
