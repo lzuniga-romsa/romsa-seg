@@ -61,6 +61,28 @@ con los próximos 7 días, debajo de Dashboard General) y en su propia pantalla.
 - **Si quitas a una persona o eliminas la obra**, su enlace dice "Este enlace ya no
   está disponible".
 
+## Equipo ROMSA y recordatorios
+
+- Botones **+ Luis Fernando** y **+ Sergio**: agregan a la persona con nombre, correo y
+  celular en un click. Los datos están en `AG_EQUIPO` (index.html) y en
+  `AGENDA_EQUIPO` (functions/cotizador.js); si cambian, hay que cambiarlos en los
+  dos.
+- **Al guardar** les llega el correo de la invitación. A Luis Fernando también le llega
+  un WhatsApp con el evento.
+  - El WhatsApp sale por CallMeBot y solo llega al número dueño de la llave
+    `CALLMEBOT_APIKEY` (686 351 3988).
+  - Sergio recibe solo correo.
+- **Recordatorios** (función programada `agendaRecordatorios`, cada 15 minutos, hora de
+  Mexicali). Solo los reciben Luis Fernando y Sergio, si están en el evento:
+  - Cita y visita técnica: 2 horas antes. Por eso la hora es obligatoria en citas y
+    visitas.
+  - Obra: un día antes, a las 8:00 a. m.
+  - Llegan por correo a los dos y por WhatsApp a Luis Fernando.
+  - Se guarda en `obras_agenda/{id}.recordatorio` (`clave` = tipo|fecha|hora). Si se
+    cambia la fecha o la hora, vuelve a recordar.
+  - Si el evento se agendó o se cambió de fecha (`fechaEn`) después de la hora del
+    recordatorio, no se manda: ya llegó el aviso al guardar.
+
 ## Reglas (`firestore.rules`)
 
 - `agenda_invitaciones`:
@@ -73,7 +95,9 @@ con los próximos 7 días, debajo de Dashboard General) y en su propia pantalla.
 ## Despliegue
 
 1. Reglas: `firebase deploy --only firestore:rules`.
-2. Función: `firebase deploy --only functions:cotizadorHomeCrear`.
+2. Funciones: `firebase deploy --only functions:cotizadorHomeCrear,functions:agendaRecordatorios`.
+   La primera vez, Firebase puede pedir activar Cloud Scheduler (la función
+   programada).
 3. Publicar la página (merge y fast-forward de la rama de GitHub Pages).
 
 ## Prueba

@@ -191,14 +191,29 @@ const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
     await a.evaluate(() => agCerrarEditor()); await a.evaluate(d => agNueva(d), iso(2)); await a.waitForSelector('#ag-editor');
     await a.click('[data-ag-grupo="tipo"] [data-valor="visita"]');
     ok(/Visita técnica/.test(await a.textContent('#ag-titulo-lbl')), 'Tipo "Visita técnica": cambia el nombre del campo');
-    await a.fill('#ag-titulo', 'Levantamiento planta Kenworth'); await a.fill('#ag-hora', '10:00');
+    await a.fill('#ag-titulo', 'Levantamiento planta Kenworth');
     await a.click('text=+ Agregar persona'); await a.fill('#ag-invitados .ag-inv:nth-child(1) .ag-i-nombre', 'Ing. Pérez'); await a.fill('#ag-invitados .ag-inv:nth-child(1) .ag-i-correo', 'perez@ejemplo.com');
+    await a.click('#ag-guardar'); await a.waitForTimeout(400);
+    ok(/Pon la hora de la visita técnica/.test(await a.textContent('#ag-error')) && (await a.textContent('#ag-hora-opc')) === '*', 'Visita técnica sin hora: no deja guardar (la hora es obligatoria en citas y visitas)');
+    await a.fill('#ag-hora', '10:00');
+    // Equipo con un click
+    ok(/\+ Luis Fernando/.test(await a.textContent('#ag-equipo')) && /\+ Sergio/.test(await a.textContent('#ag-equipo')), 'Botones "+ Luis Fernando" y "+ Sergio"');
+    await a.click('#ag-equipo button:has-text("Luis Fernando")'); await a.click('#ag-equipo button:has-text("Sergio")'); await a.waitForTimeout(200);
+    const eq = await a.evaluate(() => ({ filas: Array.from(document.querySelectorAll('#ag-invitados .ag-inv')).map(r => [r.querySelector('.ag-i-nombre').value, r.querySelector('.ag-i-correo').value, r.querySelector('.ag-i-tel').value]), btns: Array.from(document.querySelectorAll('#ag-equipo button')).map(b => b.textContent + (b.disabled ? '#' : '')) }));
+    ok(JSON.stringify(eq.filas.slice(1)) === JSON.stringify([['Luis Fernando Zúñiga', 'lzuniga@romsaindustrial.com', '6863513988'], ['Sergio Andre Román', 'sroman@romsaindustrial.com', '6861383117']]) && eq.filas[0][0] === 'Ing. Pérez' && eq.btns.join() === '✓ Luis Fernando#,✓ Sergio#', 'Con un click se agregan con nombre, correo y celular; el botón queda "✓" ' + JSON.stringify(eq.btns));
+    await a.screenshot({ path: path.join(OUT, 'agenda-6-equipo.png') });
     await a.click('#ag-guardar'); await a.waitForTimeout(1500);
     const vis2 = await a.evaluate(async () => (await db.collection('obras_agenda').where('tipo', '==', 'visita').get()).docs.map(d => d.data())[0]);
     ok(vis2 && vis2.marca === 'industrial' && vis2.inicio === vis2.fin, 'Se guarda la visita técnica de ROMSA Industrial (1 día)');
     { const f = path.join(process.env.AVISO_PRUEBA_DIR, 'correo-agenda-' + vis2.invitados[0].codigo + '.json'); for (let i = 0; i < 40 && !fs.existsSync(f); i++) await a.waitForTimeout(250);
       const co = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null;
       ok(co && /^📅 Visita técnica agendada: Levantamiento planta Kenworth/.test(co.asunto) && /ROMSA Industrial/.test(co.html), 'Correo: "Visita técnica agendada" de ROMSA Industrial'); }
+    { const [cL, cS] = [vis2.invitados[1].codigo, vis2.invitados[2].codigo], dir = process.env.AVISO_PRUEBA_DIR;
+      for (let i = 0; i < 40 && !(fs.existsSync(path.join(dir, 'correo-agenda-' + cS + '.json')) && fs.existsSync(path.join(dir, 'whatsapp-agenda-' + cL + '.json'))); i++) await a.waitForTimeout(250);
+      const waL = fs.existsSync(path.join(dir, 'whatsapp-agenda-' + cL + '.json')) ? JSON.parse(fs.readFileSync(path.join(dir, 'whatsapp-agenda-' + cL + '.json'), 'utf8')) : null;
+      const coS = fs.existsSync(path.join(dir, 'correo-agenda-' + cS + '.json')) ? JSON.parse(fs.readFileSync(path.join(dir, 'correo-agenda-' + cS + '.json'), 'utf8')) : null;
+      ok(waL && waL.wa === '6863513988' && /Visita técnica agendada/.test(waL.texto) && /Levantamiento planta Kenworth/.test(waL.texto) && /10:00 h/.test(waL.texto), 'Al guardar: a Luis Fernando le llega WhatsApp con el evento ' + JSON.stringify(waL && waL.texto.slice(0, 80)));
+      ok(coS && coS.para.join() === 'sroman@romsaindustrial.com' && !fs.existsSync(path.join(dir, 'whatsapp-agenda-' + cS + '.json')), 'A Sergio le llega el correo (sin WhatsApp)'); }
     await a.evaluate(() => agCerrarEditor());
     await a.evaluate(d => { _agDiaSel = d; const f = new Date(d + 'T12:00:00'); _agMes = { anio: f.getFullYear(), mes: f.getMonth() }; agRender(); }, iso(2));
     const dia2 = await a.evaluate(() => Array.from(document.querySelectorAll('#ag-panel .ag-ev')).map(e => e.innerText).join(' | '));
@@ -225,6 +240,39 @@ const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.
     const fn = await p.evaluate(async c => { await new Promise(r => { const s = document.createElement('script'); s.src = 'https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js'; s.onload = r; document.head.appendChild(s); });
       try{ firebase.app().functions('us-central1').useEmulator('127.0.0.1', 5001); await firebase.app().functions('us-central1').httpsCallable('cotizadorHomeCrear')({ accion: 'agendaInvitar', codigos: [c] }); return 'ok'; }catch(e){ return e.code; } }, c1);
     ok(/permission-denied/.test(fn), 'Sin sesión, la función no manda invitaciones (' + fn + ')');
+
+    // Recordatorios (función programada; aquí se llama con una hora simulada)
+    { process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT || 'romsa-industrial';
+      const secr = {}; try { fs.readFileSync(path.join(RAIZ, 'functions', '.secret.local'), 'utf8').split('\n').forEach(l => { const k = l.indexOf('='); if (k > 0) secr[l.slice(0, k).trim()] = l.slice(k + 1).trim(); }); } catch (e) {}
+      Object.keys(secr).forEach(k => { if (!process.env[k]) process.env[k] = secr[k]; });
+      const fx = require(path.join(RAIZ, 'functions', 'cotizador.js'))._interno;
+      const dir = process.env.AVISO_PRUEBA_DIR, viejo = new Date(Date.now() - 2 * 864e5).toISOString();
+      const LUIS = { id: 'l', nombre: 'Luis Fernando Zúñiga', correo: 'lzuniga@romsaindustrial.com', tel: '6863513988', codigo: 'RLUIS0001' };
+      const SERGIO = { id: 's', nombre: 'Sergio Andre Román', correo: 'sroman@romsaindustrial.com', tel: '6861383117', codigo: 'RSERG0001' };
+      await a.evaluate(async ({ d1, d2, LUIS, SERGIO, viejo, tarde }) => {
+        const r = db.collection('obras_agenda');
+        await r.doc('recA').set({ id: 'recA', tipo: 'visita', marca: 'home', titulo: 'Visita Recordatorio A', inicio: d1, fin: d1, hora: '10:00', direccion: 'Calle 1', invitados: [LUIS, SERGIO], creadoEn: viejo });
+        await r.doc('recB').set({ id: 'recB', tipo: 'obra', marca: 'industrial', titulo: 'Obra Recordatorio B', inicio: d2, fin: d2, hora: '', invitados: [SERGIO], creadoEn: viejo });
+        await r.doc('recC').set({ id: 'recC', tipo: 'cita', marca: 'home', titulo: 'Cita Recordatorio C', inicio: d1, fin: d1, hora: '09:00', invitados: [LUIS], creadoEn: tarde });
+        await r.doc('recD').set({ id: 'recD', tipo: 'cita', marca: 'home', titulo: 'Cita sin equipo D', inicio: d1, fin: d1, hora: '09:30', invitados: [{ id: 'x', nombre: 'Cliente', correo: 'c@ejemplo.com', tel: '', codigo: 'RCLI00001' }], creadoEn: viejo });
+      }, { d1: iso(1), d2: iso(2), LUIS, SERGIO, viejo, tarde: new Date(fx.msZona(iso(1), '08:30')).toISOString() });
+      const leerF = (f) => fs.existsSync(path.join(dir, f)) ? JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')) : null;
+      ['recA', 'recB', 'recC', 'recD'].forEach(id => ['correo-', 'whatsapp-'].forEach(t => { try { fs.unlinkSync(path.join(dir, t + 'recordatorio-' + id + '.json')); } catch (e) {} }));
+      const r0 = await fx.revisarRecordatorios(fx.msZona(iso(1), '07:50'));
+      ok(!r0.includes('recA') && !r0.includes('recB'), 'Antes de la hora no se manda nada (07:50) ' + JSON.stringify(r0));
+      const r1 = await fx.revisarRecordatorios(fx.msZona(iso(1), '08:05'));
+      const coA = leerF('correo-recordatorio-recA.json'), waA = leerF('whatsapp-recordatorio-recA.json'), coB = leerF('correo-recordatorio-recB.json');
+      ok(r1.includes('recA') && coA && coA.para.join() === 'lzuniga@romsaindustrial.com,sroman@romsaindustrial.com' && /Visita técnica a las 10:00 h/.test(coA.asunto) && waA && waA.wa === '6863513988' && /en 2 horas/.test(waA.texto), 'Visita 10:00: a las 8:05 (2 h antes) llega correo a los dos y WhatsApp a Luis ' + JSON.stringify(coA && coA.asunto));
+      ok(r1.includes('recB') && coB && coB.para.join() === 'sroman@romsaindustrial.com' && /^🔔 Mañana: obra/.test(coB.asunto) && !leerF('whatsapp-recordatorio-recB.json'), 'Obra de mañana: a las 8:05 del día anterior llega el correo (Sergio, sin WhatsApp)');
+      ok(!r1.includes('recC') && !leerF('correo-recordatorio-recC.json'), 'Cita agendada después de la hora de su recordatorio: no se repite el aviso');
+      ok(!r1.includes('recD') && !leerF('correo-recordatorio-recD.json'), 'Sin Luis ni Sergio en el evento: no hay recordatorio');
+      const r2 = await fx.revisarRecordatorios(fx.msZona(iso(1), '08:20'));
+      ok(!r2.includes('recA') && !r2.includes('recB'), 'No se repite en la siguiente revisión');
+      await a.evaluate(async () => { await db.collection('obras_agenda').doc('recA').set({ hora: '11:00' }, { merge: true }); });
+      const r3 = await fx.revisarRecordatorios(fx.msZona(iso(1), '09:05'));
+      ok(r3.includes('recA'), 'Si cambia la hora (11:00), se vuelve a recordar 2 h antes');
+      const r4 = await fx.revisarRecordatorios(fx.msZona(iso(1), '11:05'));
+      ok(!r4.includes('recA'), 'Ya pasada la hora del evento, no se manda'); }
 
     // Celular: la agenda cabe sin desplazamiento lateral
     const ctxM = await contexto(b, true); const m = await pagina(ctxM);

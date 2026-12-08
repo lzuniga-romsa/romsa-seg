@@ -18,6 +18,7 @@
 // el resultado de esta función con el de la Cotización automática.
 // ═══════════════════════════════════════════════════════════════
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { defineSecret } = require("firebase-functions/params");
 const logger = require("firebase-functions/logger");
 const crypto = require("crypto");
@@ -539,25 +540,33 @@ async function enviarAviso({ asunto, texto, html, archivo, conf }) {
   }
 
   // WhatsApp (CallMeBot)
-  const apikey = secreto(CALLMEBOT_APIKEY);
   const wa = String(conf.whatsapp || AVISO_WA_DEFAULT).replace(/\D/g, "").slice(-10);
-  if (apikey && wa.length === 10) {
-    // México: se prueba +52 y, si CallMeBot no lo acepta, +521 (formato anterior de WhatsApp)
-    const url = (pre) => "https://api.callmebot.com/whatsapp.php?phone=%2B" + pre + wa + "&text=" + encodeURIComponent(texto) + "&apikey=" + encodeURIComponent(apikey);
-    const enviar = (pre) => fetch(url(pre), { signal: AbortSignal.timeout(3800) }).then(async (r) => {
-      const cuerpo = (await r.text()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-      return { ok: r.ok && /queued|sent|enviad/i.test(cuerpo), cuerpo: r.status + ": " + cuerpo.slice(0, 120) };
-    });
-    if (process.env.AVISO_PRUEBA_DIR) {
-      tareas.push(Promise.resolve().then(() => { require("fs").writeFileSync(require("path").join(process.env.AVISO_PRUEBA_DIR, "whatsapp-" + archivo + ".json"), JSON.stringify({ wa, texto })); resultado.whatsapp = "ok"; }));
-    } else {
-      tareas.push(enviar("52").then((r) => (r.ok ? r : enviar("521"))).then((r) => { resultado.whatsapp = r.ok ? "ok" : "error " + r.cuerpo; })
-        .catch((e) => { resultado.whatsapp = "error: " + e.message; }));
-    }
-  }
+  if (secreto(CALLMEBOT_APIKEY) && wa.length === 10) tareas.push(enviarWhatsApp(wa, texto, archivo).then((r) => { resultado.whatsapp = r; }));
   await Promise.all(tareas);
   if (Object.values(resultado).some((v) => v !== "ok")) logger.warn("[Aviso] Resultado:", resultado);
   return resultado;
+}
+// WhatsApp por CallMeBot al número dueño de la llave (CALLMEBOT_APIKEY).
+// Regresa "ok" o el error. archivo: nombre para la prueba.
+async function enviarWhatsApp(wa, texto, archivo, espera) {
+  const apikey = secreto(CALLMEBOT_APIKEY);
+  wa = String(wa || "").replace(/\D/g, "").slice(-10);
+  if (!apikey || wa.length !== 10) return "sin configurar";
+  if (process.env.AVISO_PRUEBA_DIR) {
+    require("fs").writeFileSync(require("path").join(process.env.AVISO_PRUEBA_DIR, "whatsapp-" + archivo + ".json"), JSON.stringify({ wa, texto }));
+    return "ok";
+  }
+  // México: se prueba +52 y, si CallMeBot no lo acepta, +521 (formato anterior de WhatsApp)
+  const url = (pre) => "https://api.callmebot.com/whatsapp.php?phone=%2B" + pre + wa + "&text=" + encodeURIComponent(texto) + "&apikey=" + encodeURIComponent(apikey);
+  const enviar = (pre) => fetch(url(pre), { signal: AbortSignal.timeout(espera || 3800) }).then(async (r) => {
+    const cuerpo = (await r.text()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    return { ok: r.ok && /queued|sent|enviad/i.test(cuerpo), cuerpo: r.status + ": " + cuerpo.slice(0, 120) };
+  });
+  try {
+    let r = await enviar("52");
+    if (!r.ok) r = await enviar("521");
+    return r.ok ? "ok" : "error " + r.cuerpo;
+  } catch (e) { return "error: " + e.message; }
 }
 function avisoCorto(titulo, filas, pie) {
   return '<div style="font-family:Arial,sans-serif;font-size:15px;color:#1B2430;max-width:560px;">'
@@ -929,6 +938,25 @@ async function enviarCorreoA(para, asunto, texto, html, archivo, remitente) {
   if (!t || !usuario) throw new Error("El correo de avisos no está configurado");
   await t.sendMail({ from: '"' + (remitente || "ROMSA · Agenda de obras").replace(/"/g, "") + '" <' + usuario + ">", to: para.join(", "), subject: asunto, text: texto, html });
 }
+// Equipo ROMSA: se agregan con un click en la agenda (mismos datos en
+// index.html, AG_EQUIPO). Reciben el aviso al agendar y los recordatorios.
+// wa: recibe WhatsApp por CallMeBot (la llave es la de ese número).
+const AGENDA_EQUIPO = [
+  { nombre: "Luis Fernando Zúñiga", correo: "lzuniga@romsaindustrial.com", tel: "6863513988", wa: true },
+  { nombre: "Sergio Andre Román", correo: "sroman@romsaindustrial.com", tel: "6861383117", wa: false },
+];
+function agendaDelEquipo(p) {
+  const c = String((p && p.correo) || "").trim().toLowerCase();
+  return c ? AGENDA_EQUIPO.find((e) => e.correo === c) || null : null;
+}
+function textoAgendaWa(encabezado, o, enlace) {
+  const [tipo] = AGENDA_TIPOS[o.tipo] || AGENDA_TIPOS.obra;
+  return [encabezado, "",
+    (o.tipo === "visita" ? "📐 " : o.tipo === "cita" ? "🤝 " : "🏗️ ") + tipo + ": " + o.titulo + " (" + (AGENDA_MARCAS[o.marca] || AGENDA_MARCAS.industrial) + ")",
+    "📅 " + rangoAgenda(o) + (o.hora ? " · " + o.hora + " h" : ""),
+    o.direccion ? "📍 " + o.direccion : "", o.cliente ? "👤 " + o.cliente : "", o.notas ? "📝 " + o.notas : "",
+    enlace ? "\n" + enlace : ""].filter(Boolean).join("\n");
+}
 async function agendaInvitar(request) {
   if (!(await puedeAgenda(request.auth))) throw new HttpsError("permission-denied", "Sin permiso para enviar invitaciones.");
   const d = request.data || {};
@@ -945,10 +973,18 @@ async function agendaInvitar(request) {
     const correo = p && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(p.correo || "").trim()) ? String(p.correo).trim() : "";
     if (!correo) { resultados.push({ codigo, ok: false, error: "Sin correo" }); continue; }
     const { asunto, texto, html, remitente } = correoAgenda(i, "https://romsaindustrial-obras.com/a/#" + codigo);
+    // Equipo con WhatsApp: también le llega el aviso por WhatsApp
+    const eq = agendaDelEquipo(p);
+    let wa = "";
+    if (eq && eq.wa) {
+      const o = Object.assign({}, obra.data(), { titulo: i.titulo, inicio: i.inicio, fin: i.fin, hora: i.hora, direccion: i.direccion, notas: i.notas, tipo: i.tipo, marca: i.marca });
+      wa = await enviarWhatsApp(eq.tel, textoAgendaWa("📅 " + (AGENDA_TIPOS[o.tipo] || AGENDA_TIPOS.obra)[1], o, "https://romsaindustrial-obras.com/a/#" + codigo), "agenda-" + codigo);
+      if (wa !== "ok") logger.warn("[Agenda] WhatsApp:", wa);
+    }
     try {
       await enviarCorreoA([correo], asunto, texto, html, "agenda-" + codigo, remitente);
       await ref.set({ correoEnviado: Date.now() }, { merge: true });
-      resultados.push({ codigo, ok: true });
+      resultados.push(Object.assign({ codigo, ok: true }, eq && eq.wa ? { whatsapp: wa } : {}));
     } catch (e) {
       logger.warn("[Agenda] Correo:", e.message);
       resultados.push({ codigo, ok: false, error: e.message });
@@ -957,5 +993,74 @@ async function agendaInvitar(request) {
   return { ok: true, resultados };
 }
 
+// ═══ Recordatorios de la agenda (solo al equipo) ═══
+// Cita y visita técnica: 2 horas antes. Obra: un día antes a las 8:00 am.
+// Hora de Mexicali. Corre cada 15 minutos; cada evento guarda en
+// "recordatorio.clave" la fecha y hora que ya se avisaron (si se cambia la
+// fecha, vuelve a avisar). Si el evento se agendó o se cambió de fecha
+// después de la hora del recordatorio, no se manda: ya les llegó el aviso
+// al agendar.
+function msZona(fecha, hora) {
+  const [y, m, d] = fecha.split("-").map(Number), [h, mi] = (hora || "00:00").split(":").map(Number);
+  const local = Date.UTC(y, m - 1, d, h, mi);
+  const desfase = (t) => {
+    const p = {};
+    new Intl.DateTimeFormat("en-US", { timeZone: ZONA, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+      .formatToParts(new Date(t)).forEach((x) => { p[x.type] = x.value; });
+    return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - t;
+  };
+  let t = local - desfase(local);
+  t = local - desfase(t);
+  return t;
+}
+function momentosRecordatorio(o) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(o.inicio || "")) return null;
+  if (o.tipo === "visita" || o.tipo === "cita") {
+    if (!/^\d{2}:\d{2}$/.test(o.hora || "")) return null;
+    const evento = msZona(o.inicio, o.hora);
+    return { avisar: evento - 2 * 3600e3, evento, cuando: "en 2 horas" };
+  }
+  const evento = msZona(o.inicio, "00:00");
+  const ayer = fechaZona(new Date(evento - 12 * 3600e3));
+  return { avisar: msZona(ayer, "08:00"), evento, cuando: "mañana" };
+}
+async function revisarRecordatorios(ahora) {
+  ahora = ahora || Date.now();
+  const hoy = fechaZona(new Date(ahora)), pasado = fechaZona(new Date(ahora + 2 * 864e5));
+  const snap = await db().collection("obras_agenda").where("inicio", ">=", hoy).where("inicio", "<=", pasado).get();
+  const enviados = [];
+  for (const doc of snap.docs) {
+    const o = doc.data();
+    const equipo = [];
+    (o.invitados || []).forEach((p) => { const e = agendaDelEquipo(p); if (e && equipo.indexOf(e) < 0) equipo.push(e); });
+    if (!equipo.length) continue;
+    const m = momentosRecordatorio(o);
+    if (!m || ahora < m.avisar || ahora >= m.evento) continue;
+    const clave = (o.tipo || "obra") + "|" + o.inicio + "|" + (o.hora || "");
+    if (o.recordatorio && o.recordatorio.clave === clave) continue;
+    const desde = Date.parse(o.fechaEn || o.creadoEn || "") || 0;
+    if (desde > m.avisar) { await doc.ref.set({ recordatorio: { clave, enviadoEn: ahora, omitido: "agendado después de la hora del recordatorio" } }, { merge: true }); continue; }
+    const [tipo] = AGENDA_TIPOS[o.tipo] || AGENDA_TIPOS.obra;
+    const encabezado = o.tipo === "visita" || o.tipo === "cita" ? "🔔 Recordatorio: " + tipo.toLowerCase() + " en 2 horas" : "🔔 Recordatorio: mañana empieza la obra";
+    const texto = textoAgendaWa(encabezado, o, "");
+    const asunto = "🔔 " + (o.tipo === "visita" || o.tipo === "cita" ? tipo + " a las " + o.hora + " h" : "Mañana: obra") + " · " + o.titulo;
+    const html = avisoCorto(encabezado.replace(/^🔔 /, ""), [
+      "<b>" + escHtml(tipo) + ":</b> " + escHtml(o.titulo) + " (" + escHtml(AGENDA_MARCAS[o.marca] || AGENDA_MARCAS.industrial) + ")",
+      "<b>Fecha:</b> " + escHtml(rangoAgenda(o) + (o.hora ? " · " + o.hora + " h" : "")),
+      o.direccion ? "<b>Dirección:</b> " + escHtml(o.direccion) : "", o.cliente ? "<b>Cliente:</b> " + escHtml(o.cliente) : "", o.notas ? "<b>Notas:</b> " + escHtml(o.notas) : "",
+    ].filter(Boolean));
+    const resultado = {};
+    try { await enviarCorreoA(equipo.map((e) => e.correo), asunto, texto, html, "recordatorio-" + doc.id, (AGENDA_MARCAS[o.marca] || AGENDA_MARCAS.industrial) + " · Agenda"); resultado.correo = "ok"; }
+    catch (e) { resultado.correo = "error: " + e.message; }
+    for (const e of equipo.filter((x) => x.wa)) resultado["whatsapp " + e.tel] = await enviarWhatsApp(e.tel, texto, "recordatorio-" + doc.id, 10000);
+    if (Object.values(resultado).some((v) => v !== "ok")) logger.warn("[Agenda] Recordatorio " + doc.id + ":", resultado);
+    await doc.ref.set({ recordatorio: Object.assign({ clave, enviadoEn: ahora, para: equipo.map((e) => e.correo) }, resultado) }, { merge: true });
+    enviados.push(doc.id);
+  }
+  return enviados;
+}
+exports.agendaRecordatorios = onSchedule({ schedule: "every 15 minutes", timeZone: ZONA, region: "us-central1", memory: "256MiB", maxInstances: 1, secrets: [AVISO_CORREO_USUARIO, AVISO_CORREO_CLAVE, CALLMEBOT_APIKEY] },
+  async () => { const r = await revisarRecordatorios(); if (r.length) logger.info("[Agenda] Recordatorios:", r); });
+
 // Para la prueba (mismo cálculo sin escribir)
-exports._interno = { pdfDeJpegs, jpegTam, calcularCotizacion, OPCIONES_WEB, RECETAS_HOME, CONDICIONES_HOME, NOTA_WEB, telefonoMx };
+exports._interno = { revisarRecordatorios, msZona, momentosRecordatorio, pdfDeJpegs, jpegTam, calcularCotizacion, OPCIONES_WEB, RECETAS_HOME, CONDICIONES_HOME, NOTA_WEB, telefonoMx };
