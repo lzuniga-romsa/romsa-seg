@@ -149,6 +149,77 @@ const COTS = [
     const zoe = await a.evaluate(async () => (await db.collection('home_leads').where('nombre', '==', 'Zoe Auto').get()).docs.map(d => d.data()));
     ok(auto1 && auto1.nuevo && auto2 && auto2.vinculado === auto1.nuevo && zoe.length === 1 && zoe[0].cotizacionId === 'cZ2' && zoe[0].totalCot === 11111 && zoe[0].m2 === 25 && zoe[0].direccion === 'Calle Z 10' && (zoe[0].cotizacionesVinculadas || []).length === 2, 'Cotización automática: crea el lead; la segunda del mismo teléfono se vincula (sin duplicar) y queda la más reciente');
 
+    // ═══ Filtros de selección múltiple ═══
+    await a.evaluate(() => { selectModule('leadshome'); lhSetVista('tabla'); }); await a.waitForTimeout(600);
+    await a.click('#lh-f-servicio .lh-multi-btn');
+    ok(await a.isVisible('#lh-f-servicio .lh-multi-pop'), 'Servicio: se abre la lista con casillas');
+    await a.click('#lh-f-servicio input[value="Piso estampado"]'); await a.click('#lh-f-servicio input[value="Grind and Seal / Poliuretano"]'); await a.waitForTimeout(300);
+    const multi = await a.evaluate(() => ({ btn: document.querySelector('#lh-f-servicio .lh-multi-btn').textContent, filas: document.querySelectorAll('.lh-tabla tbody tr').length,
+      esperado: _lhLeads.filter(l => ['Piso estampado', 'Grind and Seal / Poliuretano'].includes(l.servicio)).length, total: _lhLeads.length }));
+    ok(multi.btn === 'Servicios (2)' && multi.filas === multi.esperado && multi.esperado < multi.total && multi.esperado > 1, 'Dos servicios a la vez: "Servicios (2)" y la tabla muestra los de ambos ' + JSON.stringify(multi));
+    await a.click('body', { position: { x: 5, y: 5 } }); await a.waitForTimeout(200);
+    ok(!(await a.isVisible('#lh-f-servicio .lh-multi-pop')), 'Al tocar fuera, la lista se cierra (el filtro se queda)');
+    await a.evaluate(() => { lhSetFiltro('etapa', ['Cotización enviada', 'Ganado']); }); await a.waitForTimeout(200);
+    const et = await a.evaluate(() => ({ filas: document.querySelectorAll('.lh-tabla tbody tr').length, esp: _lhLeads.filter(l => ['Piso estampado', 'Grind and Seal / Poliuretano'].includes(l.servicio) && ['Cotización enviada', 'Ganado'].includes(l.etapa)).length }));
+    ok(et.filas === et.esp && et.esp > 0, 'Se combinan: 2 servicios × 2 etapas (' + et.filas + ')');
+    await a.evaluate(() => lhLimpiarFiltros()); await a.waitForTimeout(200);
+    await a.evaluate(async () => { await db.collection('home_leads').doc(_lhLeads.find(l => l.nombre === 'Rosa Uno').id).update({ promociones: true }); }); await a.waitForTimeout(600);
+    await a.evaluate(() => lhSetFiltro('promos', ['si'])); await a.waitForTimeout(200);
+    ok(await a.evaluate(() => Array.from(document.querySelectorAll('.lh-tabla tbody tr')).every(tr => /✓ Sí/.test(tr.innerText)) && document.querySelectorAll('.lh-tabla tbody tr').length >= 1), 'Filtro "Promociones": solo los que aceptaron');
+    await a.evaluate(() => lhLimpiarFiltros()); await a.waitForTimeout(200);
+    await a.screenshot({ path: path.join(OUT, 'leads-4-filtros.png') });
+
+    // ═══ Plantillas: enviar a varios seleccionados ═══
+    ok(await a.evaluate(() => getComputedStyle(document.getElementById('lh-sel-barra')).display === 'none'), 'Sin selección no se ve la barra de seleccionados');
+    const ids = await a.evaluate(() => [_lhLeads.find(l => l.nombre === 'Rosa Uno').id, _lhLeads.find(l => l.nombre === 'Beto Dos').id, _lhLeads.find(l => l.nombre === 'Carla Tres').id]);
+    for (const id of ids) await a.click('[data-lh-sel="' + id + '"]');
+    ok(/3 leads seleccionados/.test(await a.textContent('#lh-sel-barra')), 'Barra: "3 leads seleccionados · 💬 Enviar plantilla"');
+    await a.click('#lh-sel-barra .lh-btn-pri'); await a.waitForSelector('#lh-campania');
+    const c1 = await a.evaluate(() => ({ tit: document.querySelector('#lh-campania .lh-hoja-tit').textContent, txt: document.getElementById('lh-camp-texto').value, quien: document.querySelector('.lh-camp-quien').innerText, al: document.getElementById('lh-campania').innerText }));
+    ok(/Enviar plantilla a 2 leads/.test(c1.tit) && /1 sin teléfono/.test(c1.al), 'Carla (sin teléfono) queda fuera: "a 2 leads" ' + c1.tit);
+    ok(/^Hola Rosa, soy .* de HOME by ROMSA/.test(c1.txt) && /HOME-20261203-005/.test(c1.txt) && /40 m²/.test(c1.txt) && /Rosa Uno/.test(c1.quien) && /no tiene: Enlace a su cotización/.test(c1.al) && !/Aquí la tienes/.test(c1.txt), 'Plantilla de seguimiento llena con nombre, folio, servicio y m²; sin enlace, quita la línea "Aquí la tienes:" y lo avisa ' + JSON.stringify(c1.txt.slice(0, 120)));
+    await a.screenshot({ path: path.join(OUT, 'leads-5-plantilla.png') });
+    WA.length = 0;
+    const [pop1] = await Promise.all([a.waitForEvent('popup', { timeout: 8000 }).catch(() => null), a.click('#lh-camp-enviar')]);
+    await a.waitForTimeout(800);
+    const u1 = decodeURIComponent(((pop1 && pop1.url()) || WA[0] || '').split('text=')[1] || '');
+    ok(/^https:\/\/wa\.me\/526861000001\?text=/.test((pop1 && pop1.url()) || WA[0] || '') && /Hola Rosa/.test(u1), 'Abre WhatsApp de Rosa con el mensaje');
+    if (pop1) await pop1.close();
+    ok(/Beto Dos/.test(await a.textContent('.lh-camp-quien')) && /1 de 2 enviados/.test(await a.textContent('.lh-camp-progreso')), 'Pasa sola a la siguiente (Beto) · "1 de 2 enviados"');
+    const rosaL = await leer(a, 'home_leads', ids[0]);
+    ok(rosaL.ultimoMensaje && rosaL.ultimoMensaje.plantilla === 'Seguimiento de cotización' && (rosaL.mensajes || []).length === 1 && /💬 WhatsApp: «Seguimiento de cotización»/.test(rosaL.notas) && rosaL.proximoSeguimiento === iso(3), 'Queda anotado en el lead (nota, último mensaje) y su seguimiento pasa a dentro de 3 días');
+    await a.click('#lh-campania .lh-camp-botones button:has-text("Omitir")'); await a.waitForTimeout(200);
+    // Promoción: solo a quien aceptó promociones; lo de [corchetes] se completa antes
+    await a.click('[data-lh-tpl="promo"]'); await a.waitForTimeout(200);
+    const pr = await a.evaluate(() => ({ tit: document.querySelector('#lh-campania .lh-hoja-tit').textContent, al: document.getElementById('lh-campania').innerText }));
+    ok(/Enviar plantilla$/.test(pr.tit.trim()) && /1 sin permiso de promociones/.test(pr.al) && /Completa antes de enviar: \[PROMOCIÓN\]/.test(pr.al) && /responde BAJA/.test(await a.inputValue('#lh-camp-texto')), 'Promoción: solo Rosa (Beto no aceptó), pide completar [PROMOCIÓN] y trae "responde BAJA"');
+    WA.length = 0; await a.click('#lh-camp-enviar'); await a.waitForTimeout(400);
+    ok(!WA.length, 'Con [PROMOCIÓN] sin completar no abre WhatsApp');
+    await a.fill('#lh-camp-texto', (await a.inputValue('#lh-camp-texto')).replace('[PROMOCIÓN]', '10% de descuento'));
+    const [pop2] = await Promise.all([a.waitForEvent('popup', { timeout: 8000 }).catch(() => null), a.click('#lh-camp-enviar')]);
+    await a.waitForTimeout(600);
+    ok(/10% de descuento/.test(decodeURIComponent(((pop2 && pop2.url()) || WA[0] || '')) ), 'Ya completada, se envía con el texto editado');
+    if (pop2) await pop2.close();
+    // Editor de plantillas
+    await a.click('text=✏️ Editar o crear plantillas'); await a.waitForSelector('#lh-plantillas');
+    ok((await a.$$('.lh-tpl-item')).length === 7, 'Vienen 7 plantillas sugeridas');
+    await a.click('text=＋ Nueva plantilla'); await a.fill('#lh-tpl-nombre', 'Aviso de visita'); await a.fill('#lh-tpl-texto', 'Hola ');
+    await a.click('.lh-tpl-var:has-text("Nombre")'); await a.type('#lh-tpl-texto', ', tu folio es '); await a.click('.lh-tpl-var:has-text("Folio")');
+    ok(await a.inputValue('#lh-tpl-texto') === 'Hola {nombre}, tu folio es {folio}' && /^Hola \w+, tu folio es/.test(await a.textContent('#lh-tpl-vista')), 'Variables con un toque y vista previa con un lead real');
+    await a.fill('#lh-tpl-texto', 'Hola {nombre}, a meses sin intereses'); await a.click('#lh-tpl-guardar');
+    ok(/sin intereses/.test(await a.textContent('#lh-tpl-error')), 'No deja guardar "sin intereses"');
+    await a.fill('#lh-tpl-texto', 'Hola {nombre}, tu folio es {folio}'); await a.click('#lh-tpl-guardar'); await a.waitForTimeout(800);
+    const guardadas = await a.evaluate(async () => (await db.collection('crm_config').doc('leads_plantillas').get()).data().plantillas.map(p => p.nombre));
+    ok(guardadas.length === 8 && guardadas.includes('Aviso de visita'), 'Se guarda en el CRM (8 plantillas)');
+    await a.evaluate(() => { lhCerrarPlantillas(); lhCerrarCampania(); lhSelTodos(false); });
+    // Desde el detalle de un lead
+    await a.evaluate(id => lhAbrirDetalle(id), ids[1]); await a.waitForTimeout(300);
+    await a.click('#lh-d-plantilla'); await a.waitForSelector('#lh-campania');
+    ok(/Beto Dos/.test(await a.textContent('.lh-camp-quien')) && !/de 2/.test(await a.textContent('#lh-campania .lh-hoja-tit')) && (await a.$$('.lh-camp-tpls .lh-pill')).length === 8, 'Desde el detalle: "💬 Plantilla" para ese lead, con la plantilla nueva en la lista');
+    await a.evaluate(() => { lhCerrarCampania(); document.getElementById('lh-detalle')?.remove(); lhRender(); }); await a.waitForTimeout(300);
+    const filaR = await a.evaluate(id => (document.querySelector('.lh-tabla tr[data-lh-id="' + id + '"]') || {}).innerText || '', ids[0]);
+    ok(/💬/.test(filaR), 'La tabla marca "💬 fecha" del último mensaje enviado');
+
     ok(!a.errs.filter(e => !/ResizeObserver/.test(e)).length, 'Sin errores de JavaScript ' + a.errs.join(' | ').slice(0, 300));
   } catch (e) { console.error(e); ok(false, 'Excepción: ' + e.message); }
   finally { await b.close(); srv.kill(); }

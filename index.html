@@ -987,6 +987,42 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
 .lh-aviso{background:#F7F3EE;border:1px solid rgba(195,111,74,.45);color:#0B1F3A;font-size:12px;border-radius:9px;padding:9px 11px;margin-top:8px;line-height:1.5;}
 .lh-error{color:#C36F4A;font-size:12px;font-weight:700;min-height:16px;margin-top:8px;}
 .lh-cot-buscar{position:relative;}
+.lh-mini{font-size:11.5px;padding:6px 10px;}
+.lh-multi{position:relative;min-width:0;}
+.lh-multi-btn{text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:28px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24'%3E%3Cpath fill='%230B1F3A' d='M12 15.4 5.6 9 7 7.6l5 5 5-5L18.4 9z'/%3E%3C/svg%3E") no-repeat right 10px center;}
+.lh-multi-on{border-color:#C36F4A;background-color:#FDF4EF;font-weight:700;}
+.lh-multi-pop{position:absolute;left:0;top:calc(100% + 4px);z-index:30;min-width:100%;width:max-content;max-width:300px;background:#fff;border:1px solid rgba(11,31,58,.16);border-radius:12px;box-shadow:0 12px 30px rgba(11,31,58,.18);padding:6px;}
+.lh-multi-op{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;font-size:13px;color:#0B1F3A;cursor:pointer;white-space:nowrap;}
+.lh-multi-op:hover{background:#F7F3EE;}
+.lh-multi-op input{width:16px;height:16px;accent-color:#C36F4A;}
+.lh-multi-pie{display:flex;justify-content:space-between;align-items:center;border-top:1px solid rgba(11,31,58,.08);margin-top:4px;padding:6px 4px 0;}
+.lh-td-sel{width:34px;text-align:center;}
+.lh-td-sel input{width:16px;height:16px;accent-color:#C36F4A;cursor:pointer;}
+.lh-sel-barra{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#0B1F3A;color:#fff;border-radius:12px;padding:10px 14px;margin:0 0 10px;font-size:13px;}
+.lh-sel-barra[hidden]{display:none;}
+.lh-sel-barra .lh-link{color:#F2CBB4;}
+.lh-camp-tpls .lh-pill{font-size:12px;}
+.lh-camp-actual{border:1px solid rgba(11,31,58,.12);border-radius:14px;padding:12px;margin-top:10px;background:#FBFAF8;}
+.lh-camp-quien{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px;color:#0B1F3A;margin-bottom:8px;}
+.lh-camp-n{margin-left:auto;font-size:11.5px;font-weight:700;color:rgba(11,31,58,.55);}
+.lh-camp-texto{font-size:13.5px;line-height:1.45;resize:vertical;}
+.lh-camp-alerta{font-size:12px;line-height:1.45;background:#FEF3C7;color:#92400E;border-radius:9px;padding:7px 10px;margin:8px 0 0;}
+.lh-camp-rojo{background:#FEE4E2;color:#B42318;}
+.lh-camp-botones{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:10px;}
+.lh-camp-wa{background:#1DA851;border:1px solid #1DA851;color:#fff;}
+.lh-camp-progreso{font-size:12.5px;font-weight:700;color:#0B6B33;margin-top:6px;}
+.lh-camp-cola{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;max-height:110px;overflow-y:auto;}
+.lh-camp-item{font-family:var(--font);font-size:11.5px;background:#fff;border:1px solid rgba(11,31,58,.14);border-radius:14px;padding:4px 9px;cursor:pointer;color:#0B1F3A;}
+.lh-camp-item-on{border-color:#0B1F3A;font-weight:800;}
+.lh-tpl-grid{display:grid;grid-template-columns:220px minmax(0,1fr);gap:14px;}
+.lh-tpl-lista{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding-top:12px;}
+.lh-tpl-item{text-align:left;font-family:var(--font);font-size:12.5px;font-weight:600;background:#fff;border:1px solid rgba(11,31,58,.12);border-radius:9px;padding:8px 10px;cursor:pointer;color:#0B1F3A;}
+.lh-tpl-item-on{background:#0B1F3A;color:#fff;border-color:#0B1F3A;}
+.lh-tpl-vars{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:11.5px;color:rgba(11,31,58,.6);margin-top:6px;}
+.lh-tpl-var{font-family:var(--font);font-size:11px;font-weight:700;background:#EEF4FD;color:#1E5BA8;border:1px solid rgba(30,91,168,.25);border-radius:12px;padding:3px 8px;cursor:pointer;}
+.lh-tpl-vista{white-space:pre-wrap;font-size:13px;line-height:1.45;background:#DCF8C6;border-radius:10px 10px 10px 2px;padding:10px 12px;color:#111;max-width:420px;}
+.lh-tpl-pie{display:flex;justify-content:space-between;align-items:center;margin-top:12px;}
+@media (max-width:640px){ .lh-tpl-grid{grid-template-columns:1fr;} .lh-tpl-lista{flex-direction:row;flex-wrap:wrap;} }
 .lh-cot-lista{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;background:#fff;border:1px solid rgba(11,31,58,.16);border-radius:12px;box-shadow:0 12px 30px rgba(11,31,58,.18);max-height:300px;overflow-y:auto;padding:4px;}
 .lh-cot-op{display:block;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:8px 10px;font-family:var(--font);font-size:13px;color:#0B1F3A;cursor:pointer;}
 .lh-cot-op:hover,.lh-cot-op:focus{background:#F7F3EE;}
@@ -4204,13 +4240,15 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
         </div>
         <input id="lh-f-q" class="lh-input" placeholder="Buscar por nombre, teléfono o colonia" oninput="lhLeerFiltros()">
         <button type="button" id="lh-f-sinseg" class="lh-btn lh-btn-sec" onclick="lhToggleSinSeguimiento()">Sin seguimiento</button>
+        <button type="button" id="lh-plantilla" class="lh-btn lh-btn-sec" onclick="lhAbrirCampania()" title="Manda una plantilla de WhatsApp a los leads seleccionados (o a los que ves con los filtros)">💬 Enviar plantilla</button>
         <button type="button" id="lh-exportar" class="lh-btn lh-btn-sec" onclick="lhExportar()" title="Descarga los leads que ves (con los filtros aplicados) para Excel">⬇️ Exportar a Excel</button>
       </div>
       <div class="lh-filtros">
-        <select id="lh-f-canal" class="lh-input" onchange="lhLeerFiltros()"></select>
-        <select id="lh-f-servicio" class="lh-input" onchange="lhLeerFiltros()"></select>
-        <select id="lh-f-etapa" class="lh-input" onchange="lhLeerFiltros()"></select>
-        <select id="lh-f-interes" class="lh-input" onchange="lhLeerFiltros()" title="Qué tan interesado está (según lo que respondió en su cotización)"></select>
+        <div class="lh-multi" id="lh-f-canal"></div>
+        <div class="lh-multi" id="lh-f-servicio"></div>
+        <div class="lh-multi" id="lh-f-etapa"></div>
+        <div class="lh-multi" id="lh-f-interes" title="Qué tan interesado está (según lo que respondió en su cotización)"></div>
+        <div class="lh-multi" id="lh-f-promos"></div>
         <label class="lh-fecha"><span>Contacto desde</span><input id="lh-f-desde" class="lh-input" type="date" onchange="lhLeerFiltros()"></label>
         <label class="lh-fecha"><span>hasta</span><input id="lh-f-hasta" class="lh-input" type="date" onchange="lhLeerFiltros()"></label>
       </div>
@@ -38850,7 +38888,7 @@ let _lhUnsub = null;
 let _lhCargado = false;
 let _lhError = "";
 let _lhVista = (function(){ try { return localStorage.getItem("lh_vista") === "tabla" ? "tabla" : "tablero"; } catch(e){ return "tablero"; } })();
-let _lhFiltros = { q:"", canal:"", servicio:"", etapa:"", interes:"", desde:"", hasta:"", sinSeguimiento:false };
+let _lhFiltros = { q:"", canal:[], servicio:[], etapa:[], interes:[], promos:[], desde:"", hasta:"", sinSeguimiento:false };
 let _lhArrastrando = null;
 
 function _lhRef(){ return (typeof db !== "undefined" && db) ? db.collection("home_leads") : null; }
@@ -38978,14 +39016,7 @@ function leadsInit(){
 }
 
 // ── Filtros y vista ─────────────────────────────────────────────────────
-function _lhPintarControles(){
-  const opc = (arr, ph) => '<option value="">' + ph + '</option>' + arr.map(x => '<option value="' + _lhEsc(x) + '">' + _lhEsc(x) + '</option>').join("");
-  const sc = document.getElementById("lh-f-canal"); if(sc && !sc.options.length) sc.innerHTML = opc(LH_CANALES, "Todos los canales");
-  const ss = document.getElementById("lh-f-servicio"); if(ss && !ss.options.length) ss.innerHTML = opc(LH_SERVICIOS, "Todos los servicios");
-  const se = document.getElementById("lh-f-etapa"); if(se && !se.options.length) se.innerHTML = opc(LH_ETAPAS, "Todas las etapas");
-  const si = document.getElementById("lh-f-interes");
-  if(si && !si.options.length) si.innerHTML = '<option value="">Todo el interés</option>' + Object.keys(LH_INTERES).map(k => '<option value="' + k + '">' + LH_INTERES[k].txt + '</option>').join("");
-}
+function _lhPintarControles(){ _lhPintarMultis(); }
 function lhSetVista(v){
   _lhVista = v === "tabla" ? "tabla" : "tablero";
   try { localStorage.setItem("lh_vista", _lhVista); } catch(e){}
@@ -38994,18 +39025,14 @@ function lhSetVista(v){
 function lhLeerFiltros(){
   const v = id => (document.getElementById(id) || {}).value || "";
   _lhFiltros.q = v("lh-f-q").trim();
-  _lhFiltros.canal = v("lh-f-canal");
-  _lhFiltros.servicio = v("lh-f-servicio");
-  _lhFiltros.etapa = v("lh-f-etapa");
-  _lhFiltros.interes = v("lh-f-interes");
   _lhFiltros.desde = v("lh-f-desde");
   _lhFiltros.hasta = v("lh-f-hasta");
   lhRender();
 }
 function lhToggleSinSeguimiento(){ _lhFiltros.sinSeguimiento = !_lhFiltros.sinSeguimiento; lhRender(); }
 function lhLimpiarFiltros(){
-  _lhFiltros = { q:"", canal:"", servicio:"", etapa:"", interes:"", desde:"", hasta:"", sinSeguimiento:false };
-  ["lh-f-q", "lh-f-canal", "lh-f-servicio", "lh-f-etapa", "lh-f-interes", "lh-f-desde", "lh-f-hasta"].forEach(function(id){ const el = document.getElementById(id); if(el) el.value = ""; });
+  _lhFiltros = { q:"", canal:[], servicio:[], etapa:[], interes:[], promos:[], desde:"", hasta:"", sinSeguimiento:false };
+  ["lh-f-q", "lh-f-desde", "lh-f-hasta"].forEach(function(id){ const el = document.getElementById(id); if(el) el.value = ""; });
   lhRender();
 }
 function _lhFiltrados(){
@@ -39019,10 +39046,11 @@ function _lhFiltrados(){
       const enDir = String(l.direccion || "").toLowerCase().indexOf(q) !== -1;   // p. ej. buscar por colonia
       if(!enNombre && !enTel && !enDir) return false;
     }
-    if(f.canal && l.canal !== f.canal) return false;
-    if(f.servicio && l.servicio !== f.servicio) return false;
-    if(f.etapa && l.etapa !== f.etapa) return false;
-    if(f.interes && _lhInteresClave(l) !== f.interes) return false;
+    if(f.canal.length && f.canal.indexOf(l.canal) < 0) return false;
+    if(f.servicio.length && f.servicio.indexOf(l.servicio) < 0) return false;
+    if(f.etapa.length && f.etapa.indexOf(l.etapa) < 0) return false;
+    if(f.interes.length && f.interes.indexOf(_lhInteresClave(l)) < 0) return false;
+    if(f.promos.length && f.promos.indexOf(l.promociones ? "si" : "no") < 0) return false;
     if(f.desde && (l.fechaContacto || "") < f.desde) return false;
     if(f.hasta && (l.fechaContacto || "") > f.hasta) return false;
     if(f.sinSeguimiento && !_lhSinSeguimiento(l)) return false;
@@ -39035,6 +39063,7 @@ function lhRender(){
   const cont = document.getElementById("lh-contenido");
   if(!cont) return;
   _lhPintarBotonImportar();
+  _lhPintarMultis();
   _lhPintarKpis();
   document.querySelectorAll("[data-lh-vista]").forEach(function(b){ b.classList.toggle("lh-seg-activo", b.dataset.lhVista === _lhVista); });
   const ss = document.getElementById("lh-f-sinseg");
@@ -39046,13 +39075,14 @@ function lhRender(){
     return;
   }
   const lista = _lhFiltrados();
-  const hayFiltros = _lhFiltros.q || _lhFiltros.canal || _lhFiltros.servicio || _lhFiltros.etapa || _lhFiltros.interes || _lhFiltros.desde || _lhFiltros.hasta || _lhFiltros.sinSeguimiento;
+  const hayFiltros = _lhFiltros.q || _lhFiltros.canal.length || _lhFiltros.servicio.length || _lhFiltros.etapa.length || _lhFiltros.interes.length || _lhFiltros.promos.length || _lhFiltros.desde || _lhFiltros.hasta || _lhFiltros.sinSeguimiento;
   if(!lista.length){
     cont.innerHTML = '<div class="lh-vacio">Ningún lead coincide con los filtros.<br><button class="lh-link" onclick="lhLimpiarFiltros()">Limpiar filtros</button></div>';
     return;
   }
-  cont.innerHTML = (hayFiltros ? '<div class="lh-resumen-filtro">' + lista.length + ' de ' + _lhLeads.length + ' leads · <button class="lh-link" onclick="lhLimpiarFiltros()">Limpiar filtros</button></div>' : '')
+  cont.innerHTML = '<div id="lh-sel-barra" class="lh-sel-barra" hidden></div>' + (hayFiltros ? '<div class="lh-resumen-filtro">' + lista.length + ' de ' + _lhLeads.length + ' leads · <button class="lh-link" onclick="lhLimpiarFiltros()">Limpiar filtros</button></div>' : '')
     + (_lhVista === "tabla" ? _lhHtmlTabla(lista) : _lhHtmlTablero(lista));
+  _lhPintarBarraSel();
 }
 
 function _lhPintarKpis(){
@@ -39109,13 +39139,14 @@ function _lhHtmlTablero(lista){
 
 function _lhHtmlTabla(lista){
   return '<div class="lh-tabla-wrap"><table class="lh-tabla"><thead><tr>'
-    + '<th>Nombre</th><th>Teléfono</th><th>Dirección</th><th>Canal</th><th>Servicio</th><th>m² · Total</th><th>Interés</th><th>Etapa</th><th>Contacto</th><th>Seguimiento</th><th>Promos</th><th></th>'
+    + '<th class="lh-td-sel"><input type="checkbox" aria-label="Seleccionar todos" onclick="event.stopPropagation()" onchange="lhSelTodos(this.checked)"' + (lista.length && lista.every(l => _lhSel.has(l.id)) ? ' checked' : '') + '></th><th>Nombre</th><th>Teléfono</th><th>Dirección</th><th>Canal</th><th>Servicio</th><th>m² · Total</th><th>Interés</th><th>Etapa</th><th>Contacto</th><th>Seguimiento</th><th>Promos</th><th></th>'
     + '</tr></thead><tbody>'
     + lista.map(function(l){
       const dias = _lhDiasEntre(l.fechaContacto);
       const venc = l.proximoSeguimiento && l.proximoSeguimiento < _lhHoy();
       const wa = _lhWaUrl(l.telefono);
       return '<tr class="' + (_lhSinSeguimiento(l) ? 'lh-fila-alerta' : '') + '" data-lh-id="' + _lhEsc(l.id) + '" onclick="lhAbrirDetalle(\'' + _lhEsc(l.id) + '\')">'
+        + '<td class="lh-td-sel" onclick="event.stopPropagation()"><input type="checkbox" data-lh-sel="' + _lhEsc(l.id) + '"' + (_lhSel.has(l.id) ? ' checked' : '') + ' onchange="lhSelUno(\'' + _lhEsc(l.id) + '\', this.checked)"></td>'
         + '<td class="lh-td-nombre">' + _lhEsc(l.nombre) + '</td>'
         + '<td>' + _lhEsc(_lhTelBonito(l.telefono)) + '</td>'
         + '<td class="lh-td-dir">' + _lhEsc(l.direccion || "") + '</td>'
@@ -39125,7 +39156,8 @@ function _lhHtmlTabla(lista){
         + '<td>' + (_lhChipInteres(l) || '<span class="lh-td-sub">—</span>') + '</td>'
         + '<td>' + _lhChipEtapa(l.etapa) + '</td>'
         + '<td>' + _lhFechaCorta(l.fechaContacto) + (dias !== null ? '<div class="lh-td-sub">hace ' + Math.max(0, dias) + ' d</div>' : '') + '</td>'
-        + '<td class="' + (venc ? 'lh-venc' : '') + '">' + (l.proximoSeguimiento ? _lhFechaCorta(l.proximoSeguimiento) + (venc ? ' · vencido' : '') : '—') + '</td>'
+        + '<td class="' + (venc ? 'lh-venc' : '') + '">' + (l.proximoSeguimiento ? _lhFechaCorta(l.proximoSeguimiento) + (venc ? ' · vencido' : '') : '—')
+          + (l.ultimoMensaje && l.ultimoMensaje.fecha ? '<div class="lh-td-sub" title="' + _lhEsc(l.ultimoMensaje.plantilla || "") + '">💬 ' + _lhFechaCorta(String(l.ultimoMensaje.fecha).slice(0, 10)) + '</div>' : '') + '</td>'
         + '<td>' + (l.promociones ? '<span class="lh-promo" title="Aceptó recibir promociones">✓ Sí</span>' : '<span class="lh-td-sub">—</span>') + '</td>'
         + '<td onclick="event.stopPropagation()">' + (wa ? '<a class="lh-btn-wa" href="' + wa + '" target="_blank" rel="noopener" title="WhatsApp">' + LH_ICONOS.wa + '</a>' : '') + '</td>'
       + '</tr>';
@@ -39649,6 +39681,340 @@ window.lhAbrirImportar = lhAbrirImportar; window.lhImpMarcar = lhImpMarcar; wind
 window._lhPintarImportar = _lhPintarImportar; window.lhNuevoBuscarCot = lhNuevoBuscarCot; window.lhNuevoCerrarCot = lhNuevoCerrarCot;
 window.lhNuevoElegirCot = lhNuevoElegirCot; window.lhNuevoQuitarCot = lhNuevoQuitarCot; window._lhLeadDesdeCotAuto = _lhLeadDesdeCotAuto;
 
+
+// ── Filtros de selección múltiple ───────────────────────────────────────
+const LH_MULTI = {
+  canal:    { ph: "Todos los canales",   corto: "Canales",   opciones: () => LH_CANALES.map(x => [x, x]) },
+  servicio: { ph: "Todos los servicios", corto: "Servicios", opciones: () => LH_SERVICIOS.map(x => [x, x]) },
+  etapa:    { ph: "Todas las etapas",    corto: "Etapas",    opciones: () => LH_ETAPAS.map(x => [x, x]) },
+  interes:  { ph: "Todo el interés",     corto: "Interés",   opciones: () => Object.keys(LH_INTERES).map(k => [k, LH_INTERES[k].txt]) },
+  promos:   { ph: "Promociones: todos",  corto: "Promociones", opciones: () => [["si", "✓ Acepta promociones"], ["no", "No ha aceptado"]] }
+};
+function _lhPintarMulti(campo){
+  const el = document.getElementById("lh-f-" + campo);
+  if(!el) return;
+  const cfg = LH_MULTI[campo], sel = _lhFiltros[campo] || [], ops = cfg.opciones();
+  const abierto = el.classList.contains("lh-multi-abierto");
+  const txt = !sel.length ? cfg.ph : sel.length === 1 ? ((ops.find(o => o[0] === sel[0]) || [0, sel[0]])[1]) : cfg.corto + " (" + sel.length + ")";
+  el.innerHTML = '<button type="button" class="lh-input lh-multi-btn' + (sel.length ? ' lh-multi-on' : '') + '" aria-haspopup="true" aria-expanded="' + abierto + '" onclick="lhMultiAbrir(\'' + campo + '\', event)">' + _lhEsc(txt) + '</button>'
+    + '<div class="lh-multi-pop"' + (abierto ? '' : ' hidden') + ' onclick="event.stopPropagation()">'
+      + ops.map(o => '<label class="lh-multi-op"><input type="checkbox" value="' + _lhEsc(o[0]) + '"' + (sel.indexOf(o[0]) >= 0 ? ' checked' : '') + ' onchange="lhMultiCambio(\'' + campo + '\')"> ' + _lhEsc(o[1]) + '</label>').join("")
+      + '<div class="lh-multi-pie"><button type="button" class="lh-link" onclick="lhSetFiltro(\'' + campo + '\', [])">Limpiar</button><button type="button" class="lh-btn lh-btn-sec lh-mini" onclick="lhMultiCerrar()">Listo</button></div>'
+    + '</div>';
+}
+function _lhPintarMultis(){ Object.keys(LH_MULTI).forEach(_lhPintarMulti); }
+function lhMultiAbrir(campo, ev){
+  if(ev) ev.stopPropagation();
+  const el = document.getElementById("lh-f-" + campo);
+  const ya = el && el.classList.contains("lh-multi-abierto");
+  document.querySelectorAll(".lh-multi-abierto").forEach(x => x.classList.remove("lh-multi-abierto"));
+  if(el && !ya) el.classList.add("lh-multi-abierto");
+  _lhPintarMultis();
+}
+function lhMultiCerrar(){ document.querySelectorAll(".lh-multi-abierto").forEach(x => x.classList.remove("lh-multi-abierto")); _lhPintarMultis(); }
+function lhMultiCambio(campo){
+  const el = document.getElementById("lh-f-" + campo);
+  _lhFiltros[campo] = Array.from(el.querySelectorAll(".lh-multi-pop input:checked")).map(i => i.value);
+  lhRender();
+}
+function lhSetFiltro(campo, valores){ _lhFiltros[campo] = Array.isArray(valores) ? valores.slice() : []; lhRender(); }
+document.addEventListener("click", function(e){ if(!e.target.closest || !e.target.closest(".lh-multi")) { if(document.querySelector(".lh-multi-abierto")) lhMultiCerrar(); } });
+
+// ── Selección de leads (tabla) ──────────────────────────────────────────
+let _lhSel = new Set();
+function lhSelUno(id, on){ if(on) _lhSel.add(id); else _lhSel.delete(id); _lhPintarBarraSel(); }
+function lhSelTodos(on){ _lhSel = new Set(on ? _lhFiltrados().map(l => l.id) : []); lhRender(); }
+function _lhPintarBarraSel(){
+  const b = document.getElementById("lh-sel-barra");
+  if(!b) return;
+  const n = Array.from(_lhSel).filter(id => _lhLeads.some(l => l.id === id)).length;
+  b.hidden = !n;
+  b.innerHTML = n ? '<b>' + n + '</b> lead' + (n === 1 ? '' : 's') + ' seleccionado' + (n === 1 ? '' : 's')
+    + ' <button type="button" class="lh-btn lh-btn-pri lh-mini" onclick="lhAbrirCampania()">💬 Enviar plantilla</button>'
+    + ' <button type="button" class="lh-link" onclick="lhSelTodos(false)">Quitar selección</button>' : '';
+}
+
+// ── Plantillas de mensajes (crm_config/leads_plantillas) ────────────────
+// Variables entre llaves que se llenan con los datos de cada lead. Nunca
+// decir "sin intereses" (regla de marca). Lo que va entre corchetes [ ] es
+// para completar a mano antes de enviar (el CRM avisa).
+const LH_VARIABLES = [
+  ["nombre", "Nombre"], ["nombre_completo", "Nombre completo"], ["servicio", "Servicio"], ["m2", "m²"], ["total", "Total"],
+  ["folio", "Folio"], ["enlace", "Enlace a su cotización"], ["vence", "Vence su cotización"], ["direccion", "Dirección"], ["asesor", "Tu nombre"]
+];
+const LH_PLANTILLAS_BASE = [
+  { id: "seguimiento", tipo: "seguimiento", nombre: "Seguimiento de cotización",
+    texto: "Hola {nombre}, soy {asesor} de HOME by ROMSA 👋\n¿Pudiste revisar tu cotización {folio} de {servicio} ({m2} m²)? Si tienes cualquier duda, con gusto te ayudo.\n\nAquí la tienes: {enlace}" },
+  { id: "por-vencer", tipo: "seguimiento", nombre: "Tu cotización está por vencer",
+    texto: "Hola {nombre}, te recuerdo que tu cotización {folio} por {total} vence el {vence}.\n¿Te aparto fecha para la visita técnica sin costo?\n\n{enlace}" },
+  { id: "meses", tipo: "seguimiento", nombre: "Pago a meses",
+    texto: "Hola {nombre}, te comento que tu proyecto de {servicio} lo puedes pagar a meses con tarjeta (sujeto a aprobación del banco).\n¿Quieres que te diga cómo quedarían los pagos?\n\nTu cotización: {enlace}" },
+  { id: "comparando", tipo: "seguimiento", nombre: "Si está comparando precios",
+    texto: "Hola {nombre}, mientras comparas opciones te comparto lo que incluye HOME by ROMSA:\n🔒 Precio cerrado después de la visita técnica\n👷 Supervisión profesional durante toda la obra\n✨ Materiales de primera calidad\n🛡️ Garantía de 12 meses por escrito\n\nTu cotización: {enlace}" },
+  { id: "mas-adelante", tipo: "seguimiento", nombre: "Retomar (más adelante)",
+    texto: "Hola {nombre}, hace un tiempo cotizaste {servicio} para {m2} m² con HOME by ROMSA.\n¿Sigues con la idea? Con gusto te actualizo la cotización y te aparto fecha." },
+  { id: "resena", tipo: "seguimiento", nombre: "Gracias + reseña (obra terminada)",
+    texto: "Hola {nombre}, ¡gracias por confiar en HOME by ROMSA! 🙌\n¿Nos ayudarías con una reseña de tu experiencia? [ENLACE DE RESEÑA]\nY si conoces a alguien que quiera renovar su piso, con gusto lo atendemos." },
+  { id: "promo", tipo: "promocion", nombre: "Promoción del mes",
+    texto: "Hola {nombre} 👋 Este mes en HOME by ROMSA tenemos [PROMOCIÓN] para renovar tu piso.\n¿Te actualizo tu cotización de {m2} m² con la promoción?\n\nSi no deseas recibir promociones, responde BAJA." }
+];
+let _lhPlantillas = null;
+async function _lhCargarPlantillas(){
+  if(_lhPlantillas) return _lhPlantillas;
+  try{
+    const s = await db.collection("crm_config").doc("leads_plantillas").get();
+    const l = s.exists && Array.isArray(s.data().plantillas) ? s.data().plantillas : null;
+    _lhPlantillas = l && l.length ? l : JSON.parse(JSON.stringify(LH_PLANTILLAS_BASE));
+  }catch(e){ _lhPlantillas = JSON.parse(JSON.stringify(LH_PLANTILLAS_BASE)); }
+  return _lhPlantillas;
+}
+async function _lhGuardarPlantillas(){
+  await db.collection("crm_config").doc("leads_plantillas").set({ plantillas: _lhPlantillas, actualizadoEn: new Date().toISOString(), actualizadoPor: _lhUsuario() });
+}
+function _lhCap(t){ t = String(t || "").trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1).toLowerCase() : ""; }
+function _lhDatosPlantilla(l){
+  const cot = l.cotizacionId ? (typeof cotizaciones !== "undefined" ? cotizaciones : []).find(c => c.id === l.cotizacionId) : null;
+  const nombre = String(l.nombre || "").trim().replace(/\s+/g, " ");
+  const total = Number(l.totalWeb || l.totalCot || (cot && cot.granTotal) || 0);
+  const m2 = l.m2 || (cot && _lhCotM2(cot)) || "";
+  let vence = "";
+  if(cot && /^\d{4}-\d{2}-\d{2}$/.test(cot.fecha || "")){
+    const d = new Date(cot.fecha + "T12:00:00"); d.setDate(d.getDate() + (parseInt(cot.vigencia, 10) || 15));
+    try{ vence = d.toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" }); }catch(e){}
+  }
+  const asesor = String((typeof currentUserProfile !== "undefined" && currentUserProfile && currentUserProfile.nombre) || "").trim().split(" ")[0];
+  return {
+    nombre: _lhCap(nombre.split(" ")[0]), nombre_completo: nombre.split(" ").map(_lhCap).join(" "),
+    servicio: l.sistemaWeb || (cot && _lhCotTitulo(cot)) || l.servicio || "", m2: m2 ? String(m2) : "",
+    total: total ? "$" + total.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "",
+    folio: l.cotizacionFolio || (cot && cot.folio) || "", enlace: (cot && cot.enlaceCliente) || "", vence: vence,
+    direccion: l.direccion || "", asesor: _lhCap(asesor)
+  };
+}
+function _lhLlenar(texto, datos){
+  const faltan = [];
+  // Una línea corta que solo existe para un dato que este lead no tiene
+  // ("Aquí la tienes: {enlace}") se quita completa
+  texto = String(texto || "").split("\n").filter(function(lin){
+    const vars = (lin.match(/\{(\w+)\}/g) || []).map(v => v.slice(1, -1)).filter(k => k in datos);
+    if(!vars.length || vars.some(k => datos[k])) return true;
+    vars.forEach(k => { if(faltan.indexOf(k) < 0) faltan.push(k); });
+    return lin.replace(/\{\w+\}/g, "").trim().length > 25;
+  }).join("\n");
+  const t = String(texto || "").replace(/\{(\w+)\}/g, function(m, k){
+    if(!(k in datos)) return m;
+    if(!datos[k]){ if(faltan.indexOf(k) < 0) faltan.push(k); return ""; }
+    return datos[k];
+  });
+  const limpio = t.replace(/\(\s*m²\s*\)/g, "").replace(/[ \t]+\n/g, "\n").replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").replace(/ ([,.])/g, "$1").trim();
+  return { texto: limpio, faltan: faltan, corchetes: limpio.match(/\[[^\]\n]+\]/g) || [] };
+}
+function _lhEtiquetaVar(k){ return ((LH_VARIABLES.find(v => v[0] === k) || [0, k])[1]); }
+
+// ── Enviar plantilla (a uno o a varios) ─────────────────────────────────
+let _lhCamp = null;   // { ids, tpl, idx, estado: {id: "enviado"|"omitido"} }
+async function lhAbrirCampania(ids){
+  await _lhCargarPlantillas();
+  let lista = Array.isArray(ids) && ids.length ? ids.slice() : (_lhSel.size ? Array.from(_lhSel) : _lhFiltrados().map(l => l.id));
+  lista = lista.filter(id => _lhLeads.some(l => l.id === id));
+  if(!lista.length){ showToast("No hay leads para enviar"); return; }
+  // Siempre abre con la primera plantilla de seguimiento (las promociones se eligen a propósito)
+  const base = _lhPlantillas.find(p => p.tipo !== "promocion") || _lhPlantillas[0];
+  _lhCamp = { ids: lista, tpl: base.id, idx: 0, estado: {}, editado: {} };
+  _lhPintarCampania();
+}
+function _lhCampCola(){
+  const tpl = _lhPlantillas.find(p => p.id === _lhCamp.tpl) || _lhPlantillas[0];
+  const leads = _lhCamp.ids.map(id => _lhLeads.find(l => l.id === id)).filter(Boolean);
+  const sinTel = leads.filter(l => !_lhWaUrl(l.telefono));
+  const sinPermiso = tpl.tipo === "promocion" ? leads.filter(l => _lhWaUrl(l.telefono) && !l.promociones) : [];
+  const cola = leads.filter(l => _lhWaUrl(l.telefono) && sinPermiso.indexOf(l) < 0);
+  return { tpl, cola, sinTel, sinPermiso };
+}
+function _lhPintarCampania(){
+  document.getElementById("lh-campania")?.remove();
+  if(!_lhCamp) return;
+  const { tpl, cola, sinTel, sinPermiso } = _lhCampCola();
+  if(_lhCamp.idx >= cola.length) _lhCamp.idx = Math.max(0, cola.length - 1);
+  const l = cola[_lhCamp.idx];
+  const enviados = cola.filter(x => _lhCamp.estado[x.id] === "enviado").length;
+  const ov = document.createElement("div");
+  ov.id = "lh-campania";
+  ov.className = "lh-overlay lh-overlay-centro";
+  ov.onclick = function(e){ if(e.target === ov) lhCerrarCampania(); };
+  let cuerpo = "";
+  if(!cola.length){
+    cuerpo = '<div class="lh-aviso">Ninguno de estos leads puede recibir esta plantilla' + (sinPermiso.length ? ': es una promoción y no aceptaron recibir promociones' : '') + (sinTel.length ? (sinPermiso.length ? '; ' : ': ') + sinTel.length + ' sin teléfono' : '') + '.</div>';
+  } else {
+    const r = _lhLlenar(tpl.texto, _lhDatosPlantilla(l));
+    const texto = _lhCamp.editado[l.id + "|" + tpl.id] != null ? _lhCamp.editado[l.id + "|" + tpl.id] : r.texto;
+    const ultimo = (Array.isArray(l.mensajes) ? l.mensajes : []).filter(m => m && m.plantilla === tpl.nombre).slice(-1)[0];
+    cuerpo = '<div class="lh-camp-actual">'
+      + '<div class="lh-camp-quien"><b>' + _lhEsc(l.nombre) + '</b> · ' + _lhEsc(_lhTelBonito(l.telefono)) + '<span class="lh-camp-n">' + (_lhCamp.idx + 1) + ' de ' + cola.length + '</span></div>'
+      + (ultimo ? '<div class="lh-camp-alerta">⚠️ Ya se le envió esta plantilla el ' + _lhEsc(_lhFechaCorta(String(ultimo.fecha || "").slice(0, 10))) + '.</div>' : '')
+      + '<textarea id="lh-camp-texto" class="lh-input lh-camp-texto" rows="8" oninput="_lhCamp.editado[\'' + _lhEsc(l.id) + '|' + _lhEsc(tpl.id) + '\'] = this.value">' + _lhEsc(texto) + '</textarea>'
+      + (r.faltan.length ? '<div class="lh-camp-alerta">Este lead no tiene: ' + r.faltan.map(k => '<b>' + _lhEsc(_lhEtiquetaVar(k)) + '</b>').join(", ") + ' (se quitó del mensaje; revisa que se lea bien).</div>' : '')
+      + (r.corchetes.length ? '<div class="lh-camp-alerta lh-camp-rojo">Completa antes de enviar: ' + r.corchetes.map(c => '<b>' + _lhEsc(c) + '</b>').join(", ") + '</div>' : '')
+      + '<div class="lh-camp-botones">'
+        + '<button type="button" class="lh-btn lh-btn-sec" onclick="lhCampMover(-1)"' + (_lhCamp.idx ? '' : ' disabled') + '>‹ Anterior</button>'
+        + '<button type="button" class="lh-btn lh-btn-sec" onclick="lhCampOmitir()">Omitir</button>'
+        + '<button type="button" class="lh-btn lh-camp-wa" id="lh-camp-enviar" onclick="lhCampEnviar()">💬 Abrir WhatsApp' + (cola.length > 1 ? ' y seguir' : '') + '</button>'
+      + '</div>'
+      + '<div class="lh-td-sub" style="font-size:11px;margin-top:6px;">Se abre WhatsApp con el mensaje escrito; ahí le das Enviar. Queda anotado en el lead' + (tpl.tipo === "seguimiento" ? ' y su próximo seguimiento pasa a dentro de 3 días' : '') + '.</div>'
+    + '</div>'
+    + (cola.length > 1 ? '<div class="lh-camp-cola">' + cola.map((x, i) => '<button type="button" class="lh-camp-item' + (i === _lhCamp.idx ? ' lh-camp-item-on' : '') + '" onclick="lhCampIr(' + i + ')">'
+        + (_lhCamp.estado[x.id] === "enviado" ? '✅' : _lhCamp.estado[x.id] === "omitido" ? '⏭️' : '⏳') + ' ' + _lhEsc(x.nombre) + '</button>').join("") + '</div>' : '');
+  }
+  const excl = [];
+  if(sinPermiso.length) excl.push(sinPermiso.length + ' sin permiso de promociones');
+  if(sinTel.length) excl.push(sinTel.length + ' sin teléfono');
+  ov.innerHTML = '<div class="lh-hoja lh-hoja-ancha" style="border-radius:18px;max-width:640px;">'
+    + '<div class="lh-hoja-head"><div><div class="lh-eyebrow">HOME by ROMSA · WhatsApp</div><div class="lh-hoja-tit">Enviar plantilla' + (cola.length > 1 ? ' a ' + cola.length + ' leads' : '') + '</div></div>'
+    + '<button type="button" class="lh-cerrar" onclick="lhCerrarCampania()">×</button></div>'
+    + '<div class="lh-hoja-body">'
+      + '<div class="lh-pills lh-camp-tpls">' + _lhPlantillas.map(p => '<button type="button" class="lh-pill' + (p.id === tpl.id ? ' lh-pill-on' : '') + '" data-lh-tpl="' + _lhEsc(p.id) + '" onclick="lhCampTpl(\'' + _lhEsc(p.id) + '\')">' + (p.tipo === "promocion" ? '📣 ' : '💬 ') + _lhEsc(p.nombre) + '</button>').join("") + '</div>'
+      + '<div style="margin:6px 0 4px;"><button type="button" class="lh-link" onclick="lhAbrirPlantillas()">✏️ Editar o crear plantillas</button></div>'
+      + (excl.length ? '<div class="lh-camp-alerta">No se les envía: ' + excl.join(" · ") + (tpl.tipo === "promocion" ? ' (las promociones solo van a quien aceptó recibirlas)' : '') + '.</div>' : '')
+      + (cola.length > 1 ? '<div class="lh-camp-progreso">✅ ' + enviados + ' de ' + cola.length + ' enviados</div>' : '')
+      + cuerpo
+    + '</div></div>';
+  document.body.appendChild(ov);
+}
+function lhCerrarCampania(){ document.getElementById("lh-campania")?.remove(); }
+function lhCampTpl(id){ _lhCamp.tpl = id; _lhCamp.idx = 0; _lhPintarCampania(); }
+function lhCampIr(i){ _lhCamp.idx = i; _lhPintarCampania(); }
+function lhCampMover(n){ _lhCamp.idx = Math.max(0, _lhCamp.idx + n); _lhPintarCampania(); }
+function _lhCampSiguiente(){
+  const { cola } = _lhCampCola();
+  const sig = cola.findIndex((x, i) => i > _lhCamp.idx && !_lhCamp.estado[x.id]);
+  if(sig >= 0) _lhCamp.idx = sig;
+  else if(cola.every(x => _lhCamp.estado[x.id])) showToast("✅ Listo: terminaste la lista");
+  _lhPintarCampania();
+}
+function lhCampOmitir(){ const { cola } = _lhCampCola(); const l = cola[_lhCamp.idx]; if(l) _lhCamp.estado[l.id] = "omitido"; _lhCampSiguiente(); }
+function lhCampEnviar(){
+  const { tpl, cola } = _lhCampCola();
+  const l = cola[_lhCamp.idx];
+  if(!l) return;
+  const texto = (document.getElementById("lh-camp-texto") || {}).value || "";
+  if(/\[[^\]\n]+\]/.test(texto)){ showToast("⚠️ Completa lo que está entre [corchetes] antes de enviar"); return; }
+  if(!texto.trim()){ showToast("⚠️ El mensaje está vacío"); return; }
+  window.open(_lhWaUrl(l.telefono) + "?text=" + encodeURIComponent(texto), "_blank", "noopener");
+  _lhCamp.estado[l.id] = "enviado";
+  _lhRegistrarMensaje(l, tpl);
+  _lhCampSiguiente();
+}
+function _lhRegistrarMensaje(l, tpl){
+  const ref = _lhRef(); if(!ref) return;
+  const ahora = new Date().toISOString(), hoy = _lhHoy();
+  const cambios = {
+    mensajes: firebase.firestore.FieldValue.arrayUnion({ plantilla: tpl.nombre, tipo: tpl.tipo, fecha: ahora, usuario: _lhUsuario() }),
+    ultimoMensaje: { plantilla: tpl.nombre, fecha: ahora },
+    notas: (l.notas ? l.notas + "\n" : "") + hoy + " · 💬 WhatsApp: «" + tpl.nombre + "»",
+    actualizadoEn: ahora
+  };
+  if(tpl.tipo === "seguimiento" && LH_ABIERTAS.indexOf(l.etapa) >= 0){
+    const d = new Date(); d.setDate(d.getDate() + 3); cambios.proximoSeguimiento = _lhFechaLocal(d);
+  }
+  // En memoria de una vez (por si se manda otra plantilla antes de que llegue el snapshot)
+  l.notas = cambios.notas; l.ultimoMensaje = cambios.ultimoMensaje;
+  l.mensajes = (Array.isArray(l.mensajes) ? l.mensajes : []).concat({ plantilla: tpl.nombre, tipo: tpl.tipo, fecha: ahora });
+  if(cambios.proximoSeguimiento) l.proximoSeguimiento = cambios.proximoSeguimiento;
+  ref.doc(l.id).set(cambios, { merge: true }).catch(e => { console.warn("[LEADS] Registrar mensaje:", e); showToast("⚠️ No se anotó el envío en el lead"); });
+}
+
+// ── Editor de plantillas ────────────────────────────────────────────────
+let _lhTplEdit = null;
+async function lhAbrirPlantillas(id){
+  await _lhCargarPlantillas();
+  _lhTplEdit = id || (_lhCamp && _lhCamp.tpl) || (_lhPlantillas[0] && _lhPlantillas[0].id) || "";
+  _lhPintarPlantillas();
+}
+function _lhPintarPlantillas(){
+  document.getElementById("lh-plantillas")?.remove();
+  const p = _lhPlantillas.find(x => x.id === _lhTplEdit) || null;
+  const ejemplo = _lhFiltrados()[0] || _lhLeads[0];
+  const ov = document.createElement("div");
+  ov.id = "lh-plantillas";
+  ov.className = "lh-overlay lh-overlay-centro";
+  ov.style.zIndex = 800;
+  ov.innerHTML = '<div class="lh-hoja lh-hoja-ancha" style="border-radius:18px;max-width:820px;">'
+    + '<div class="lh-hoja-head"><div><div class="lh-eyebrow">HOME by ROMSA · WhatsApp</div><div class="lh-hoja-tit">Plantillas de mensajes</div></div>'
+    + '<button type="button" class="lh-cerrar" onclick="lhCerrarPlantillas()">×</button></div>'
+    + '<div class="lh-hoja-body lh-tpl-grid">'
+      + '<div class="lh-tpl-lista">' + _lhPlantillas.map(x => '<button type="button" class="lh-tpl-item' + (x.id === _lhTplEdit ? ' lh-tpl-item-on' : '') + '" onclick="lhTplElegir(\'' + _lhEsc(x.id) + '\')">' + (x.tipo === "promocion" ? '📣 ' : '💬 ') + _lhEsc(x.nombre) + '</button>').join("")
+        + '<button type="button" class="lh-btn lh-btn-sec lh-mini" style="margin-top:8px;" onclick="lhTplNueva()">＋ Nueva plantilla</button>'
+        + '<button type="button" class="lh-link" style="margin-top:8px;font-size:11.5px;" onclick="lhTplRestaurar()">Agregar las sugeridas que falten</button></div>'
+      + (p ? '<div class="lh-tpl-editor">'
+        + '<label class="lh-lbl" for="lh-tpl-nombre">Nombre</label><input id="lh-tpl-nombre" class="lh-input" maxlength="60" value="' + _lhEsc(p.nombre) + '">'
+        + '<label class="lh-lbl">Tipo</label><div class="lh-pills" id="lh-tpl-tipo">'
+          + [["seguimiento", "💬 Seguimiento"], ["promocion", "📣 Promoción (solo a quien aceptó promociones)"]].map(t => '<button type="button" class="lh-pill' + (p.tipo === t[0] ? ' lh-pill-on' : '') + '" data-valor="' + t[0] + '" onclick="this.parentNode.querySelectorAll(\'.lh-pill\').forEach(b=>b.classList.toggle(\'lh-pill-on\', b===this))">' + t[1] + '</button>').join("") + '</div>'
+        + '<label class="lh-lbl" for="lh-tpl-texto">Mensaje</label><textarea id="lh-tpl-texto" class="lh-input" rows="8" oninput="_lhTplVista()">' + _lhEsc(p.texto) + '</textarea>'
+        + '<div class="lh-tpl-vars">Toca para insertar: ' + LH_VARIABLES.map(v => '<button type="button" class="lh-tpl-var" onclick="lhTplInsertar(\'{' + v[0] + '}\')">' + _lhEsc(v[1]) + '</button>').join("") + '</div>'
+        + '<label class="lh-lbl">Así se vería' + (ejemplo ? ' con ' + _lhEsc(ejemplo.nombre) : '') + '</label><div class="lh-tpl-vista" id="lh-tpl-vista"></div>'
+        + '<div id="lh-tpl-error" class="lh-error"></div>'
+        + '<div class="lh-tpl-pie"><button type="button" class="lh-link lh-link-quitar" onclick="lhTplEliminar()">Eliminar</button><button type="button" class="lh-btn lh-btn-pri" id="lh-tpl-guardar" onclick="lhTplGuardar()">Guardar plantilla</button></div>'
+      + '</div>' : '<div class="lh-tpl-editor lh-td-sub">Elige o crea una plantilla.</div>')
+    + '</div></div>';
+  document.body.appendChild(ov);
+  ov._ejemplo = ejemplo;
+  _lhTplVista();
+}
+function _lhTplVista(){
+  const ov = document.getElementById("lh-plantillas"), v = document.getElementById("lh-tpl-vista"), t = document.getElementById("lh-tpl-texto");
+  if(!ov || !v || !t) return;
+  const r = ov._ejemplo ? _lhLlenar(t.value, _lhDatosPlantilla(ov._ejemplo)) : { texto: t.value };
+  v.textContent = r.texto;
+}
+function lhTplInsertar(txt){
+  const t = document.getElementById("lh-tpl-texto"); if(!t) return;
+  const i = t.selectionStart != null ? t.selectionStart : t.value.length, j = t.selectionEnd != null ? t.selectionEnd : i;
+  t.value = t.value.slice(0, i) + txt + t.value.slice(j);
+  t.focus(); t.selectionStart = t.selectionEnd = i + txt.length;
+  _lhTplVista();
+}
+function lhTplElegir(id){ _lhTplEdit = id; _lhPintarPlantillas(); }
+function lhTplNueva(){
+  const id = "p" + Date.now().toString(36);
+  _lhPlantillas.push({ id: id, tipo: "seguimiento", nombre: "Nueva plantilla", texto: "Hola {nombre}, " });
+  _lhTplEdit = id; _lhPintarPlantillas();
+}
+async function lhTplGuardar(){
+  const p = _lhPlantillas.find(x => x.id === _lhTplEdit); if(!p) return;
+  const nombre = (document.getElementById("lh-tpl-nombre").value || "").trim(), texto = (document.getElementById("lh-tpl-texto").value || "").trim();
+  const err = document.getElementById("lh-tpl-error");
+  if(!nombre || !texto){ err.textContent = !nombre ? "Ponle nombre." : "Escribe el mensaje."; return; }
+  if(/sin intereses/i.test(texto)){ err.textContent = "No uses \"sin intereses\": los pagos a meses llevan comisión."; return; }
+  const on = document.querySelector("#lh-tpl-tipo .lh-pill-on");
+  Object.assign(p, { nombre: nombre, texto: texto, tipo: on ? on.dataset.valor : "seguimiento" });
+  try{ await _lhGuardarPlantillas(); showToast("✅ Plantilla guardada"); _lhPintarPlantillas(); if(document.getElementById("lh-campania")) _lhPintarCampania(); }
+  catch(e){ err.textContent = "No se guardó: " + e.message; }
+}
+async function lhTplEliminar(){
+  const p = _lhPlantillas.find(x => x.id === _lhTplEdit); if(!p) return;
+  if(_lhPlantillas.length <= 1){ showToast("Debe quedar al menos una plantilla"); return; }
+  if(!confirm("¿Eliminar la plantilla \"" + p.nombre + "\"?")) return;
+  _lhPlantillas = _lhPlantillas.filter(x => x.id !== p.id);
+  _lhTplEdit = _lhPlantillas[0].id;
+  try{ await _lhGuardarPlantillas(); }catch(e){ showToast("⚠️ " + e.message); }
+  if(_lhCamp && _lhCamp.tpl === p.id) _lhCamp.tpl = _lhTplEdit;
+  _lhPintarPlantillas(); if(document.getElementById("lh-campania")) _lhPintarCampania();
+}
+async function lhTplRestaurar(){
+  const faltan = LH_PLANTILLAS_BASE.filter(b => !_lhPlantillas.some(p => p.id === b.id));
+  if(!faltan.length){ showToast("Ya tienes todas las sugeridas"); return; }
+  _lhPlantillas = _lhPlantillas.concat(JSON.parse(JSON.stringify(faltan)));
+  try{ await _lhGuardarPlantillas(); showToast("✅ Se agregaron " + faltan.length); }catch(e){ showToast("⚠️ " + e.message); }
+  _lhPintarPlantillas();
+}
+function lhCerrarPlantillas(){ document.getElementById("lh-plantillas")?.remove(); }
+
+window.lhMultiAbrir = lhMultiAbrir; window.lhMultiCerrar = lhMultiCerrar; window.lhMultiCambio = lhMultiCambio; window.lhSetFiltro = lhSetFiltro;
+window.lhSelUno = lhSelUno; window.lhSelTodos = lhSelTodos; window.lhAbrirCampania = lhAbrirCampania; window.lhCerrarCampania = lhCerrarCampania;
+window.lhCampTpl = lhCampTpl; window.lhCampIr = lhCampIr; window.lhCampMover = lhCampMover; window.lhCampOmitir = lhCampOmitir; window.lhCampEnviar = lhCampEnviar;
+window.lhAbrirPlantillas = lhAbrirPlantillas; window.lhTplElegir = lhTplElegir; window.lhTplNueva = lhTplNueva; window.lhTplGuardar = lhTplGuardar;
+window.lhTplEliminar = lhTplEliminar; window.lhTplRestaurar = lhTplRestaurar; window.lhCerrarPlantillas = lhCerrarPlantillas; window.lhTplInsertar = lhTplInsertar; window._lhTplVista = _lhTplVista;
+
 // ── Detalle / edición ───────────────────────────────────────────────────
 function lhAbrirDetalle(id){
   const l = _lhLeads.find(x => x.id === id);
@@ -39671,7 +40037,7 @@ function lhAbrirDetalle(id){
   const wa = _lhWaUrl(l.telefono);
   ov.innerHTML = '<div class="lh-hoja lh-hoja-ancha">'
     + '<div class="lh-hoja-head"><div><div class="lh-eyebrow">' + _lhEsc(l.canal) + ' · ' + _lhEsc(_lhFechaCorta(l.fechaContacto)) + '</div><div class="lh-hoja-tit">' + _lhEsc(l.nombre) + '</div></div>'
-      + '<div style="display:flex;gap:6px;align-items:center;">' + (wa ? '<a class="lh-btn lh-btn-sec" href="' + wa + '" target="_blank" rel="noopener">' + LH_ICONOS.wa + ' WhatsApp</a>' : '') + '<button type="button" class="lh-cerrar" onclick="document.getElementById(\'lh-detalle\').remove()">×</button></div></div>'
+      + '<div style="display:flex;gap:6px;align-items:center;">' + (wa ? '<button type="button" class="lh-btn lh-btn-pri" id="lh-d-plantilla" onclick="lhAbrirCampania([\'' + _lhEsc(l.id) + '\'])">💬 Plantilla</button><a class="lh-btn lh-btn-sec" href="' + wa + '" target="_blank" rel="noopener">' + LH_ICONOS.wa + ' WhatsApp</a>' : '') + '<button type="button" class="lh-cerrar" onclick="document.getElementById(\'lh-detalle\').remove()">×</button></div></div>'
     + '<div class="lh-hoja-body">'
       + '<label class="lh-lbl">Etapa</label><div class="lh-pills lh-pills-etapa">' + LH_ETAPAS.map(e => '<button type="button" class="lh-pill' + (e === l.etapa ? ' lh-pill-on' : '') + '" onclick="lhCambiarEtapa(\'' + _lhEsc(l.id) + '\',\'' + _lhEsc(e) + '\')">' + _lhEsc(e) + '</button>').join("") + '</div>'
       + (l.etapa === "Perdido" && l.motivoPerdida ? '<div class="lh-aviso">Motivo: ' + _lhEsc(l.motivoPerdida) + '</div>' : '')

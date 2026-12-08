@@ -364,13 +364,13 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     const filaT = await a.evaluate(id => { const tr = document.querySelector('.lh-tabla tr[data-lh-id="' + id + '"]'); return tr ? tr.innerText : ''; }, priv.leadId);
     ok(/Av\. Reforma 123/.test(filaT) && /68 m²/.test(filaT) && /✓ Sí/.test(filaT), 'Tabla de Leads HOME: dirección, m² · total y promociones');
     ok(/🔥 Interesado/.test(filaT), 'Tabla de Leads HOME: columna Interés con "🔥 Interesado"');
-    await a.selectOption('#lh-f-interes', 'solo');
+    await a.click('#lh-f-interes .lh-multi-btn'); await a.click('#lh-f-interes input[value="solo"]'); await a.waitForTimeout(200);
     const conSolo = await a.evaluate(id => !!document.querySelector('.lh-tabla tr[data-lh-id="' + id + '"]'), priv.leadId);
-    await a.selectOption('#lh-f-interes', 'interesado');
+    await a.click('#lh-f-interes input[value="solo"]'); await a.click('#lh-f-interes input[value="interesado"]'); await a.waitForTimeout(200);
     const conInt = await a.evaluate(id => !!document.querySelector('.lh-tabla tr[data-lh-id="' + id + '"]'), priv.leadId);
     ok(!conSolo && conInt, 'Filtro "Interés": con "🔥 Interesado" aparece; con "Solo cotizó" no');
     await a.screenshot({ path: path.join(OUT, 'cotizador-10b-interes.png') });
-    await a.selectOption('#lh-f-interes', '');
+    await a.evaluate(() => { lhSetFiltro('interes', []); lhMultiCerrar(); });
     await a.screenshot({ path: path.join(OUT, 'cotizador-10-tabla.png') });
     const [descarga] = await Promise.all([a.waitForEvent('download', { timeout: 10000 }), a.click('#lh-exportar')]);
     const csv = fs.readFileSync(await descarga.path(), 'utf8');
