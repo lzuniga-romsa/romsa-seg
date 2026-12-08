@@ -986,6 +986,20 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
 .lh-pills-etapa .lh-pill{font-size:11.5px;padding:7px 10px;}
 .lh-aviso{background:#F7F3EE;border:1px solid rgba(195,111,74,.45);color:#0B1F3A;font-size:12px;border-radius:9px;padding:9px 11px;margin-top:8px;line-height:1.5;}
 .lh-error{color:#C36F4A;font-size:12px;font-weight:700;min-height:16px;margin-top:8px;}
+.lh-cot-buscar{position:relative;}
+.lh-cot-lista{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;background:#fff;border:1px solid rgba(11,31,58,.16);border-radius:12px;box-shadow:0 12px 30px rgba(11,31,58,.18);max-height:300px;overflow-y:auto;padding:4px;}
+.lh-cot-op{display:block;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:8px 10px;font-family:var(--font);font-size:13px;color:#0B1F3A;cursor:pointer;}
+.lh-cot-op:hover,.lh-cot-op:focus{background:#F7F3EE;}
+.lh-cot-op small{display:block;font-size:11.5px;color:rgba(11,31,58,.55);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.lh-imp-n{display:inline-block;min-width:20px;padding:1px 6px;border-radius:10px;background:#C36F4A;color:#fff;font-size:11px;margin-left:4px;}
+.lh-imp-resumen{font-size:13px;line-height:1.5;color:#0B1F3A;margin-top:8px;}
+.lh-imp-sel{font-size:12px;margin:0 0 6px;}
+.lh-imp-fila{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid rgba(11,31,58,.1);border-radius:10px;margin-bottom:6px;cursor:pointer;font-size:13px;color:#0B1F3A;}
+.lh-imp-fila input{width:18px;height:18px;margin-top:2px;accent-color:#C36F4A;flex:none;}
+.lh-imp-info{flex:1;min-width:0;}
+.lh-imp-acc{display:inline-block;font-size:11px;font-weight:700;border-radius:8px;padding:2px 8px;margin-top:5px;}
+.lh-imp-nuevo{background:#ECFDF3;color:#0B6B33;}
+.lh-imp-vinc{background:#EEF4FD;color:#1E5BA8;}
 .lh-grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;}
 @media (max-width:560px){ .lh-grid2{grid-template-columns:1fr;} }
 .lh-cot{background:#F7F3EE;border-radius:10px;padding:10px 12px;margin-top:12px;font-size:12.5px;}
@@ -4174,7 +4188,10 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
       <div class="lh-head-eyebrow">HOME by ROMSA · Prospectos · LD-13</div>
       <div class="lh-head-row">
         <div class="lh-head-tit">Leads HOME</div>
-        <button type="button" class="lh-btn lh-btn-pri" onclick="lhAbrirNuevo()">+ Nuevo lead</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="lh-btn lh-btn-sec" id="lh-btn-importar" onclick="lhAbrirImportar()">📄 Cotizaciones sin lead</button>
+          <button type="button" class="lh-btn lh-btn-pri" onclick="lhAbrirNuevo()">+ Nuevo lead</button>
+        </div>
       </div>
       <div class="lh-head-desc">Mensajes de WhatsApp Business, Instagram y Messenger, desde el primer contacto hasta la cotización.</div>
     </div>
@@ -19029,6 +19046,8 @@ async function cotAutoGenerar(){
     await costeoCosteosRef.doc(costeo.id).set({ cotAuto: Object.assign({}, costeo.cotAuto, { cotizacionId: cot.id, folioCotizacion: cot.folio }) }, { merge: true });
     cot.direccionCliente = d.direccion;
     try{ await cotRef.doc(cot.id).set({ cotAuto: costeo.cotAuto, direccionCliente: d.direccion }, { merge: true }); }catch(e){}
+    // Leads HOME: crear o vincular el lead de este cliente (por teléfono)
+    if(typeof _lhLeadDesdeCotAuto === "function") _lhLeadDesdeCotAuto(Object.assign({}, cot, { direccionCliente: d.direccion, cotAuto: costeo.cotAuto, tel: d.tel || cot.tel }));
     // De regreso a la pestaña de la cotización automática
     showCotSubtab("auto", document.getElementById("cot-subtab-btn-auto"));
 
@@ -38924,7 +38943,7 @@ function _lhInteresClave(l){
   if(k && LH_INTERES[k]) return k;
   if(l.solicitudWeb && l.solicitudWeb.tipo) return "interesado";
   if(LH_INTERES[l.motivoAhoraNoClave]) return l.motivoAhoraNoClave;
-  if(l.totalWeb) return "solo";
+  if(l.totalWeb || l.totalCot) return "solo";
   if(l.origen === "web" && l.m2 && l.m2 < 10) return "pequeno";
   return "";
 }
@@ -39015,6 +39034,7 @@ function _lhFiltrados(){
 function lhRender(){
   const cont = document.getElementById("lh-contenido");
   if(!cont) return;
+  _lhPintarBotonImportar();
   _lhPintarKpis();
   document.querySelectorAll("[data-lh-vista]").forEach(function(b){ b.classList.toggle("lh-seg-activo", b.dataset.lhVista === _lhVista); });
   const ss = document.getElementById("lh-f-sinseg");
@@ -39101,7 +39121,7 @@ function _lhHtmlTabla(lista){
         + '<td class="lh-td-dir">' + _lhEsc(l.direccion || "") + '</td>'
         + '<td>' + _lhChipCanal(l.canal) + '</td>'
         + '<td>' + _lhEsc(l.servicio || "") + (l.motivoAhoraNo ? '<div class="lh-td-sub">Ahora no: ' + _lhEsc(l.motivoAhoraNo) + '</div>' : '') + '</td>'
-        + '<td>' + (l.m2 ? (l.medidaAprox ? '≈ ' : '') + _lhEsc(l.m2) + ' m²' : '—') + (l.medidaAprox ? '<div class="lh-td-sub">aprox.: ' + _lhEsc(l.medidaAprox) + '</div>' : '') + (l.totalWeb ? '<div class="lh-td-sub">$' + Number(l.totalWeb).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</div>' : '') + '</td>'
+        + '<td>' + (l.m2 ? (l.medidaAprox ? '≈ ' : '') + _lhEsc(l.m2) + ' m²' : '—') + (l.medidaAprox ? '<div class="lh-td-sub">aprox.: ' + _lhEsc(l.medidaAprox) + '</div>' : '') + ((l.totalWeb || l.totalCot) ? '<div class="lh-td-sub">$' + Number(l.totalWeb || l.totalCot).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</div>' : '') + '</td>'
         + '<td>' + (_lhChipInteres(l) || '<span class="lh-td-sub">—</span>') + '</td>'
         + '<td>' + _lhChipEtapa(l.etapa) + '</td>'
         + '<td>' + _lhFechaCorta(l.fechaContacto) + (dias !== null ? '<div class="lh-td-sub">hace ' + Math.max(0, dias) + ' d</div>' : '') + '</td>'
@@ -39234,6 +39254,10 @@ function lhAbrirNuevo(){
   ov.innerHTML = '<div class="lh-hoja">'
     + '<div class="lh-hoja-head"><div><div class="lh-eyebrow">HOME by ROMSA</div><div class="lh-hoja-tit">Nuevo lead</div></div><button type="button" class="lh-cerrar" onclick="document.getElementById(\'lh-nuevo\').remove()">×</button></div>'
     + '<div class="lh-hoja-body">'
+      + '<label class="lh-lbl" for="lh-n-cot-q">📄 Llenar desde una cotización HOME <span class="lh-opc">opcional</span></label>'
+      + '<div class="lh-cot-buscar"><input id="lh-n-cot-q" class="lh-input" autocomplete="off" placeholder="Busca por folio, nombre, teléfono o dirección" oninput="lhNuevoBuscarCot()" onfocus="lhNuevoBuscarCot()" onblur="lhNuevoCerrarCot()">'
+      + '<div id="lh-n-cot-lista" class="lh-cot-lista" hidden></div></div>'
+      + '<div id="lh-n-cot-sel" class="lh-aviso" hidden></div>'
       + '<label class="lh-lbl">Nombre <span class="lh-req">*</span></label><input id="lh-n-nombre" class="lh-input" autocomplete="off" enterkeyhint="next" placeholder="Ej. Laura Méndez">'
       + '<label class="lh-lbl">Canal <span class="lh-req">*</span></label>' + pills("canal", LH_CANALES)
       + '<label class="lh-lbl">Servicio</label>' + pills("servicio", LH_SERVICIOS)
@@ -39304,6 +39328,14 @@ function lhGuardarNuevo(forzar){
     historial: [{ etapa: "Nuevo", fecha: ahora, usuario: _lhUsuario() }],
     creadoPor: _lhUsuario(), creadoPorUid: _lhUid(), creadoEn: ahora, actualizadoEn: ahora
   };
+  // Llenado desde una cotización HOME: queda ligado (folio, etapa, m² y total)
+  const cotId = (document.getElementById("lh-nuevo") || { dataset: {} }).dataset.cotId;
+  const cot = cotId ? _lhCotsHome().find(x => x.id === cotId) : null;
+  if(cot){
+    const base = _lhLeadNuevoDeCots([cot], canal);
+    Object.assign(lead, { etapa: base.etapa, historial: base.historial, proximoSeguimiento: base.proximoSeguimiento, cotizacionId: cot.id,
+      cotizacionFolio: cot.folio || "", cotizacionesVinculadas: [cot.id], m2: base.m2, totalCot: base.totalCot, origen: "cotizacion" });
+  }
   const ref = _lhRef();
   if(!ref){ if(err) err.textContent = "La base de datos no está disponible."; return; }
   const btn = document.querySelector("#lh-nuevo .lh-btn-grande"); if(btn){ btn.disabled = true; btn.textContent = "Guardando…"; }
@@ -39318,6 +39350,304 @@ function lhGuardarNuevo(forzar){
     if(err) err.textContent = "No se guardó: " + (e.code === "permission-denied" ? "sin permiso (rol admin)" : e.message);
   });
 }
+
+
+// ── Leads desde cotizaciones HOME ───────────────────────────────────────
+// Muchas cotizaciones HOME se hicieron en el CRM y se mandaron por WhatsApp
+// sin lead. Aquí: (1) "Nuevo lead" se puede llenar desde una cotización,
+// (2) "Cotizaciones HOME sin lead" las da de alta en bloque (una persona por
+// teléfono; si ya hay lead con ese teléfono, se vincula) y (3) la Cotización
+// automática HOME crea o vincula su lead al generarse.
+// Cada lead guarda las cotizaciones que ya se le ligaron (cotizacionesVinculadas)
+// para que no vuelvan a salir como pendientes.
+function _lhSinAc(t){ return String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
+function _lhCotsHome(){
+  return (typeof cotizaciones !== "undefined" ? cotizaciones : []).filter(c => c && c.id && (typeof _modalidadDe === "function" ? _modalidadDe(c) === "home" : c.modalidad === "home"));
+}
+function _lhCotTel(c){ return _lhNormTel(c.tel || (c.cotAuto && c.cotAuto.tel) || ""); }
+function _lhCotNombre(c){ return String(c.atencion || c.empresa || "").trim(); }
+function _lhCotDir(c){ return String(c.direccionCliente || (c.cotAuto && c.cotAuto.direccion) || "").trim(); }
+function _lhCotServicio(c){
+  const t = _lhSinAc([c.proyecto, (c.partidas || []).map(p => (p.servicio || "") + " " + (p.tituloCustom || "")).join(" ")].join(" "));
+  if(/epox/.test(t)) return "Piso epóxico residencial";
+  if(/grind|seal/.test(t)) return "Grind and Seal / Poliuretano";
+  if(/banquet/.test(t)) return "Restauración de banquetas";
+  if(/colado/.test(t)) return "Colado";
+  return "Piso estampado";
+}
+function _lhCotM2(c){
+  if(c.cotAuto && Number(c.cotAuto.m2) > 0) return Number(c.cotAuto.m2);
+  const m = (c.partidas || []).filter(p => /^m(²|2)$/i.test(String(p.unit || "").trim())).reduce((s, p) => s + (Number(p.qty) || 0), 0);
+  return m > 0 ? Math.round(m * 100) / 100 : 0;
+}
+function _lhCotFecha(c){ return /^\d{4}-\d{2}-\d{2}$/.test(c.fecha || "") ? c.fecha : (c.ts ? _lhFechaLocal(new Date(c.ts)) : _lhHoy()); }
+function _lhEtapaDeCot(c){
+  if(["aceptada", "en_obra", "cerrada"].indexOf(c.estado) >= 0) return "Ganado";
+  if(c.estado === "rechazada") return "Perdido";
+  return "Cotización enviada";
+}
+function _lhCotTitulo(c){ return String(c.proyecto || ((c.partidas || [])[0] || {}).servicio || "Cotización HOME").split(" — ")[0]; }
+function _lhNotaCot(c){
+  const m2 = _lhCotM2(c);
+  return _lhCotFecha(c) + " · Cotización " + (c.folio || "") + " · " + _lhCotTitulo(c) + (m2 ? " · " + m2 + " m²" : "")
+    + (c.granTotal ? " · $" + Number(c.granTotal).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "");
+}
+// Cotizaciones que ya tienen lead
+function _lhCotsLigadas(){
+  const s = new Set();
+  _lhLeads.forEach(function(l){
+    if(l.cotizacionId) s.add(l.cotizacionId);
+    (Array.isArray(l.cotizacionesVinculadas) ? l.cotizacionesVinculadas : []).forEach(id => s.add(id));
+  });
+  return s;
+}
+function _lhLeadDeCot(c){
+  return _lhLeads.find(l => l.cotizacionId === c.id || (Array.isArray(l.cotizacionesVinculadas) && l.cotizacionesVinculadas.indexOf(c.id) >= 0)) || null;
+}
+// Cotizaciones HOME sin lead, agrupadas por persona (teléfono; sin teléfono, por nombre)
+function _lhGruposSinLead(){
+  const ligadas = _lhCotsLigadas();
+  const pend = _lhCotsHome().filter(c => !c.leadId && !ligadas.has(c.id) && _lhCotNombre(c));
+  const grupos = {};
+  pend.forEach(function(c){
+    const tel = _lhTelClave(_lhCotTel(c));
+    const k = tel ? "t" + tel : "n" + _lhSinAc(_lhCotNombre(c)).replace(/\s+/g, " ");
+    (grupos[k] = grupos[k] || { clave: k, tel: tel, cots: [] }).cots.push(c);
+  });
+  return Object.keys(grupos).map(function(k){
+    const g = grupos[k];
+    g.cots.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    g.principal = g.cots[0];
+    g.existente = g.tel ? _lhDuplicadoDe(g.tel) : null;
+    return g;
+  }).sort((a, b) => (b.principal.ts || 0) - (a.principal.ts || 0));
+}
+function _lhLeadNuevoDeCots(cots, canal){
+  const c = cots[0], ahora = new Date().toISOString(), etapa = _lhEtapaDeCot(c);
+  const fechas = cots.map(_lhCotFecha).sort();
+  return {
+    nombre: _lhCotNombre(c), telefono: _lhCotTel(c), canal: canal || "WhatsApp", servicio: _lhCotServicio(c),
+    direccion: cots.map(_lhCotDir).find(Boolean) || "", notas: cots.slice().reverse().map(_lhNotaCot).join("\n"),
+    fechaContacto: fechas[0] || _lhHoy(), etapa: etapa, fechaVisita: "", proximoSeguimiento: etapa === "Cotización enviada" ? _lhHoy() : "",
+    cotizacionId: c.id, cotizacionFolio: c.folio || "", cotizacionesVinculadas: cots.map(x => x.id), motivoPerdida: "",
+    m2: _lhCotM2(c) || null, totalCot: Number(c.granTotal) || null, origen: "cotizacion",
+    historial: [{ etapa: etapa, fecha: ahora, usuario: _lhUsuario() }],
+    creadoPor: _lhUsuario(), creadoPorUid: _lhUid(), creadoEn: ahora, actualizadoEn: ahora
+  };
+}
+// Cambios para ligar cotizaciones a un lead que ya existe (no se borra nada)
+function _lhCambiosVincular(l, cots){
+  const c = cots[0], ahora = new Date().toISOString();
+  const yaNotas = String(l.notas || "");
+  const nuevas = cots.slice().reverse().filter(x => yaNotas.indexOf(x.folio || "§") === -1).map(_lhNotaCot);
+  const cambios = {
+    cotizacionesVinculadas: firebase.firestore.FieldValue.arrayUnion.apply(null, cots.map(x => x.id)),
+    actualizadoEn: ahora
+  };
+  if(nuevas.length) cambios.notas = (yaNotas ? yaNotas + "\n" : "") + nuevas.join("\n");
+  const actual = l.cotizacionId ? (typeof cotizaciones !== "undefined" ? cotizaciones : []).find(x => x.id === l.cotizacionId) : null;
+  if(!l.cotizacionId || !actual || (actual.ts || 0) < (c.ts || 0)){
+    cambios.cotizacionId = c.id; cambios.cotizacionFolio = c.folio || "";
+    if(!l.totalWeb){ cambios.m2 = _lhCotM2(c) || l.m2 || null; cambios.totalCot = Number(c.granTotal) || null; }
+  }
+  if(!l.direccion && _lhCotDir(c)) cambios.direccion = _lhCotDir(c);
+  if(!l.servicio) cambios.servicio = _lhCotServicio(c);
+  const etapa = _lhEtapaDeCot(c);
+  if(etapa !== "Perdido" && l.etapa !== "Ganado" && l.etapa !== "Perdido" && LH_ETAPAS.indexOf(etapa) > LH_ETAPAS.indexOf(l.etapa)){
+    cambios.etapa = etapa;
+    cambios.historial = firebase.firestore.FieldValue.arrayUnion({ etapa: etapa, fecha: ahora, usuario: _lhUsuario() });
+  }
+  return cambios;
+}
+
+// ── (2) Panel: Cotizaciones HOME sin lead ──
+let _lhImpSel = null;   // claves de grupo seleccionadas
+function lhAbrirImportar(){
+  document.getElementById("lh-importar")?.remove();
+  const grupos = _lhGruposSinLead();
+  _lhImpSel = new Set(grupos.map(g => g.clave));
+  const ov = document.createElement("div");
+  ov.id = "lh-importar";
+  ov.className = "lh-overlay lh-overlay-centro";
+  ov.onclick = function(e){ if(e.target === ov) ov.remove(); };
+  ov.innerHTML = '<div class="lh-hoja lh-hoja-ancha" style="border-radius:18px;max-width:860px;">'
+    + '<div class="lh-hoja-head"><div><div class="lh-eyebrow">HOME by ROMSA · Leads</div><div class="lh-hoja-tit">Cotizaciones HOME sin lead</div></div>'
+    + '<button type="button" class="lh-cerrar" onclick="document.getElementById(\'lh-importar\').remove()">×</button></div>'
+    + '<div class="lh-hoja-body">'
+      + '<div class="lh-imp-resumen" id="lh-imp-resumen"></div>'
+      + '<input id="lh-imp-q" class="lh-input" placeholder="🔎 Filtrar por nombre, teléfono o folio" oninput="_lhPintarImportar()" style="margin:8px 0;">'
+      + '<div class="lh-imp-sel"><button type="button" class="lh-link" onclick="lhImpTodos(true)">Seleccionar todas</button> · <button type="button" class="lh-link" onclick="lhImpTodos(false)">Ninguna</button></div>'
+      + '<div id="lh-imp-lista"></div>'
+      + '<div id="lh-imp-error" class="lh-error"></div>'
+    + '</div>'
+    + '<div class="lh-hoja-pie"><span class="lh-td-sub" style="font-size:11.5px;">Se dan de alta como canal WhatsApp, con nombre, teléfono, dirección, servicio, m², total y folio.</span>'
+    + '<button type="button" class="lh-btn lh-btn-pri" id="lh-imp-ok" onclick="lhImportarCots()"></button></div>'
+  + '</div>';
+  document.body.appendChild(ov);
+  ov._grupos = grupos;
+  _lhPintarImportar();
+}
+function _lhPintarImportar(){
+  const ov = document.getElementById("lh-importar");
+  if(!ov) return;
+  const grupos = ov._grupos || [];
+  const q = _lhSinAc((document.getElementById("lh-imp-q") || {}).value || "").trim();
+  const qTel = _lhNormTel(q);
+  const vis = grupos.filter(function(g){
+    if(!q) return true;
+    const t = _lhSinAc([_lhCotNombre(g.principal), _lhCotDir(g.principal), g.cots.map(c => c.folio).join(" ")].join(" "));
+    return t.indexOf(q) !== -1 || (qTel.length >= 3 && String(g.tel).indexOf(qTel) !== -1);
+  });
+  const nCots = grupos.reduce((s, g) => s + g.cots.length, 0);
+  document.getElementById("lh-imp-resumen").innerHTML = grupos.length
+    ? '<b>' + nCots + '</b> cotizaci' + (nCots === 1 ? 'ón' : 'ones') + ' HOME sin lead, de <b>' + grupos.length + '</b> persona' + (grupos.length === 1 ? '' : 's') + '. Quita la palomita a las que no quieras (por ejemplo, tus pruebas).'
+    : '✅ Todas las cotizaciones HOME ya tienen su lead.';
+  document.getElementById("lh-imp-lista").innerHTML = vis.map(function(g){
+    const c = g.principal, m2 = _lhCotM2(c), etapa = _lhEtapaDeCot(c);
+    const accion = g.existente
+      ? '<span class="lh-imp-acc lh-imp-vinc">🔗 Se vincula a <b>' + _lhEsc(g.existente.nombre) + '</b> (' + _lhEsc(g.existente.etapa) + ')</span>'
+      : '<span class="lh-imp-acc lh-imp-nuevo">＋ Lead nuevo · ' + _lhEsc(etapa) + '</span>';
+    return '<label class="lh-imp-fila" data-lh-imp="' + _lhEsc(g.clave) + '">'
+      + '<input type="checkbox"' + (_lhImpSel.has(g.clave) ? ' checked' : '') + ' onchange="lhImpMarcar(\'' + _lhEsc(g.clave) + '\', this.checked)">'
+      + '<span class="lh-imp-info"><b>' + _lhEsc(_lhCotNombre(c)) + '</b>'
+        + (g.tel ? ' · ' + _lhEsc(_lhTelBonito(g.tel)) : ' · <span style="color:#B42318;">sin teléfono</span>')
+        + '<span class="lh-td-sub" style="display:block;font-size:11.5px;">' + _lhEsc(c.folio || "") + (g.cots.length > 1 ? ' (+' + (g.cots.length - 1) + ' más)' : '')
+        + ' · ' + _lhEsc(_lhCotServicio(c)) + (m2 ? ' · ' + m2 + ' m²' : '') + (c.granTotal ? ' · $' + Number(c.granTotal).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '')
+        + ' · ' + _lhEsc(_lhFechaCorta(_lhCotFecha(c))) + (_lhCotDir(c) ? ' · ' + _lhEsc(_lhCotDir(c)) : '') + '</span>'
+        + accion + '</span>'
+    + '</label>';
+  }).join("") || (grupos.length ? '<div class="lh-vacio" style="padding:16px;">Nada coincide con el filtro.</div>' : '');
+  const n = grupos.filter(g => _lhImpSel.has(g.clave)).length;
+  const btn = document.getElementById("lh-imp-ok");
+  btn.textContent = n ? "Dar de alta " + n + " lead" + (n === 1 ? "" : "s") : "Nada seleccionado";
+  btn.disabled = !n;
+}
+function lhImpMarcar(clave, on){ if(on) _lhImpSel.add(clave); else _lhImpSel.delete(clave); _lhPintarImportar(); }
+function lhImpTodos(on){
+  const ov = document.getElementById("lh-importar"); if(!ov) return;
+  _lhImpSel = new Set(on ? (ov._grupos || []).map(g => g.clave) : []);
+  _lhPintarImportar();
+}
+async function lhImportarCots(){
+  const ov = document.getElementById("lh-importar"); if(!ov) return;
+  const grupos = (ov._grupos || []).filter(g => _lhImpSel.has(g.clave));
+  const ref = _lhRef();
+  if(!grupos.length || !ref) return;
+  const btn = document.getElementById("lh-imp-ok"); btn.disabled = true; btn.textContent = "Guardando…";
+  let nuevos = 0, vinculados = 0;
+  try{
+    for(let i = 0; i < grupos.length; i += 400){
+      const batch = db.batch();
+      grupos.slice(i, i + 400).forEach(function(g){
+        if(g.existente){ batch.set(ref.doc(g.existente.id), _lhCambiosVincular(g.existente, g.cots), { merge: true }); vinculados++; }
+        else { batch.set(ref.doc(), _lhLeadNuevoDeCots(g.cots, "WhatsApp")); nuevos++; }
+      });
+      await batch.commit();
+    }
+    ov.remove();
+    showToast("✅ " + nuevos + " lead" + (nuevos === 1 ? "" : "s") + " nuevo" + (nuevos === 1 ? "" : "s") + (vinculados ? " · " + vinculados + " vinculado" + (vinculados === 1 ? "" : "s") : ""));
+  }catch(e){
+    console.error("[LEADS] Importar:", e);
+    const err = document.getElementById("lh-imp-error");
+    if(err) err.textContent = "No se pudo guardar: " + (e.code === "permission-denied" ? "sin permiso (rol admin)" : e.message);
+    btn.disabled = false; _lhPintarImportar();
+  }
+}
+function _lhPintarBotonImportar(){
+  const b = document.getElementById("lh-btn-importar");
+  if(!b) return;
+  const n = _lhCargado ? _lhGruposSinLead().length : 0;
+  b.innerHTML = "📄 Cotizaciones sin lead" + (n ? ' <span class="lh-imp-n">' + n + '</span>' : '');
+}
+
+// ── (1) Nuevo lead: llenarlo desde una cotización HOME ──
+function lhNuevoBuscarCot(){
+  const q = document.getElementById("lh-n-cot-q"), lista = document.getElementById("lh-n-cot-lista");
+  if(!q || !lista) return;
+  const palabras = _lhSinAc(q.value).split(/\s+/).filter(Boolean);
+  const hits = _lhCotsHome().slice().sort((a, b) => (b.ts || 0) - (a.ts || 0)).filter(function(c){
+    const t = _lhSinAc([c.folio, c.atencion, c.empresa, c.proyecto, _lhCotDir(c), _lhCotTel(c)].join(" "));
+    return palabras.every(p => t.indexOf(p) !== -1);
+  }).slice(0, 20);
+  lista.innerHTML = hits.length ? hits.map(function(c){
+    const ya = _lhLeadDeCot(c);
+    return '<button type="button" class="lh-cot-op" data-lh-cot="' + _lhEsc(c.id) + '" onmousedown="event.preventDefault()" onclick="lhNuevoElegirCot(\'' + _lhEsc(c.id) + '\')">'
+      + '<b>' + _lhEsc(c.folio || "") + '</b> · ' + _lhEsc(_lhCotNombre(c)) + (_lhCotTel(c) ? ' · ' + _lhEsc(_lhTelBonito(_lhCotTel(c))) : '')
+      + '<small>' + _lhEsc([_lhCotTitulo(c), _lhCotDir(c)].filter(Boolean).join(" — ")) + (ya ? ' · <b style="color:#C36F4A;">ya en Leads: ' + _lhEsc(ya.nombre) + '</b>' : '') + '</small></button>';
+  }).join("") : '<div class="lh-td-sub" style="padding:10px;font-size:12.5px;">Sin coincidencias.</div>';
+  lista.hidden = false;
+}
+function lhNuevoCerrarCot(){ setTimeout(function(){ const l = document.getElementById("lh-n-cot-lista"); if(l) l.hidden = true; }, 150); }
+function lhNuevoElegirCot(id){
+  const c = _lhCotsHome().find(x => x.id === id);
+  const ov = document.getElementById("lh-nuevo");
+  if(!c || !ov) return;
+  const ya = _lhLeadDeCot(c);
+  if(ya){
+    const box = document.getElementById("lh-n-cot-sel");
+    box.hidden = false;
+    box.innerHTML = 'La cotización ' + _lhEsc(c.folio) + ' ya está en el lead <b>' + _lhEsc(ya.nombre) + '</b>. <button type="button" class="lh-link" onclick="document.getElementById(\'lh-nuevo\')?.remove();lhAbrirDetalle(\'' + _lhEsc(ya.id) + '\')">Abrirlo</button>';
+    document.getElementById("lh-n-cot-lista").hidden = true;
+    return;
+  }
+  ov.dataset.cotId = c.id;
+  const pon = (idc, v) => { const el = document.getElementById(idc); if(el) el.value = v || ""; };
+  pon("lh-n-nombre", _lhCotNombre(c));
+  pon("lh-n-tel", _lhTelBonito(_lhCotTel(c)) || _lhCotTel(c));
+  pon("lh-n-dir", _lhCotDir(c));
+  pon("lh-n-notas", _lhNotaCot(c));
+  pon("lh-n-fecha", _lhCotFecha(c));
+  const mas = document.getElementById("lh-n-mas"); if(mas) mas.style.display = "block";
+  const masBtn = document.getElementById("lh-n-mas-btn"); if(masBtn) masBtn.style.display = "none";
+  const marcar = function(g, v){
+    ov.querySelectorAll('[data-lh-grupo="' + g + '"] .lh-pill').forEach(b => b.classList.toggle("lh-pill-on", b.dataset.valor === v));
+  };
+  if(!ov.querySelector('[data-lh-grupo="canal"] .lh-pill-on')) marcar("canal", "WhatsApp");
+  marcar("servicio", _lhCotServicio(c));
+  const box = document.getElementById("lh-n-cot-sel");
+  const m2 = _lhCotM2(c);
+  box.hidden = false;
+  box.innerHTML = '📄 <b>' + _lhEsc(c.folio || "") + '</b> · ' + _lhEsc(_lhCotTitulo(c)) + (m2 ? ' · ' + m2 + ' m²' : '')
+    + (c.granTotal ? ' · $' + Number(c.granTotal).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '')
+    + ' · etapa: <b>' + _lhEsc(_lhEtapaDeCot(c)) + '</b> <button type="button" class="lh-link" onclick="lhNuevoQuitarCot()">Quitar</button>';
+  const q = document.getElementById("lh-n-cot-q"); if(q){ q.value = ""; q.parentNode.style.display = "none"; }
+  document.getElementById("lh-n-cot-lista").hidden = true;
+  _lhAvisarDuplicado();
+}
+function lhNuevoQuitarCot(){
+  const ov = document.getElementById("lh-nuevo"); if(!ov) return;
+  delete ov.dataset.cotId;
+  const box = document.getElementById("lh-n-cot-sel"); if(box){ box.hidden = true; box.innerHTML = ""; }
+  const q = document.getElementById("lh-n-cot-q"); if(q) q.parentNode.style.display = "";
+}
+
+// ── (3) Cotización automática HOME: crear o vincular su lead ──
+async function _lhLeadDesdeCotAuto(cot){
+  try{
+    if(!window._leadsAcceso || !cot || !cot.id) return null;
+    const ref = _lhRef(); if(!ref) return null;
+    const c = Object.assign({ modalidad: "home" }, cot);
+    if(!_lhCotNombre(c)) return null;
+    const tel = _lhTelClave(_lhCotTel(c));
+    let existente = null;
+    if(tel){
+      const snap = await ref.where("telefono", "in", [tel, "52" + tel, "521" + tel]).get();
+      const docs = snap.docs.map(d => Object.assign({}, d.data(), { id: d.id }));
+      existente = docs.find(l => LH_ABIERTAS.indexOf(l.etapa) >= 0) || docs[0] || null;
+    }
+    if(existente){
+      await ref.doc(existente.id).set(_lhCambiosVincular(existente, [c]), { merge: true });
+      return { vinculado: existente.id };
+    }
+    const lead = _lhLeadNuevoDeCots([c], "WhatsApp");
+    const doc = ref.doc();
+    await doc.set(lead);
+    return { nuevo: doc.id };
+  }catch(e){ console.warn("[LEADS] Lead de la cotización automática:", e && e.message); return null; }
+}
+window.lhAbrirImportar = lhAbrirImportar; window.lhImpMarcar = lhImpMarcar; window.lhImpTodos = lhImpTodos; window.lhImportarCots = lhImportarCots;
+window._lhPintarImportar = _lhPintarImportar; window.lhNuevoBuscarCot = lhNuevoBuscarCot; window.lhNuevoCerrarCot = lhNuevoCerrarCot;
+window.lhNuevoElegirCot = lhNuevoElegirCot; window.lhNuevoQuitarCot = lhNuevoQuitarCot; window._lhLeadDesdeCotAuto = _lhLeadDesdeCotAuto;
 
 // ── Detalle / edición ───────────────────────────────────────────────────
 function lhAbrirDetalle(id){
@@ -39353,9 +39683,9 @@ function lhAbrirDetalle(id){
             + '<button type="button" class="lh-link" onclick="lhCrearCotizacion(\'' + _lhEsc(l.id) + '\')">Crear otra</button></div>'
           : '<div>Sin cotización vinculada.</div><div class="lh-cot-botones"><button type="button" class="lh-btn lh-btn-pri" onclick="lhCrearCotizacion(\'' + _lhEsc(l.id) + '\')">Crear cotización</button></div>')
       + '</div>'
-      + ((l.origen === "web" || l.m2) ? '<div class="lh-web">🌐 <b>Cotizador web</b>'
+      + ((l.origen === "web" || l.m2 || l.totalCot) ? '<div class="lh-web">' + (l.origen === "web" ? '🌐 <b>Cotizador web</b>' : '📄 <b>Cotización</b>' + (l.cotizacionFolio ? ' ' + _lhEsc(l.cotizacionFolio) : ''))
           + (l.sistemaWeb ? ' · ' + _lhEsc(l.sistemaWeb) : '') + (l.m2 ? ' · <b>' + (l.medidaAprox ? '≈ ' : '') + _lhEsc(l.m2) + ' m²</b>' + (l.medidaAprox ? ' (medida aproximada: ' + _lhEsc(l.medidaAprox) + ')' : '') : '')
-          + (l.totalWeb ? ' · $' + Number(l.totalWeb).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : (l.m2 && l.m2 < 10 ? ' · menos de 10 m² (por WhatsApp)' : ''))
+          + ((l.totalWeb || l.totalCot) ? ' · $' + Number(l.totalWeb || l.totalCot).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : (l.m2 && l.m2 < 10 ? ' · menos de 10 m² (por WhatsApp)' : ''))
           + (l.motivoAhoraNo ? '<br>Ahora no: <b>' + _lhEsc(l.motivoAhoraNo) + '</b>' : '')
           + (l.solicitudWeb && l.solicitudWeb.tipo ? '<br>Pidió: <b>' + (l.solicitudWeb.tipo === "visita" ? 'visita técnica ' + _lhEsc(l.solicitudWeb.dia) + ', ' + _lhEsc(l.solicitudWeb.franja) : 'apartar fecha (que lo contacten)') + '</b>' : '')
         + '</div>' : '')
@@ -39393,7 +39723,7 @@ function lhExportar(){
   const col = [
     ["Nombre", l => l.nombre], ["Teléfono", l => _lhTelBonito(l.telefono)], ["WhatsApp", l => _lhWaUrl(l.telefono)],
     ["Dirección", l => l.direccion], ["Canal", l => l.canal], ["Servicio", l => l.servicio], ["Sistema cotizado", l => l.sistemaWeb],
-    ["m²", l => l.m2], ["Medida aproximada", l => l.medidaAprox], ["Total cotizado", l => l.totalWeb], ["Interés", l => { const i = LH_INTERES[_lhInteresClave(l)]; return i ? i.txt.replace(/^\S+\s/, "") : ""; }], ["Folio", l => l.cotizacionFolio], ["Etapa", l => l.etapa],
+    ["m²", l => l.m2], ["Medida aproximada", l => l.medidaAprox], ["Total cotizado", l => l.totalWeb || l.totalCot], ["Interés", l => { const i = LH_INTERES[_lhInteresClave(l)]; return i ? i.txt.replace(/^\S+\s/, "") : ""; }], ["Folio", l => l.cotizacionFolio], ["Etapa", l => l.etapa],
     ["Fecha de contacto", l => l.fechaContacto], ["Próximo seguimiento", l => l.proximoSeguimiento],
     ["Ahora no (motivo)", l => l.motivoAhoraNo], ["Acepta promociones", l => l.promociones ? "Sí" : "No"], ["Notas", l => l.notas]
   ];
