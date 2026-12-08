@@ -188,7 +188,13 @@ Todas las respuestas traen el botón verde para apartar fecha.
   `sistemaWeb`, `totalWeb`, folio y `promociones`.
 - `promociones` sale de la casilla "Quiero recibir promociones…" del
   formulario. Está desmarcada por default y se puede cambiar en el detalle del
-  lead.
+  lead. Es solo informativa: las plantillas de **promoción** se pueden mandar a
+  todos los leads con teléfono, aunque no la hayan marcado.
+- `promocionesBaja`: el lead pidió no recibir promociones (por ejemplo,
+  respondió "BAJA"). Se marca en el detalle del lead o con el botón **🚫 BAJA**
+  al enviar una promoción. A esos leads nunca se les manda una promoción; los
+  mensajes de seguimiento sí les llegan. El filtro "Promociones" tiene la opción
+  "🚫 Pidió no recibir".
 - Los de **menos de 10 m²** también quedan como lead (`accion: "pequeno"`,
   etapa *Nuevo*). Si el prospecto ya tenía una cotización, sus datos no se
   tocan.

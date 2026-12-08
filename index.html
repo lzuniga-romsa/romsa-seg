@@ -956,6 +956,7 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
 .lh-tabla td{padding:9px 10px;border-bottom:1px solid rgba(11,31,58,.06);vertical-align:middle;}
 .lh-tabla tr{cursor:pointer;}
 .lh-td-dir{max-width:200px;white-space:normal;line-height:1.3;}
+.lh-baja{display:inline-block;font-size:10.5px;font-weight:800;color:#B42318;background:#FEE4E2;border:1px solid rgba(180,35,24,.3);padding:2px 7px;border-radius:8px;white-space:nowrap;}
 .lh-promo{display:inline-block;font-size:10.5px;font-weight:800;color:#047857;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.4);padding:2px 7px;border-radius:8px;white-space:nowrap;}
 .lh-web{background:#F5F8FD;border:1px solid #D6E2F3;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:12.5px;color:#1E3A66;line-height:1.5;}
 .lh-web b{color:#0B1F3A;}
@@ -38960,6 +38961,9 @@ function _waAbrir(tel, texto){
   try{ if(w) w.opener = null; }catch(e){}
   return w;
 }
+// Promociones: "si" (aceptó), "no" (no ha marcado; sí se le pueden mandar) o
+// "baja" (pidió no recibir: nunca se le mandan promociones)
+function _lhPromoEstado(l){ return l && l.promocionesBaja ? "baja" : (l && l.promociones ? "si" : "no"); }
 function _lhWaUrl(t){
   const d = _lhNormTel(t);
   if(!d) return "";
@@ -39084,7 +39088,7 @@ function _lhFiltrados(){
     if(f.servicio.length && f.servicio.indexOf(l.servicio) < 0) return false;
     if(f.etapa.length && f.etapa.indexOf(l.etapa) < 0) return false;
     if(f.interes.length && f.interes.indexOf(_lhInteresClave(l)) < 0) return false;
-    if(f.promos.length && f.promos.indexOf(l.promociones ? "si" : "no") < 0) return false;
+    if(f.promos.length && f.promos.indexOf(_lhPromoEstado(l)) < 0) return false;
     if(f.desde && (l.fechaContacto || "") < f.desde) return false;
     if(f.hasta && (l.fechaContacto || "") > f.hasta) return false;
     if(f.sinSeguimiento && !_lhSinSeguimiento(l)) return false;
@@ -39192,7 +39196,7 @@ function _lhHtmlTabla(lista){
         + '<td>' + _lhFechaCorta(l.fechaContacto) + (dias !== null ? '<div class="lh-td-sub">hace ' + Math.max(0, dias) + ' d</div>' : '') + '</td>'
         + '<td class="' + (venc ? 'lh-venc' : '') + '">' + (l.proximoSeguimiento ? _lhFechaCorta(l.proximoSeguimiento) + (venc ? ' · vencido' : '') : '—')
           + (l.ultimoMensaje && l.ultimoMensaje.fecha ? '<div class="lh-td-sub" title="' + _lhEsc(l.ultimoMensaje.plantilla || "") + '">💬 ' + _lhFechaCorta(String(l.ultimoMensaje.fecha).slice(0, 10)) + '</div>' : '') + '</td>'
-        + '<td>' + (l.promociones ? '<span class="lh-promo" title="Aceptó recibir promociones">✓ Sí</span>' : '<span class="lh-td-sub">—</span>') + '</td>'
+        + '<td>' + (l.promocionesBaja ? '<span class="lh-baja" title="Pidió no recibir promociones">🚫 Baja</span>' : l.promociones ? '<span class="lh-promo" title="Aceptó recibir promociones">✓ Sí</span>' : '<span class="lh-td-sub">—</span>') + '</td>'
         + '<td onclick="event.stopPropagation()">' + (wa ? '<a class="lh-btn-wa" href="' + wa + '" target="_blank" rel="noopener" title="WhatsApp">' + LH_ICONOS.wa + '</a>' : '') + '</td>'
       + '</tr>';
     }).join("")
@@ -39722,7 +39726,7 @@ const LH_MULTI = {
   servicio: { ph: "Todos los servicios", corto: "Servicios", opciones: () => LH_SERVICIOS.map(x => [x, x]) },
   etapa:    { ph: "Todas las etapas",    corto: "Etapas",    opciones: () => LH_ETAPAS.map(x => [x, x]) },
   interes:  { ph: "Todo el interés",     corto: "Interés",   opciones: () => Object.keys(LH_INTERES).map(k => [k, LH_INTERES[k].txt]) },
-  promos:   { ph: "Promociones: todos",  corto: "Promociones", opciones: () => [["si", "✓ Acepta promociones"], ["no", "No ha aceptado"]] }
+  promos:   { ph: "Promociones: todos",  corto: "Promociones", opciones: () => [["si", "✓ Aceptó promociones"], ["no", "No ha marcado"], ["baja", "🚫 Pidió no recibir"]] }
 };
 function _lhPintarMulti(campo){
   const el = document.getElementById("lh-f-" + campo);
@@ -39948,7 +39952,7 @@ function _lhCampCola(){
   const tpl = _lhPlantillas.find(p => p.id === _lhCamp.tpl) || _lhPlantillas[0];
   const leads = _lhCamp.ids.map(id => _lhLeads.find(l => l.id === id)).filter(Boolean);
   const sinTel = leads.filter(l => !_lhWaUrl(l.telefono));
-  const sinPermiso = tpl.tipo === "promocion" ? leads.filter(l => _lhWaUrl(l.telefono) && !l.promociones) : [];
+  const sinPermiso = tpl.tipo === "promocion" ? leads.filter(l => _lhWaUrl(l.telefono) && l.promocionesBaja) : [];
   const cola = leads.filter(l => _lhWaUrl(l.telefono) && sinPermiso.indexOf(l) < 0);
   return { tpl, cola, sinTel, sinPermiso };
 }
@@ -39965,7 +39969,7 @@ function _lhPintarCampania(){
   ov.onclick = function(e){ if(e.target === ov) lhCerrarCampania(); };
   let cuerpo = "";
   if(!cola.length){
-    cuerpo = '<div class="lh-aviso">Ninguno de estos leads puede recibir esta plantilla' + (sinPermiso.length ? ': es una promoción y no aceptaron recibir promociones' : '') + (sinTel.length ? (sinPermiso.length ? '; ' : ': ') + sinTel.length + ' sin teléfono' : '') + '.</div>';
+    cuerpo = '<div class="lh-aviso">Ninguno de estos leads puede recibir esta plantilla' + (sinPermiso.length ? ': es una promoción y pidieron no recibir promociones' : '') + (sinTel.length ? (sinPermiso.length ? '; ' : ': ') + sinTel.length + ' sin teléfono' : '') + '.</div>';
   } else {
     const r = _lhLlenar(tpl.texto, _lhDatosPlantilla(l));
     const texto = _lhCamp.editado[l.id + "|" + tpl.id] != null ? _lhCamp.editado[l.id + "|" + tpl.id] : r.texto;
@@ -39980,6 +39984,7 @@ function _lhPintarCampania(){
       + '<div class="lh-camp-botones">'
         + '<button type="button" class="lh-btn lh-btn-sec" onclick="lhCampMover(-1)"' + (_lhCamp.idx ? '' : ' disabled') + '>‹ Anterior</button>'
         + '<button type="button" class="lh-btn lh-btn-sec" onclick="lhCampOmitir()">Omitir</button>'
+        + (tpl.tipo === "promocion" ? '<button type="button" class="lh-btn lh-btn-sec" title="Pidió no recibir promociones: se omite y ya no le llegan" onclick="lhCampBaja()">🚫 BAJA</button>' : '')
         + '<button type="button" class="lh-btn lh-camp-wa" id="lh-camp-enviar" onclick="lhCampEnviar()">💬 Abrir WhatsApp' + (cola.length > 1 ? ' y seguir' : '') + '</button>'
       + '</div>'
       + '<div class="lh-camp-dest">Abrir en: <label><input type="radio" name="lh-wa-dest" value="web"' + (_waDestino() === "web" ? ' checked' : '') + ' onchange="_waSetDestino(this.value);_lhPintarCampania()"> WhatsApp Web</label>'
@@ -39992,7 +39997,7 @@ function _lhPintarCampania(){
         + (_lhCamp.estado[x.id] === "enviado" ? '✅' : _lhCamp.estado[x.id] === "omitido" ? '⏭️' : '⏳') + ' ' + _lhEsc(x.nombre) + '</button>').join("") + '</div>' : '');
   }
   const excl = [];
-  if(sinPermiso.length) excl.push(sinPermiso.length + ' sin permiso de promociones');
+  if(sinPermiso.length) excl.push(sinPermiso.length + (sinPermiso.length === 1 ? ' pidió' : ' pidieron') + ' no recibir promociones');
   if(sinTel.length) excl.push(sinTel.length + ' sin teléfono');
   ov.innerHTML = '<div class="lh-hoja lh-hoja-ancha" style="border-radius:18px;max-width:640px;">'
     + '<div class="lh-hoja-head"><div><div class="lh-eyebrow">HOME by ROMSA · WhatsApp</div><div class="lh-hoja-tit">Enviar plantilla' + (cola.length > 1 ? ' a ' + cola.length + ' leads' : '') + '</div></div>'
@@ -40000,7 +40005,7 @@ function _lhPintarCampania(){
     + '<div class="lh-hoja-body">'
       + '<div class="lh-pills lh-camp-tpls">' + _lhPlantillas.map(p => '<button type="button" class="lh-pill' + (p.id === tpl.id ? ' lh-pill-on' : '') + '" data-lh-tpl="' + _lhEsc(p.id) + '" onclick="lhCampTpl(\'' + _lhEsc(p.id) + '\')">' + (p.tipo === "promocion" ? '📣 ' : '💬 ') + _lhEsc(p.nombre) + '</button>').join("") + '</div>'
       + '<div style="margin:6px 0 4px;"><button type="button" class="lh-link" onclick="lhAbrirPlantillas()">✏️ Editar o crear plantillas</button></div>'
-      + (excl.length ? '<div class="lh-camp-alerta">No se les envía: ' + excl.join(" · ") + (tpl.tipo === "promocion" ? ' (las promociones solo van a quien aceptó recibirlas)' : '') + '.</div>' : '')
+      + (excl.length ? '<div class="lh-camp-alerta">No se les envía: ' + excl.join(" · ") + (tpl.tipo === "promocion" ? ' (marcados con 🚫 BAJA)' : '') + '.</div>' : '')
       + (cola.length > 1 ? '<div class="lh-camp-progreso">✅ ' + enviados + ' de ' + cola.length + ' enviados</div>' : '')
       + cuerpo
     + '</div></div>';
@@ -40039,13 +40044,23 @@ async function lhCampCopiar(k, btn){
   showToast(ok ? "📋 Imagen copiada: pégala en WhatsApp con Ctrl + V" : "⚠️ No se pudo copiar la imagen");
   if(ok && btn){ btn.textContent = "✅ Copiada"; setTimeout(() => { btn.textContent = "📋 Copiar"; }, 2500); }
 }
+function lhCampBaja(){
+  const { cola } = _lhCampCola(); const l = cola[_lhCamp.idx]; if(!l) return;
+  if(!confirm(l.nombre + " pidió no recibir promociones. ¿Marcarlo como BAJA? Ya no le llegarán promociones.")) return;
+  l.promocionesBaja = true; l.promociones = false;
+  const ref = _lhRef();
+  if(ref) ref.doc(l.id).set({ promocionesBaja: true, promociones: false, notas: (l.notas ? l.notas + "\n" : "") + _lhHoy() + " · 🚫 Pidió no recibir promociones", actualizadoEn: new Date().toISOString() }, { merge: true })
+    .catch(e => showToast("⚠️ No se guardó: " + e.message));
+  showToast("🚫 " + l.nombre + " ya no recibirá promociones");
+  _lhPintarCampania();
+}
 async function lhCampCopiarTexto(btn){
   const t = (document.getElementById("lh-camp-texto") || {}).value || "";
   try{ await navigator.clipboard.writeText(t); showToast("📋 Texto copiado: pégalo en WhatsApp con Ctrl + V"); if(btn){ btn.textContent = "✅ Copiado"; setTimeout(() => { btn.textContent = "📋 Copiar texto"; }, 2500); } }
   catch(e){ prompt("Copia el texto:", t); }
 }
 function lhCerrarCampania(){ document.getElementById("lh-campania")?.remove(); }
-function lhCampTpl(id){ _lhCamp.tpl = id; _lhCamp.idx = 0; _lhPintarCampania(); }
+function lhCampTpl(id){ if(id !== _lhCamp.tpl) _lhCamp.estado = {}; _lhCamp.tpl = id; _lhCamp.idx = 0; _lhPintarCampania(); }
 function lhCampIr(i){ _lhCamp.idx = i; _lhPintarCampania(); }
 function lhCampMover(n){ _lhCamp.idx = Math.max(0, _lhCamp.idx + n); _lhPintarCampania(); }
 function _lhCampSiguiente(){
@@ -40118,7 +40133,7 @@ function _lhPintarPlantillas(){
       + (p ? '<div class="lh-tpl-editor">'
         + '<label class="lh-lbl" for="lh-tpl-nombre">Nombre</label><input id="lh-tpl-nombre" class="lh-input" maxlength="60" value="' + _lhEsc(p.nombre) + '">'
         + '<label class="lh-lbl">Tipo</label><div class="lh-pills" id="lh-tpl-tipo">'
-          + [["seguimiento", "💬 Seguimiento"], ["promocion", "📣 Promoción (solo a quien aceptó promociones)"]].map(t => '<button type="button" class="lh-pill' + (p.tipo === t[0] ? ' lh-pill-on' : '') + '" data-valor="' + t[0] + '" onclick="this.parentNode.querySelectorAll(\'.lh-pill\').forEach(b=>b.classList.toggle(\'lh-pill-on\', b===this))">' + t[1] + '</button>').join("") + '</div>'
+          + [["seguimiento", "💬 Seguimiento"], ["promocion", "📣 Promoción (a todos, menos quien pidió BAJA)"]].map(t => '<button type="button" class="lh-pill' + (p.tipo === t[0] ? ' lh-pill-on' : '') + '" data-valor="' + t[0] + '" onclick="this.parentNode.querySelectorAll(\'.lh-pill\').forEach(b=>b.classList.toggle(\'lh-pill-on\', b===this))">' + t[1] + '</button>').join("") + '</div>'
         + '<label class="lh-lbl" for="lh-tpl-texto">Mensaje</label><div id="lh-tpl-barra-sitio"></div><textarea id="lh-tpl-texto" class="lh-input" rows="8" oninput="_lhTplVista()">' + _lhEsc(p.texto) + '</textarea>'
         + '<label class="lh-lbl">Flyer <span class="lh-opc">(opcional · imagen que pegas en WhatsApp con Ctrl + V)</span></label>'
         + '<div class="lh-tpl-flyer" id="lh-tpl-flyer">' + (p.flyerId ? '<span class="lh-td-sub">Cargando…</span>' : '<span class="lh-td-sub">Sin flyer</span>') + '</div>'
@@ -40249,7 +40264,7 @@ window.lhSelUno = lhSelUno; window.lhSelTodos = lhSelTodos; window.lhAbrirCampan
 window.lhCampTpl = lhCampTpl; window.lhCampIr = lhCampIr; window.lhCampMover = lhCampMover; window.lhCampOmitir = lhCampOmitir; window.lhCampEnviar = lhCampEnviar;
 window.lhAbrirPlantillas = lhAbrirPlantillas; window.lhTplElegir = lhTplElegir; window.lhTplNueva = lhTplNueva; window.lhTplGuardar = lhTplGuardar;
 window.lhTplSubirFlyer = lhTplSubirFlyer; window.lhTplQuitarFlyer = lhTplQuitarFlyer; window.lhCampPegar = lhCampPegar; window.lhCampCopiar = lhCampCopiar;
-window.lhTplFormato = lhTplFormato; window.lhCampCopiarTexto = lhCampCopiarTexto; window._waSetDestino = _waSetDestino; window._lhPintarCampania = _lhPintarCampania;
+window.lhTplFormato = lhTplFormato; window.lhCampBaja = lhCampBaja; window.lhCampCopiarTexto = lhCampCopiarTexto; window._waSetDestino = _waSetDestino; window._lhPintarCampania = _lhPintarCampania;
 window.lhTplEliminar = lhTplEliminar; window.lhTplRestaurar = lhTplRestaurar; window.lhCerrarPlantillas = lhCerrarPlantillas; window.lhTplInsertar = lhTplInsertar; window._lhTplVista = _lhTplVista;
 
 // ── Detalle / edición ───────────────────────────────────────────────────
@@ -40293,7 +40308,8 @@ function lhAbrirDetalle(id){
           + (l.solicitudWeb && l.solicitudWeb.tipo ? '<br>Pidió: <b>' + (l.solicitudWeb.tipo === "visita" ? 'visita técnica ' + _lhEsc(l.solicitudWeb.dia) + ', ' + _lhEsc(l.solicitudWeb.franja) : 'apartar fecha (que lo contacten)') + '</b>' : '')
         + '</div>' : '')
       + (_lhInteresClave(l) ? '<div class="lh-interes-fila" id="lh-d-interes">Interés: ' + _lhChipInteres(l) + '</div>' : '')
-      + '<label class="lh-check"><input type="checkbox" id="lh-d-promos"' + (l.promociones ? ' checked' : '') + '> Acepta recibir promociones por WhatsApp</label>'
+      + '<label class="lh-check"><input type="checkbox" id="lh-d-promos"' + (l.promociones && !l.promocionesBaja ? ' checked' : '') + ' onchange="if(this.checked){var b=document.getElementById(\'lh-d-baja\');if(b)b.checked=false;}"> Acepta recibir promociones por WhatsApp</label>'
+      + '<label class="lh-check"><input type="checkbox" id="lh-d-baja"' + (l.promocionesBaja ? ' checked' : '') + ' onchange="if(this.checked){var p=document.getElementById(\'lh-d-promos\');if(p)p.checked=false;}"> 🚫 Pidió no recibir promociones (BAJA)</label>'
       + '<div class="lh-grid2">'
         + '<div><label class="lh-lbl">Nombre <span class="lh-req">*</span></label><input id="lh-d-nombre" class="lh-input" value="' + _lhEsc(l.nombre) + '"></div>'
         + '<div><label class="lh-lbl">Teléfono</label><input id="lh-d-tel" class="lh-input" type="tel" inputmode="tel" value="' + _lhEsc(_lhTelBonito(l.telefono)) + '"></div>'
@@ -40328,7 +40344,7 @@ function lhExportar(){
     ["Dirección", l => l.direccion], ["Canal", l => l.canal], ["Servicio", l => l.servicio], ["Sistema cotizado", l => l.sistemaWeb],
     ["m²", l => l.m2], ["Medida aproximada", l => l.medidaAprox], ["Total cotizado", l => l.totalWeb || l.totalCot], ["Interés", l => { const i = LH_INTERES[_lhInteresClave(l)]; return i ? i.txt.replace(/^\S+\s/, "") : ""; }], ["Folio", l => l.cotizacionFolio], ["Etapa", l => l.etapa],
     ["Fecha de contacto", l => l.fechaContacto], ["Próximo seguimiento", l => l.proximoSeguimiento],
-    ["Ahora no (motivo)", l => l.motivoAhoraNo], ["Acepta promociones", l => l.promociones ? "Sí" : "No"], ["Notas", l => l.notas]
+    ["Ahora no (motivo)", l => l.motivoAhoraNo], ["Promociones", l => ({ si: "Aceptó", no: "No ha marcado", baja: "Pidió no recibir" })[_lhPromoEstado(l)]], ["Notas", l => l.notas]
   ];
   const celda = v => { const t = v == null ? "" : String(v); return /[",\n;]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
   const csv = "\uFEFF" + [col.map(c => c[0]).join(",")].concat(lista.map(l => col.map(c => celda(c[1](l))).join(","))).join("\r\n");
@@ -40352,7 +40368,8 @@ function lhGuardarDetalle(id){
     nombre: nombre, telefono: telefono, canal: val("lh-d-canal") || l.canal, servicio: val("lh-d-servicio"),
     fechaContacto: val("lh-d-fecha") || l.fechaContacto, proximoSeguimiento: val("lh-d-seg"), fechaVisita: val("lh-d-visita"),
     direccion: val("lh-d-dir").trim(), notas: val("lh-d-notas").trim(), actualizadoEn: new Date().toISOString(),
-    promociones: !!(document.getElementById("lh-d-promos") || {}).checked
+    promociones: !!(document.getElementById("lh-d-promos") || {}).checked && !(document.getElementById("lh-d-baja") || {}).checked,
+    promocionesBaja: !!(document.getElementById("lh-d-baja") || {}).checked
   };
   const guardar = function(){ _lhActualizar(id, cambios).then(function(ok){ if(ok){ document.getElementById("lh-detalle")?.remove(); showToast("✓ Lead actualizado"); } }); };
   if(dup){

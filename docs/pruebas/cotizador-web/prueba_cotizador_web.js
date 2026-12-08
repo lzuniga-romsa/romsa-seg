@@ -374,7 +374,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     await a.screenshot({ path: path.join(OUT, 'cotizador-10-tabla.png') });
     const [descarga] = await Promise.all([a.waitForEvent('download', { timeout: 10000 }), a.click('#lh-exportar')]);
     const csv = fs.readFileSync(await descarga.path(), 'utf8');
-    ok(csv.charCodeAt(0) === 0xFEFF && /^\uFEFFNombre,Teléfono,WhatsApp,Dirección/.test(csv) && /Ana López,686 555 1234,https:\/\/wa\.me\/526865551234,"?Av\. Reforma 123, Col\. Centro"?/.test(csv) && /,Sí,/.test(csv) && /,Interés,/.test(csv) && /,Interesado,/.test(csv) && /\.csv$/.test(descarga.suggestedFilename()), '"⬇️ Exportar a Excel": CSV con nombre, teléfono, WhatsApp, dirección, m², total y promociones (' + descarga.suggestedFilename() + ')');
+    ok(csv.charCodeAt(0) === 0xFEFF && /^\uFEFFNombre,Teléfono,WhatsApp,Dirección/.test(csv) && /Ana López,686 555 1234,https:\/\/wa\.me\/526865551234,"?Av\. Reforma 123, Col\. Centro"?/.test(csv) && /,Promociones,/.test(csv) && /,Aceptó,/.test(csv) && /,Interés,/.test(csv) && /,Interesado,/.test(csv) && /\.csv$/.test(descarga.suggestedFilename()), '"⬇️ Exportar a Excel": CSV con nombre, teléfono, WhatsApp, dirección, m², total y promociones (' + descarga.suggestedFilename() + ')');
     await a.screenshot({ path: path.join(OUT, 'cotizador-5-lead.png') });
     await a.evaluate(() => document.getElementById('lh-detalle')?.remove());
 
