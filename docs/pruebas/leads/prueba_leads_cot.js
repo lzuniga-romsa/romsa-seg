@@ -68,6 +68,7 @@ const COTS = [
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
   try {
     const ctxA = await contexto(b, false);
+    await ctxA.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
     const a = await pagina(ctxA);
     await a.setViewportSize({ width: 1280, height: 900 });
     await a.goto(BASE + '/index.html'); await a.waitForTimeout(700); await entrar(a, 'lzuniga@romsaindustrial.com');
@@ -148,6 +149,130 @@ const COTS = [
     await a.waitForTimeout(600);
     const zoe = await a.evaluate(async () => (await db.collection('home_leads').where('nombre', '==', 'Zoe Auto').get()).docs.map(d => d.data()));
     ok(auto1 && auto1.nuevo && auto2 && auto2.vinculado === auto1.nuevo && zoe.length === 1 && zoe[0].cotizacionId === 'cZ2' && zoe[0].totalCot === 11111 && zoe[0].m2 === 25 && zoe[0].direccion === 'Calle Z 10' && (zoe[0].cotizacionesVinculadas || []).length === 2, 'Cotización automática: crea el lead; la segunda del mismo teléfono se vincula (sin duplicar) y queda la más reciente');
+
+    // ═══ Filtros de selección múltiple ═══
+    await a.evaluate(() => { selectModule('leadshome'); lhSetVista('tabla'); }); await a.waitForTimeout(600);
+    await a.click('#lh-f-servicio .lh-multi-btn');
+    ok(await a.isVisible('#lh-f-servicio .lh-multi-pop'), 'Servicio: se abre la lista con casillas');
+    await a.click('#lh-f-servicio input[value="Piso estampado"]'); await a.click('#lh-f-servicio input[value="Grind and Seal / Poliuretano"]'); await a.waitForTimeout(300);
+    const multi = await a.evaluate(() => ({ btn: document.querySelector('#lh-f-servicio .lh-multi-btn').textContent, filas: document.querySelectorAll('.lh-tabla tbody tr').length,
+      esperado: _lhLeads.filter(l => ['Piso estampado', 'Grind and Seal / Poliuretano'].includes(l.servicio)).length, total: _lhLeads.length }));
+    ok(multi.btn === 'Servicios (2)' && multi.filas === multi.esperado && multi.esperado < multi.total && multi.esperado > 1, 'Dos servicios a la vez: "Servicios (2)" y la tabla muestra los de ambos ' + JSON.stringify(multi));
+    await a.click('body', { position: { x: 5, y: 5 } }); await a.waitForTimeout(200);
+    ok(!(await a.isVisible('#lh-f-servicio .lh-multi-pop')), 'Al tocar fuera, la lista se cierra (el filtro se queda)');
+    await a.evaluate(() => { lhSetFiltro('etapa', ['Cotización enviada', 'Ganado']); }); await a.waitForTimeout(200);
+    const et = await a.evaluate(() => ({ filas: document.querySelectorAll('.lh-tabla tbody tr').length, esp: _lhLeads.filter(l => ['Piso estampado', 'Grind and Seal / Poliuretano'].includes(l.servicio) && ['Cotización enviada', 'Ganado'].includes(l.etapa)).length }));
+    ok(et.filas === et.esp && et.esp > 0, 'Se combinan: 2 servicios × 2 etapas (' + et.filas + ')');
+    await a.evaluate(() => lhLimpiarFiltros()); await a.waitForTimeout(200);
+    await a.evaluate(async () => { await db.collection('home_leads').doc(_lhLeads.find(l => l.nombre === 'Rosa Uno').id).update({ promociones: true }); }); await a.waitForTimeout(600);
+    await a.evaluate(() => lhSetFiltro('promos', ['si'])); await a.waitForTimeout(200);
+    ok(await a.evaluate(() => Array.from(document.querySelectorAll('.lh-tabla tbody tr')).every(tr => /✓ Sí/.test(tr.innerText)) && document.querySelectorAll('.lh-tabla tbody tr').length >= 1), 'Filtro "Promociones": solo los que aceptaron');
+    await a.evaluate(() => lhLimpiarFiltros()); await a.waitForTimeout(200);
+    await a.screenshot({ path: path.join(OUT, 'leads-4-filtros.png') });
+
+    // ═══ Plantillas: enviar a varios seleccionados ═══
+    ok(await a.evaluate(() => getComputedStyle(document.getElementById('lh-sel-barra')).display === 'none'), 'Sin selección no se ve la barra de seleccionados');
+    const ids = await a.evaluate(() => [_lhLeads.find(l => l.nombre === 'Rosa Uno').id, _lhLeads.find(l => l.nombre === 'Beto Dos').id, _lhLeads.find(l => l.nombre === 'Carla Tres').id]);
+    for (const id of ids) await a.click('[data-lh-sel="' + id + '"]');
+    ok(/3 leads seleccionados/.test(await a.textContent('#lh-sel-barra')), 'Barra: "3 leads seleccionados · 💬 Enviar plantilla"');
+    await a.click('#lh-sel-barra .lh-btn-pri'); await a.waitForSelector('#lh-campania');
+    const c1 = await a.evaluate(() => ({ tit: document.querySelector('#lh-campania .lh-hoja-tit').textContent, txt: document.getElementById('lh-camp-texto').value, quien: document.querySelector('.lh-camp-quien').innerText, al: document.getElementById('lh-campania').innerText }));
+    ok(/Enviar plantilla a 2 leads/.test(c1.tit) && /1 sin teléfono/.test(c1.al), 'Carla (sin teléfono) queda fuera: "a 2 leads" ' + c1.tit);
+    ok(/^Hola Rosa, soy .* de HOME by ROMSA/.test(c1.txt) && /HOME-20261203-005/.test(c1.txt) && /40 m²/.test(c1.txt) && /Rosa Uno/.test(c1.quien) && /📄 Cotización HOME-20261203-005\n🏠 .*· 40 m²\n💰 Total: \$20,000\.00 \(IVA incluido\)/.test(c1.txt) && !/Ver completa/.test(c1.txt), 'Plantilla de seguimiento con resumen de su cotización (folio, servicio, m², total); sin enlace, esa línea no va ' + JSON.stringify(c1.txt.slice(0, 120)));
+    await a.screenshot({ path: path.join(OUT, 'leads-5-plantilla.png') });
+    WA.length = 0;
+    const [pop1] = await Promise.all([a.waitForEvent('popup', { timeout: 8000 }).catch(() => null), a.click('#lh-camp-enviar')]);
+    await a.waitForTimeout(800);
+    const u1 = decodeURIComponent(((pop1 && pop1.url()) || WA[0] || '').split('text=')[1] || '');
+    ok(/^https:\/\/wa\.me\/526861000001\?text=/.test((pop1 && pop1.url()) || WA[0] || '') && /Hola Rosa/.test(u1), 'Abre WhatsApp de Rosa con el mensaje');
+    if (pop1) await pop1.close();
+    ok(/Beto Dos/.test(await a.textContent('.lh-camp-quien')) && /1 de 2 enviados/.test(await a.textContent('.lh-camp-progreso')), 'Pasa sola a la siguiente (Beto) · "1 de 2 enviados"');
+    const rosaL = await leer(a, 'home_leads', ids[0]);
+    ok(rosaL.ultimoMensaje && rosaL.ultimoMensaje.plantilla === 'Seguimiento de cotización' && (rosaL.mensajes || []).length === 1 && /💬 WhatsApp: «Seguimiento de cotización»/.test(rosaL.notas) && rosaL.proximoSeguimiento === iso(3), 'Queda anotado en el lead (nota, último mensaje) y su seguimiento pasa a dentro de 3 días');
+    await a.click('#lh-campania .lh-camp-botones button:has-text("Omitir")'); await a.waitForTimeout(200);
+    // Promoción: solo a quien aceptó promociones; lo de [corchetes] se completa antes
+    await a.click('[data-lh-tpl="promo"]'); await a.waitForTimeout(200);
+    const pr = await a.evaluate(() => ({ tit: document.querySelector('#lh-campania .lh-hoja-tit').textContent, al: document.getElementById('lh-campania').innerText }));
+    ok(/Enviar plantilla$/.test(pr.tit.trim()) && /1 sin permiso de promociones/.test(pr.al) && /Completa antes de enviar: \[PROMOCIÓN\]/.test(pr.al) && /responde BAJA/.test(await a.inputValue('#lh-camp-texto')), 'Promoción: solo Rosa (Beto no aceptó), pide completar [PROMOCIÓN] y trae "responde BAJA"');
+    WA.length = 0; await a.click('#lh-camp-enviar'); await a.waitForTimeout(400);
+    ok(!WA.length, 'Con [PROMOCIÓN] sin completar no abre WhatsApp');
+    await a.fill('#lh-camp-texto', (await a.inputValue('#lh-camp-texto')).replace('[PROMOCIÓN]', '10% de descuento'));
+    const [pop2] = await Promise.all([a.waitForEvent('popup', { timeout: 8000 }).catch(() => null), a.click('#lh-camp-enviar')]);
+    await a.waitForTimeout(600);
+    ok(/10% de descuento/.test(decodeURIComponent(((pop2 && pop2.url()) || WA[0] || '')) ), 'Ya completada, se envía con el texto editado');
+    if (pop2) await pop2.close();
+    // Editor de plantillas
+    await a.click('text=✏️ Editar o crear plantillas'); await a.waitForSelector('#lh-plantillas');
+    ok((await a.$$('.lh-tpl-item')).length === 7, 'Vienen 7 plantillas sugeridas');
+    await a.click('text=＋ Nueva plantilla'); await a.fill('#lh-tpl-nombre', 'Aviso de visita'); await a.fill('#lh-tpl-texto', 'Hola ');
+    await a.click('.lh-tpl-var:has-text("Nombre")'); await a.type('#lh-tpl-texto', ', tu folio es '); await a.click('.lh-tpl-var:has-text("Folio")');
+    ok(await a.inputValue('#lh-tpl-texto') === 'Hola {nombre}, tu folio es {folio}' && /^Hola \w+, tu folio es/.test(await a.textContent('#lh-tpl-vista')), 'Variables con un toque y vista previa con un lead real');
+    // Formato de WhatsApp y emojis
+    await a.fill('#lh-tpl-texto', 'Hola {nombre}, precio especial');
+    await a.evaluate(() => { const t = document.getElementById('lh-tpl-texto'); t.focus(); t.selectionStart = 15; t.selectionEnd = 30; });
+    await a.click('.lh-tpl-fmt[title^="Negritas"]');
+    await a.evaluate(() => { const t = document.getElementById('lh-tpl-texto'); t.selectionStart = t.selectionEnd = t.value.length; });
+    await a.click('.lh-tpl-emoji:has-text("🎉")');
+    const fmt = await a.evaluate(() => ({ val: document.getElementById('lh-tpl-texto').value, html: document.getElementById('lh-tpl-vista').innerHTML, barraAntes: !!(document.querySelector('.lh-tpl-barra').compareDocumentPosition(document.getElementById('lh-tpl-texto')) & 4) }));
+    ok(fmt.val === 'Hola {nombre}, *precio especial*🎉' && /<b>precio especial<\/b>🎉/.test(fmt.html) && fmt.barraAntes, 'Botones de formato y emojis arriba del mensaje; la vista previa muestra las negritas como en WhatsApp ' + JSON.stringify(fmt.val));
+    await a.fill('#lh-tpl-texto', '_hoy_ ~$500~ ```x```'); await a.evaluate(() => _lhTplVista());
+    ok(/<i>hoy<\/i> <s>\$500<\/s> <code>x<\/code>/.test(await a.innerHTML('#lh-tpl-vista')), 'Cursiva, tachado y monoespaciado en la vista previa');
+    await a.fill('#lh-tpl-texto', 'Hola {nombre}, a meses sin intereses'); await a.click('#lh-tpl-guardar');
+    ok(/sin intereses/.test(await a.textContent('#lh-tpl-error')), 'No deja guardar "sin intereses"');
+    await a.fill('#lh-tpl-texto', 'Hola {nombre}, tu folio es {folio}'); await a.click('#lh-tpl-guardar'); await a.waitForTimeout(800);
+    const guardadas = await a.evaluate(async () => (await db.collection('crm_config').doc('leads_plantillas').get()).data().plantillas.map(p => p.nombre));
+    ok(guardadas.length === 8 && guardadas.includes('Aviso de visita'), 'Se guarda en el CRM (8 plantillas)');
+    await a.evaluate(() => { lhCerrarPlantillas(); lhCerrarCampania(); lhSelTodos(false); });
+    // Desde el detalle de un lead
+    await a.evaluate(id => lhAbrirDetalle(id), ids[1]); await a.waitForTimeout(300);
+    await a.click('#lh-d-plantilla'); await a.waitForSelector('#lh-campania');
+    ok(/Beto Dos/.test(await a.textContent('.lh-camp-quien')) && !/de 2/.test(await a.textContent('#lh-campania .lh-hoja-tit')) && (await a.$$('.lh-camp-tpls .lh-pill')).length === 8, 'Desde el detalle: "💬 Plantilla" para ese lead, con la plantilla nueva en la lista');
+    await a.evaluate(() => { lhCerrarCampania(); document.getElementById('lh-detalle')?.remove(); lhRender(); }); await a.waitForTimeout(300);
+    const filaR = await a.evaluate(id => (document.querySelector('.lh-tabla tr[data-lh-id="' + id + '"]') || {}).innerText || '', ids[0]);
+    ok(/💬/.test(filaR), 'La tabla marca "💬 fecha" del último mensaje enviado');
+
+    // ═══ Resumen, hoja de la cotización y flyer (para pegar con Ctrl + V) ═══
+    const irmaId = await a.evaluate(async () => {
+      const c = document.createElement('canvas'); c.width = 600; c.height = 850; const x = c.getContext('2d');
+      x.fillStyle = '#fff'; x.fillRect(0, 0, 600, 850); x.fillStyle = '#0B1F3A'; x.fillRect(0, 0, 600, 160); x.fillStyle = '#fff'; x.font = 'bold 44px sans-serif'; x.fillText('HOME', 40, 100);
+      x.fillStyle = '#0B1F3A'; x.font = 'bold 30px sans-serif'; x.fillText('COTIZACIÓN HOME-20261206-017', 40, 230); x.font = '24px sans-serif'; x.fillText('Total $12,345.00', 40, 290);
+      await db.collection('enlaces_cotizacion').doc('HOME-20261206-017-ABCD').set({ folio: 'HOME-20261206-017', paginas: [c.toDataURL('image/jpeg', 0.8)], cotizacionId: 'cI' });
+      await db.collection('cotizaciones').doc('cI').set({ enlaceCodigo: 'HOME-20261206-017-ABCD', enlaceCliente: 'https://romsaindustrial-obras.com/c/#HOME-20261206-017-ABCD', ivaIncluido: true }, { merge: true });
+      return _lhLeads.find(l => l.nombre === 'Irma Nueve').id;
+    });
+    await a.waitForFunction(() => (cotizaciones.find(c => c.id === 'cI') || {}).enlaceCodigo, null, { timeout: 10000 }).catch(() => {});
+    // Flyer en la plantilla de seguimiento
+    await a.evaluate(() => lhAbrirPlantillas('seguimiento')); await a.waitForSelector('#lh-plantillas');
+    const flyerPng = await a.evaluate(() => { const c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const x = c.getContext('2d');
+      const g = x.createLinearGradient(0, 0, 0, 1350); g.addColorStop(0, '#0B1F3A'); g.addColorStop(1, '#1E5BA8'); x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
+      x.fillStyle = '#C36F4A'; x.fillRect(80, 520, 920, 8); x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = 'bold 90px sans-serif'; x.fillText('HOME by ROMSA', 540, 300);
+      x.font = 'bold 150px sans-serif'; x.fillText('10% OFF', 540, 760); x.font = '54px sans-serif'; x.fillText('en tu piso estampado', 540, 880); x.font = '40px sans-serif'; x.fillText('Diciembre 2026', 540, 1180);
+      return c.toDataURL('image/png').split(',')[1]; });
+    await a.setInputFiles('#lh-plantillas input[type=file]', { name: 'flyer.png', mimeType: 'image/png', buffer: Buffer.from(flyerPng, 'base64') });
+    await a.waitForSelector('#lh-tpl-flyer img', { timeout: 10000 }).catch(() => {});
+    const plant = await a.evaluate(async () => (await db.collection('crm_config').doc('leads_plantillas').get()).data().plantillas.find(p => p.id === 'seguimiento'));
+    const fl = plant && plant.flyerId ? await leer(a, 'leads_flyers', plant.flyerId) : null;
+    ok(fl && /^data:image\/jpeg;base64,/.test(fl.img) && fl.img.length < 900000 && await a.isVisible('#lh-tpl-flyer img'), 'Editor: "📷 Subir flyer" lo guarda (JPEG reducido) y lo muestra');
+    await a.screenshot({ path: path.join(OUT, 'leads-7-flyer-editor.png') });
+    await a.evaluate(() => lhCerrarPlantillas());
+    // Enviar a Irma: resumen con enlace + flyer + hoja de la cotización
+    await a.evaluate(id => lhAbrirCampania([id]), irmaId); await a.waitForSelector('#lh-camp-adj .lh-camp-img img', { timeout: 15000 }).catch(() => {});
+    await a.waitForTimeout(600);
+    const adj = await a.evaluate(() => ({ txt: document.getElementById('lh-camp-texto').value, imgs: Array.from(document.querySelectorAll('#lh-camp-adj [data-lh-adj]')).map(d => d.dataset.lhAdj), sel: (document.querySelector('#lh-camp-adj input:checked') || {}).value }));
+    ok(/📄 Cotización HOME-20261206-017/.test(adj.txt) && /💰 Total: \$12,345\.00 \(IVA incluido\)/.test(adj.txt) && /🗓️ Válida hasta el /.test(adj.txt) && /👉 Ver completa: https:\/\/romsaindustrial-obras\.com\/c\/#HOME-20261206-017-ABCD/.test(adj.txt), 'Resumen con folio, total, vigencia y "Ver completa" con su enlace');
+    ok(JSON.stringify(adj.imgs) === '["flyer","hoja"]' && adj.sel === 'flyer', 'Imágenes para pegar: flyer de la plantilla (marcado) y hoja de su cotización');
+    await a.screenshot({ path: path.join(OUT, 'leads-6-adjuntos.png') });
+    const [pop3] = await Promise.all([a.waitForEvent('popup', { timeout: 8000 }).catch(() => null), a.click('#lh-camp-enviar')]);
+    await a.waitForTimeout(700);
+    const clip = await a.evaluate(async () => { try{ const it = await navigator.clipboard.read(); if(!it.length || it[0].types.indexOf('image/png') < 0) return null; const b = await it[0].getType('image/png'); const bm = await createImageBitmap(b); return { w: bm.width, h: bm.height }; }catch(e){ return 'error: ' + e.message; } });
+    ok(clip && clip.w === 960 && clip.h === 1200, 'Al "Abrir WhatsApp" el flyer (reducido a 1200 px) queda copiado (PNG) para pegar con Ctrl + V ' + JSON.stringify(clip));
+    ok(/^https:\/\/wa\.me\/526861000009\?text=/.test((pop3 && pop3.url()) || WA[WA.length - 1] || ''), 'Y se abre el chat de Irma con el texto');
+    if (pop3) await pop3.close();
+    await a.evaluate(id => lhAbrirCampania([id]), irmaId); await a.waitForSelector('#lh-camp-adj [data-lh-adj="hoja"] button', { timeout: 15000 }).catch(() => {});
+    await a.click('#lh-camp-adj [data-lh-adj="hoja"] button'); await a.waitForTimeout(600);
+    const clip2 = await a.evaluate(async () => { try{ const it = await navigator.clipboard.read(); const b = await it[0].getType('image/png'); const bm = await createImageBitmap(b); return { w: bm.width, h: bm.height }; }catch(e){ return 'error: ' + e.message; } });
+    ok(clip2 && clip2.w === 600 && clip2.h === 850, '"📋 Copiar" de la hoja de la cotización la copia para pegarla también ' + JSON.stringify(clip2));
+    await a.evaluate(() => lhCerrarCampania());
 
     ok(!a.errs.filter(e => !/ResizeObserver/.test(e)).length, 'Sin errores de JavaScript ' + a.errs.join(' | ').slice(0, 300));
   } catch (e) { console.error(e); ok(false, 'Excepción: ' + e.message); }
