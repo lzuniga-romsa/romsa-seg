@@ -1029,6 +1029,12 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
 .lh-tpl-item-on{background:#0B1F3A;color:#fff;border-color:#0B1F3A;}
 .lh-tpl-vars{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:11.5px;color:rgba(11,31,58,.6);margin-top:6px;}
 .lh-tpl-var{font-family:var(--font);font-size:11px;font-weight:700;background:#EEF4FD;color:#1E5BA8;border:1px solid rgba(30,91,168,.25);border-radius:12px;padding:3px 8px;cursor:pointer;}
+.lh-tpl-barra{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 6px;}
+.lh-tpl-fmt{width:32px;height:30px;font-family:var(--font);font-size:14px;color:#0B1F3A;background:#fff;border:1px solid rgba(11,31,58,.18);border-radius:7px;cursor:pointer;}
+.lh-tpl-emoji{width:30px;height:30px;font-size:16px;line-height:1;background:#fff;border:1px solid rgba(11,31,58,.1);border-radius:7px;cursor:pointer;padding:0;}
+.lh-tpl-fmt:hover,.lh-tpl-emoji:hover{background:#F7F3EE;}
+.lh-tpl-sep{width:1px;height:22px;background:rgba(11,31,58,.15);margin:0 4px;}
+.lh-tpl-vista code{font-family:monospace;font-size:12.5px;}
 .lh-tpl-vista{white-space:pre-wrap;font-size:13px;line-height:1.45;background:#DCF8C6;border-radius:10px 10px 10px 2px;padding:10px 12px;color:#111;max-width:420px;}
 .lh-tpl-pie{display:flex;justify-content:space-between;align-items:center;margin-top:12px;}
 @media (max-width:640px){ .lh-tpl-grid{grid-template-columns:1fr;} .lh-tpl-lista{flex-direction:row;flex-wrap:wrap;} }
@@ -40084,11 +40090,16 @@ function _lhPintarPlantillas(){
         + '<label class="lh-lbl" for="lh-tpl-nombre">Nombre</label><input id="lh-tpl-nombre" class="lh-input" maxlength="60" value="' + _lhEsc(p.nombre) + '">'
         + '<label class="lh-lbl">Tipo</label><div class="lh-pills" id="lh-tpl-tipo">'
           + [["seguimiento", "💬 Seguimiento"], ["promocion", "📣 Promoción (solo a quien aceptó promociones)"]].map(t => '<button type="button" class="lh-pill' + (p.tipo === t[0] ? ' lh-pill-on' : '') + '" data-valor="' + t[0] + '" onclick="this.parentNode.querySelectorAll(\'.lh-pill\').forEach(b=>b.classList.toggle(\'lh-pill-on\', b===this))">' + t[1] + '</button>').join("") + '</div>'
-        + '<label class="lh-lbl" for="lh-tpl-texto">Mensaje</label><textarea id="lh-tpl-texto" class="lh-input" rows="8" oninput="_lhTplVista()">' + _lhEsc(p.texto) + '</textarea>'
+        + '<label class="lh-lbl" for="lh-tpl-texto">Mensaje</label><div id="lh-tpl-barra-sitio"></div><textarea id="lh-tpl-texto" class="lh-input" rows="8" oninput="_lhTplVista()">' + _lhEsc(p.texto) + '</textarea>'
         + '<label class="lh-lbl">Flyer <span class="lh-opc">(opcional · imagen que pegas en WhatsApp con Ctrl + V)</span></label>'
         + '<div class="lh-tpl-flyer" id="lh-tpl-flyer">' + (p.flyerId ? '<span class="lh-td-sub">Cargando…</span>' : '<span class="lh-td-sub">Sin flyer</span>') + '</div>'
         + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;"><label class="lh-btn lh-btn-sec lh-mini" style="cursor:pointer;">📷 ' + (p.flyerId ? 'Cambiar flyer' : 'Subir flyer') + '<input type="file" accept="image/*" hidden onchange="lhTplSubirFlyer(this)"></label>'
         + (p.flyerId ? '<button type="button" class="lh-link lh-link-quitar" onclick="lhTplQuitarFlyer()">Quitar flyer</button>' : '') + '</div>'
+        + '<div class="lh-tpl-barra"><button type="button" class="lh-tpl-fmt" title="Negritas (*texto*)" onclick="lhTplFormato(\'*\')"><b>N</b></button>'
+          + '<button type="button" class="lh-tpl-fmt" title="Cursiva (_texto_)" onclick="lhTplFormato(\'_\')"><i>C</i></button>'
+          + '<button type="button" class="lh-tpl-fmt" title="Tachado (~texto~), p. ej. un precio anterior" onclick="lhTplFormato(\'~\')"><s>S</s></button>'
+          + '<span class="lh-tpl-sep"></span>' + LH_EMOJIS.map(e => '<button type="button" class="lh-tpl-emoji" onclick="lhTplInsertar(\'' + e + '\')">' + e + '</button>').join("")
+          + '<span class="lh-td-sub" style="font-size:11px;">Más emojis: Windows + .</span></div>'
         + '<div class="lh-tpl-vars">Toca para insertar: ' + LH_VARIABLES.map(v => '<button type="button" class="lh-tpl-var" onclick="lhTplInsertar(\'{' + v[0] + '}\')">' + _lhEsc(v[1]) + '</button>').join("") + '</div>'
         + '<label class="lh-lbl">Así se vería' + (ejemplo ? ' con ' + _lhEsc(ejemplo.nombre) : '') + '</label><div class="lh-tpl-vista" id="lh-tpl-vista"></div>'
         + '<div id="lh-tpl-error" class="lh-error"></div>'
@@ -40097,6 +40108,9 @@ function _lhPintarPlantillas(){
     + '</div></div>';
   document.body.appendChild(ov);
   ov._ejemplo = ejemplo;
+  // La barra de formato va pegada arriba del mensaje
+  const barra = ov.querySelector(".lh-tpl-barra"), sitio = document.getElementById("lh-tpl-barra-sitio");
+  if(barra && sitio) sitio.replaceWith(barra);
   _lhTplVista();
   if(p && p.flyerId) _lhFlyer(p.flyerId).then(function(f){
     const box = document.getElementById("lh-tpl-flyer");
@@ -40133,11 +40147,30 @@ function _lhLeerEditorPlantilla(p){
   if(t && t.value.trim() && !/sin intereses/i.test(t.value)) p.texto = t.value.trim();
   if(on) p.tipo = on.dataset.valor;
 }
+// Formato de WhatsApp para la vista previa: *negritas*, _cursiva_, ~tachado~ y ```monoespaciado```
+function _lhFormatoWa(texto){
+  return _lhEsc(texto)
+    .replace(/```([\s\S]+?)```/g, '<code>$1</code>')
+    .replace(/(^|[^0-9A-Za-zÁÉÍÓÚÜÑáéíóúüñ*])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?![0-9A-Za-zÁÉÍÓÚÜÑáéíóúüñ*])/g, '$1<b>$2</b>')
+    .replace(/(^|[^0-9A-Za-zÁÉÍÓÚÜÑáéíóúüñ_])_([^\s_](?:[^_\n]*[^\s_])?)_(?![0-9A-Za-zÁÉÍÓÚÜÑáéíóúüñ_])/g, '$1<i>$2</i>')
+    .replace(/(^|[^0-9A-Za-zÁÉÍÓÚÜÑáéíóúüñ~])~([^\s~](?:[^~\n]*[^\s~])?)~(?![0-9A-Za-zÁÉÍÓÚÜÑáéíóúüñ~])/g, '$1<s>$2</s>');
+}
 function _lhTplVista(){
   const ov = document.getElementById("lh-plantillas"), v = document.getElementById("lh-tpl-vista"), t = document.getElementById("lh-tpl-texto");
   if(!ov || !v || !t) return;
   const r = ov._ejemplo ? _lhLlenar(t.value, _lhDatosPlantilla(ov._ejemplo)) : { texto: t.value };
-  v.textContent = r.texto;
+  v.innerHTML = _lhFormatoWa(r.texto);
+}
+// Botones de formato: envuelven lo seleccionado (o insertan los símbolos)
+const LH_EMOJIS = ["👋", "🙌", "😊", "🏠", "✨", "🛡️", "📅", "💰", "✅", "👉", "📄", "🎉"];
+function lhTplFormato(marca){
+  const t = document.getElementById("lh-tpl-texto"); if(!t) return;
+  const i = t.selectionStart, j = t.selectionEnd, sel = t.value.slice(i, j);
+  const nuevo = sel ? marca + sel.trim() + marca + (/\s$/.test(sel) ? " " : "") : marca + marca;
+  t.value = t.value.slice(0, i) + nuevo + t.value.slice(j);
+  t.focus();
+  if(sel){ t.selectionStart = i; t.selectionEnd = i + nuevo.length; } else { t.selectionStart = t.selectionEnd = i + marca.length; }
+  _lhTplVista();
 }
 function lhTplInsertar(txt){
   const t = document.getElementById("lh-tpl-texto"); if(!t) return;
@@ -40187,6 +40220,7 @@ window.lhSelUno = lhSelUno; window.lhSelTodos = lhSelTodos; window.lhAbrirCampan
 window.lhCampTpl = lhCampTpl; window.lhCampIr = lhCampIr; window.lhCampMover = lhCampMover; window.lhCampOmitir = lhCampOmitir; window.lhCampEnviar = lhCampEnviar;
 window.lhAbrirPlantillas = lhAbrirPlantillas; window.lhTplElegir = lhTplElegir; window.lhTplNueva = lhTplNueva; window.lhTplGuardar = lhTplGuardar;
 window.lhTplSubirFlyer = lhTplSubirFlyer; window.lhTplQuitarFlyer = lhTplQuitarFlyer; window.lhCampPegar = lhCampPegar; window.lhCampCopiar = lhCampCopiar;
+window.lhTplFormato = lhTplFormato;
 window.lhTplEliminar = lhTplEliminar; window.lhTplRestaurar = lhTplRestaurar; window.lhCerrarPlantillas = lhCerrarPlantillas; window.lhTplInsertar = lhTplInsertar; window._lhTplVista = _lhTplVista;
 
 // ── Detalle / edición ───────────────────────────────────────────────────

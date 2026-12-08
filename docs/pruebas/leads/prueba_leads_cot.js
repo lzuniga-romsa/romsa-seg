@@ -207,6 +207,16 @@ const COTS = [
     await a.click('text=＋ Nueva plantilla'); await a.fill('#lh-tpl-nombre', 'Aviso de visita'); await a.fill('#lh-tpl-texto', 'Hola ');
     await a.click('.lh-tpl-var:has-text("Nombre")'); await a.type('#lh-tpl-texto', ', tu folio es '); await a.click('.lh-tpl-var:has-text("Folio")');
     ok(await a.inputValue('#lh-tpl-texto') === 'Hola {nombre}, tu folio es {folio}' && /^Hola \w+, tu folio es/.test(await a.textContent('#lh-tpl-vista')), 'Variables con un toque y vista previa con un lead real');
+    // Formato de WhatsApp y emojis
+    await a.fill('#lh-tpl-texto', 'Hola {nombre}, precio especial');
+    await a.evaluate(() => { const t = document.getElementById('lh-tpl-texto'); t.focus(); t.selectionStart = 15; t.selectionEnd = 30; });
+    await a.click('.lh-tpl-fmt[title^="Negritas"]');
+    await a.evaluate(() => { const t = document.getElementById('lh-tpl-texto'); t.selectionStart = t.selectionEnd = t.value.length; });
+    await a.click('.lh-tpl-emoji:has-text("🎉")');
+    const fmt = await a.evaluate(() => ({ val: document.getElementById('lh-tpl-texto').value, html: document.getElementById('lh-tpl-vista').innerHTML, barraAntes: !!(document.querySelector('.lh-tpl-barra').compareDocumentPosition(document.getElementById('lh-tpl-texto')) & 4) }));
+    ok(fmt.val === 'Hola {nombre}, *precio especial*🎉' && /<b>precio especial<\/b>🎉/.test(fmt.html) && fmt.barraAntes, 'Botones de formato y emojis arriba del mensaje; la vista previa muestra las negritas como en WhatsApp ' + JSON.stringify(fmt.val));
+    await a.fill('#lh-tpl-texto', '_hoy_ ~$500~ ```x```'); await a.evaluate(() => _lhTplVista());
+    ok(/<i>hoy<\/i> <s>\$500<\/s> <code>x<\/code>/.test(await a.innerHTML('#lh-tpl-vista')), 'Cursiva, tachado y monoespaciado en la vista previa');
     await a.fill('#lh-tpl-texto', 'Hola {nombre}, a meses sin intereses'); await a.click('#lh-tpl-guardar');
     ok(/sin intereses/.test(await a.textContent('#lh-tpl-error')), 'No deja guardar "sin intereses"');
     await a.fill('#lh-tpl-texto', 'Hola {nombre}, tu folio es {folio}'); await a.click('#lh-tpl-guardar'); await a.waitForTimeout(800);
