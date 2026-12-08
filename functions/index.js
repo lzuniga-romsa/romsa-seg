@@ -402,3 +402,4 @@ const cotizador = require("./cotizador");
 exports.cotizadorHomeCrear = cotizador.cotizadorHomeCrear;
 exports.cotizadorHomePdf = cotizador.cotizadorHomePdf;
 exports.cotizadorHomeAgendar = cotizador.cotizadorHomeAgendar;
+exports.agendaRecordatorios = cotizador.agendaRecordatorios;

@@ -834,6 +834,10 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
 .ag-quitar{background:none;border:none;color:#B42318;font-size:20px;cursor:pointer;padding:0 4px;line-height:1;}
 .ag-fechas{display:grid;grid-template-columns:1fr 1fr 120px;gap:8px;}
 .ag-mini{font-size:11.5px;padding:6px 10px;}
+.ag-equipo-fila{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
+.ag-equipo-fila #ag-equipo{display:inline-flex;flex-wrap:wrap;gap:6px;}
+.ag-eq{border-color:rgba(30,91,168,.35);color:#1E5BA8;}
+.lh-btn.ag-eq-on,.lh-btn.ag-eq-on:disabled{background:#ECFDF3;border-color:rgba(18,183,106,.4);color:#05603A;opacity:1;cursor:default;}
 .ag-error{color:#B42318;font-size:12.5px;font-weight:600;margin:8px 0 0;}
 .ag-marca{letter-spacing:.4px;}
 .ag-buscar{position:relative;}
@@ -40517,6 +40521,31 @@ const AG_MARCAS = {
   home:       { txt: "HOME by ROMSA",    corto: "HOME",  color: "#C36F4A" },
   rackline:   { txt: "RACKLINE",         corto: "RACKLINE", color: "#0C2340" }
 };
+// Equipo ROMSA: se agregan con un click. Reciben el aviso al agendar y los
+// recordatorios (2 h antes en citas y visitas; un día antes a las 8:00 am en
+// obras). Mismos datos en functions/cotizador.js (AGENDA_EQUIPO).
+const AG_EQUIPO = [
+  { corto: "Luis Fernando", nombre: "Luis Fernando Zúñiga", correo: "lzuniga@romsaindustrial.com", tel: "6863513988" },
+  { corto: "Sergio", nombre: "Sergio Andre Román", correo: "sroman@romsaindustrial.com", tel: "6861383117" }
+];
+function _agEsEquipo(p, e){ return String((p && p.correo) || "").trim().toLowerCase() === e.correo; }
+function agAgregarEquipo(i){
+  const e = AG_EQUIPO[i]; if(!e || !_agEdit) return;
+  _agLeerEditor();
+  if(_agEdit.invitados.some(p => _agEsEquipo(p, e))) return;
+  // Si hay una fila vacía, se usa esa
+  const vacia = _agEdit.invitados.find(p => !p.nombre && !p.correo && !p.tel);
+  if(vacia) Object.assign(vacia, { nombre: e.nombre, correo: e.correo, tel: e.tel });
+  else _agEdit.invitados.push({ id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), nombre: e.nombre, correo: e.correo, tel: e.tel, codigo: "" });
+  _agPintarInvitados();
+}
+function _agPintarEquipo(){
+  const box = document.getElementById("ag-equipo"); if(!box || !_agEdit) return;
+  box.innerHTML = AG_EQUIPO.map(function(e, i){
+    const ya = _agEdit.invitados.some(p => _agEsEquipo(p, e));
+    return '<button type="button" class="lh-btn lh-btn-sec ag-mini ag-eq' + (ya ? ' ag-eq-on' : '') + '"' + (ya ? ' disabled' : '') + ' onclick="agAgregarEquipo(' + i + ')">' + (ya ? '✓ ' : '+ ') + _agEsc(e.corto) + '</button>';
+  }).join("");
+}
 const AG_TIPOS = {
   obra:   { txt: "Obra",           ico: "🏗️", agendada: "Obra agendada" },
   visita: { txt: "Visita técnica", ico: "📐", agendada: "Visita técnica agendada" },
@@ -40820,6 +40849,7 @@ function agElegirPill(grupo, valor){
   if(cont) cont.outerHTML = _agPills(grupo, grupo === "tipo" ? AG_TIPOS : AG_MARCAS, valor);
   if(grupo === "tipo"){
     const l = document.getElementById("ag-titulo-lbl"); if(l) l.firstChild.textContent = AG_TIPOS[valor].txt + " ";
+    const h = document.getElementById("ag-hora-opc"); if(h) h.textContent = valor === "obra" ? "(opc.)" : "*";
   }
 }
 function _agOpcionesCuadrilla(sel){
@@ -40848,7 +40878,7 @@ function _agPintarEditor(){
       + '<div class="ag-fechas">'
         + '<div><label class="lh-lbl" for="ag-inicio">Del <span class="lh-req">*</span></label><input id="ag-inicio" class="lh-input" type="date" value="' + _agEsc(o.inicio) + '" onchange="agFechaInicio()"></div>'
         + '<div><label class="lh-lbl" for="ag-fin">Al <span class="lh-req">*</span></label><input id="ag-fin" class="lh-input" type="date" value="' + _agEsc(o.fin) + '"></div>'
-        + '<div><label class="lh-lbl" for="ag-hora">Hora <span class="lh-opc">(opc.)</span></label><input id="ag-hora" class="lh-input" type="time" value="' + _agEsc(o.hora) + '"></div>'
+        + '<div><label class="lh-lbl" for="ag-hora">Hora <span class="lh-opc" id="ag-hora-opc">' + (_agTipoDe(o) === "obra" ? '(opc.)' : '*') + '</span></label><input id="ag-hora" class="lh-input" type="time" value="' + _agEsc(o.hora) + '"></div>'
       + '</div>'
       + '<label class="lh-lbl" for="ag-cliente">Cliente <span class="lh-opc">(opcional)</span></label>'
       + '<input id="ag-cliente" class="lh-input" maxlength="100" value="' + _agEsc(o.cliente) + '">'
@@ -40860,7 +40890,8 @@ function _agPintarEditor(){
       + '<textarea id="ag-notas" class="lh-input" rows="2" maxlength="500">' + _agEsc(o.notas) + '</textarea>'
       + '<label class="lh-lbl">Personas invitadas <span class="lh-opc">(confirman asistencia con un enlace; correo y/o celular)</span></label>'
       + '<div id="ag-invitados"></div>'
-      + '<button type="button" class="lh-btn lh-btn-sec ag-mini" onclick="agAgregarInvitado()">+ Agregar persona</button>'
+      + '<div class="ag-equipo-fila"><button type="button" class="lh-btn lh-btn-sec ag-mini" onclick="agAgregarInvitado()">+ Agregar persona</button><span id="ag-equipo"></span></div>'
+      + '<div class="lh-td-sub" style="font-size:11.5px;margin-top:4px;">🔔 Luis Fernando y Sergio reciben aviso al guardar y un recordatorio: 2 horas antes en citas y visitas; un día antes a las 8:00 a. m. en obras.</div>'
       + '<label class="lh-check" style="margin-top:10px;"><input type="checkbox" id="ag-auto-correo" checked> ✉️ Al guardar, mandar el correo con el enlace a quien tenga correo (nuevos o si cambia la fecha)</label>'
       + '<div id="ag-pend-wa"></div>'
       + '<p class="ag-error" id="ag-error" role="alert" hidden></p>'
@@ -40931,6 +40962,7 @@ function agQuitarInvitado(id){
 function _agPintarInvitados(){
   const cont = document.getElementById("ag-invitados");
   if(!cont || !_agEdit) return;
+  setTimeout(_agPintarEquipo, 0);
   // Conserva lo que se está escribiendo
   document.querySelectorAll("#ag-invitados [data-ag-inv]").forEach(function(row){
     const p = _agEdit.invitados.find(x => x.id === row.dataset.agInv);
@@ -40981,6 +41013,7 @@ async function agGuardar(){
   if(!o.titulo){ _agErrorEditor(o.tipo === "obra" ? "Escribe el nombre de la obra." : "Escribe de qué es la " + AG_TIPOS[o.tipo].txt.toLowerCase() + "."); return; }
   if(!/^\d{4}-\d{2}-\d{2}$/.test(o.inicio) || !/^\d{4}-\d{2}-\d{2}$/.test(o.fin)){ _agErrorEditor("Elige las fechas de la obra."); return; }
   if(o.fin < o.inicio){ _agErrorEditor("La fecha final no puede ser antes de la inicial."); return; }
+  if(o.tipo !== "obra" && !/^\d{2}:\d{2}$/.test(o.hora || "")){ _agErrorEditor("Pon la hora de la " + AG_TIPOS[o.tipo].txt.toLowerCase() + " (el recordatorio llega 2 horas antes)."); return; }
   o.invitados = o.invitados.filter(p => p.nombre || p.correo || p.tel);
   for(const p of o.invitados){
     if(!p.nombre){ _agErrorEditor("Falta el nombre de una persona invitada."); return; }
@@ -41010,6 +41043,8 @@ async function agGuardar(){
     // Si cambian fecha u hora, las confirmaciones anteriores ya no valen
     const base = _agEditBase;
     const cambioFecha = base && (base.inicio !== o.inicio || base.fin !== o.fin || (base.hora || "") !== (o.hora || ""));
+    // Para el recordatorio: si se agenda (o cambia la fecha) después de su hora, ya no se manda
+    if(nuevo || cambioFecha || (base && base.tipo !== o.tipo)) doc.fechaEn = ahora;
     const batch = db.batch();
     batch.set(ref.doc(o.id), doc, { merge: true });
     o.invitados.forEach(function(p){
@@ -41107,7 +41142,7 @@ function agCopiarEnlace(codigo){
 window.agInit = agInit; window.agNueva = agNueva; window.agAbrir = agAbrir; window.agAbrirCot = agAbrirCot;
 window.agMesMover = agMesMover; window.agIrHoy = agIrHoy; window.agElegirDia = agElegirDia;
 window.agCerrarEditor = agCerrarEditor; window.agGuardar = agGuardar; window.agEliminar = agEliminar;
-window.agElegirCot = agElegirCot; window.agBuscarCot = agBuscarCot; window.agCerrarBusquedaCot = agCerrarBusquedaCot; window.agQuitarCot = agQuitarCot; window.agElegirPill = agElegirPill; window.agFechaInicio = agFechaInicio; window.agAgregarInvitado = agAgregarInvitado; window.agQuitarInvitado = agQuitarInvitado;
+window.agAgregarEquipo = agAgregarEquipo; window.agElegirCot = agElegirCot; window.agBuscarCot = agBuscarCot; window.agCerrarBusquedaCot = agCerrarBusquedaCot; window.agQuitarCot = agQuitarCot; window.agElegirPill = agElegirPill; window.agFechaInicio = agFechaInicio; window.agAgregarInvitado = agAgregarInvitado; window.agQuitarInvitado = agQuitarInvitado;
 window.agEnviarCorreo = agEnviarCorreo; window.agWhatsApp = agWhatsApp; window.agCopiarEnlace = agCopiarEnlace;
 window.agSuscribir = agSuscribir; window.agRefrescar = agRefrescar; window.agHomeRender = agHomeRender;
 
