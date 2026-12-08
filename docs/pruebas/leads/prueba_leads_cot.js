@@ -68,6 +68,7 @@ const COTS = [
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
   try {
     const ctxA = await contexto(b, false);
+    await ctxA.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
     const a = await pagina(ctxA);
     await a.setViewportSize({ width: 1280, height: 900 });
     await a.goto(BASE + '/index.html'); await a.waitForTimeout(700); await entrar(a, 'lzuniga@romsaindustrial.com');
@@ -177,7 +178,7 @@ const COTS = [
     await a.click('#lh-sel-barra .lh-btn-pri'); await a.waitForSelector('#lh-campania');
     const c1 = await a.evaluate(() => ({ tit: document.querySelector('#lh-campania .lh-hoja-tit').textContent, txt: document.getElementById('lh-camp-texto').value, quien: document.querySelector('.lh-camp-quien').innerText, al: document.getElementById('lh-campania').innerText }));
     ok(/Enviar plantilla a 2 leads/.test(c1.tit) && /1 sin teléfono/.test(c1.al), 'Carla (sin teléfono) queda fuera: "a 2 leads" ' + c1.tit);
-    ok(/^Hola Rosa, soy .* de HOME by ROMSA/.test(c1.txt) && /HOME-20261203-005/.test(c1.txt) && /40 m²/.test(c1.txt) && /Rosa Uno/.test(c1.quien) && /no tiene: Enlace a su cotización/.test(c1.al) && !/Aquí la tienes/.test(c1.txt), 'Plantilla de seguimiento llena con nombre, folio, servicio y m²; sin enlace, quita la línea "Aquí la tienes:" y lo avisa ' + JSON.stringify(c1.txt.slice(0, 120)));
+    ok(/^Hola Rosa, soy .* de HOME by ROMSA/.test(c1.txt) && /HOME-20261203-005/.test(c1.txt) && /40 m²/.test(c1.txt) && /Rosa Uno/.test(c1.quien) && /📄 Cotización HOME-20261203-005\n🏠 .*· 40 m²\n💰 Total: \$20,000\.00 \(IVA incluido\)/.test(c1.txt) && !/Ver completa/.test(c1.txt), 'Plantilla de seguimiento con resumen de su cotización (folio, servicio, m², total); sin enlace, esa línea no va ' + JSON.stringify(c1.txt.slice(0, 120)));
     await a.screenshot({ path: path.join(OUT, 'leads-5-plantilla.png') });
     WA.length = 0;
     const [pop1] = await Promise.all([a.waitForEvent('popup', { timeout: 8000 }).catch(() => null), a.click('#lh-camp-enviar')]);
@@ -219,6 +220,49 @@ const COTS = [
     await a.evaluate(() => { lhCerrarCampania(); document.getElementById('lh-detalle')?.remove(); lhRender(); }); await a.waitForTimeout(300);
     const filaR = await a.evaluate(id => (document.querySelector('.lh-tabla tr[data-lh-id="' + id + '"]') || {}).innerText || '', ids[0]);
     ok(/💬/.test(filaR), 'La tabla marca "💬 fecha" del último mensaje enviado');
+
+    // ═══ Resumen, hoja de la cotización y flyer (para pegar con Ctrl + V) ═══
+    const irmaId = await a.evaluate(async () => {
+      const c = document.createElement('canvas'); c.width = 600; c.height = 850; const x = c.getContext('2d');
+      x.fillStyle = '#fff'; x.fillRect(0, 0, 600, 850); x.fillStyle = '#0B1F3A'; x.fillRect(0, 0, 600, 160); x.fillStyle = '#fff'; x.font = 'bold 44px sans-serif'; x.fillText('HOME', 40, 100);
+      x.fillStyle = '#0B1F3A'; x.font = 'bold 30px sans-serif'; x.fillText('COTIZACIÓN HOME-20261206-017', 40, 230); x.font = '24px sans-serif'; x.fillText('Total $12,345.00', 40, 290);
+      await db.collection('enlaces_cotizacion').doc('HOME-20261206-017-ABCD').set({ folio: 'HOME-20261206-017', paginas: [c.toDataURL('image/jpeg', 0.8)], cotizacionId: 'cI' });
+      await db.collection('cotizaciones').doc('cI').set({ enlaceCodigo: 'HOME-20261206-017-ABCD', enlaceCliente: 'https://romsaindustrial-obras.com/c/#HOME-20261206-017-ABCD', ivaIncluido: true }, { merge: true });
+      return _lhLeads.find(l => l.nombre === 'Irma Nueve').id;
+    });
+    await a.waitForFunction(() => (cotizaciones.find(c => c.id === 'cI') || {}).enlaceCodigo, null, { timeout: 10000 }).catch(() => {});
+    // Flyer en la plantilla de seguimiento
+    await a.evaluate(() => lhAbrirPlantillas('seguimiento')); await a.waitForSelector('#lh-plantillas');
+    const flyerPng = await a.evaluate(() => { const c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const x = c.getContext('2d');
+      const g = x.createLinearGradient(0, 0, 0, 1350); g.addColorStop(0, '#0B1F3A'); g.addColorStop(1, '#1E5BA8'); x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
+      x.fillStyle = '#C36F4A'; x.fillRect(80, 520, 920, 8); x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = 'bold 90px sans-serif'; x.fillText('HOME by ROMSA', 540, 300);
+      x.font = 'bold 150px sans-serif'; x.fillText('10% OFF', 540, 760); x.font = '54px sans-serif'; x.fillText('en tu piso estampado', 540, 880); x.font = '40px sans-serif'; x.fillText('Diciembre 2026', 540, 1180);
+      return c.toDataURL('image/png').split(',')[1]; });
+    await a.setInputFiles('#lh-plantillas input[type=file]', { name: 'flyer.png', mimeType: 'image/png', buffer: Buffer.from(flyerPng, 'base64') });
+    await a.waitForSelector('#lh-tpl-flyer img', { timeout: 10000 }).catch(() => {});
+    const plant = await a.evaluate(async () => (await db.collection('crm_config').doc('leads_plantillas').get()).data().plantillas.find(p => p.id === 'seguimiento'));
+    const fl = plant && plant.flyerId ? await leer(a, 'leads_flyers', plant.flyerId) : null;
+    ok(fl && /^data:image\/jpeg;base64,/.test(fl.img) && fl.img.length < 900000 && await a.isVisible('#lh-tpl-flyer img'), 'Editor: "📷 Subir flyer" lo guarda (JPEG reducido) y lo muestra');
+    await a.screenshot({ path: path.join(OUT, 'leads-7-flyer-editor.png') });
+    await a.evaluate(() => lhCerrarPlantillas());
+    // Enviar a Irma: resumen con enlace + flyer + hoja de la cotización
+    await a.evaluate(id => lhAbrirCampania([id]), irmaId); await a.waitForSelector('#lh-camp-adj .lh-camp-img img', { timeout: 15000 }).catch(() => {});
+    await a.waitForTimeout(600);
+    const adj = await a.evaluate(() => ({ txt: document.getElementById('lh-camp-texto').value, imgs: Array.from(document.querySelectorAll('#lh-camp-adj [data-lh-adj]')).map(d => d.dataset.lhAdj), sel: (document.querySelector('#lh-camp-adj input:checked') || {}).value }));
+    ok(/📄 Cotización HOME-20261206-017/.test(adj.txt) && /💰 Total: \$12,345\.00 \(IVA incluido\)/.test(adj.txt) && /🗓️ Válida hasta el /.test(adj.txt) && /👉 Ver completa: https:\/\/romsaindustrial-obras\.com\/c\/#HOME-20261206-017-ABCD/.test(adj.txt), 'Resumen con folio, total, vigencia y "Ver completa" con su enlace');
+    ok(JSON.stringify(adj.imgs) === '["flyer","hoja"]' && adj.sel === 'flyer', 'Imágenes para pegar: flyer de la plantilla (marcado) y hoja de su cotización');
+    await a.screenshot({ path: path.join(OUT, 'leads-6-adjuntos.png') });
+    const [pop3] = await Promise.all([a.waitForEvent('popup', { timeout: 8000 }).catch(() => null), a.click('#lh-camp-enviar')]);
+    await a.waitForTimeout(700);
+    const clip = await a.evaluate(async () => { try{ const it = await navigator.clipboard.read(); if(!it.length || it[0].types.indexOf('image/png') < 0) return null; const b = await it[0].getType('image/png'); const bm = await createImageBitmap(b); return { w: bm.width, h: bm.height }; }catch(e){ return 'error: ' + e.message; } });
+    ok(clip && clip.w === 960 && clip.h === 1200, 'Al "Abrir WhatsApp" el flyer (reducido a 1200 px) queda copiado (PNG) para pegar con Ctrl + V ' + JSON.stringify(clip));
+    ok(/^https:\/\/wa\.me\/526861000009\?text=/.test((pop3 && pop3.url()) || WA[WA.length - 1] || ''), 'Y se abre el chat de Irma con el texto');
+    if (pop3) await pop3.close();
+    await a.evaluate(id => lhAbrirCampania([id]), irmaId); await a.waitForSelector('#lh-camp-adj [data-lh-adj="hoja"] button', { timeout: 15000 }).catch(() => {});
+    await a.click('#lh-camp-adj [data-lh-adj="hoja"] button'); await a.waitForTimeout(600);
+    const clip2 = await a.evaluate(async () => { try{ const it = await navigator.clipboard.read(); const b = await it[0].getType('image/png'); const bm = await createImageBitmap(b); return { w: bm.width, h: bm.height }; }catch(e){ return 'error: ' + e.message; } });
+    ok(clip2 && clip2.w === 600 && clip2.h === 850, '"📋 Copiar" de la hoja de la cotización la copia para pegarla también ' + JSON.stringify(clip2));
+    await a.evaluate(() => lhCerrarCampania());
 
     ok(!a.errs.filter(e => !/ResizeObserver/.test(e)).length, 'Sin errores de JavaScript ' + a.errs.join(' | ').slice(0, 300));
   } catch (e) { console.error(e); ok(false, 'Excepción: ' + e.message); }
