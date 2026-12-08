@@ -489,8 +489,13 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     ok(!!crm.codigo, 'CRM: la cotización automática tiene su enlace /c/#' + crm.codigo);
     const leadCrm = await a.evaluate(async () => {
       await db.collection('cotizador_publico').doc('config').set({ agenda: false }, { merge: true });
-      return (await db.collection('home_leads').add({ nombre: 'Cliente CRM', telefono: '526861112233', etapa: 'Cotización enviada', canal: 'WhatsApp', notas: 'Nota previa', creadoEn: new Date().toISOString() })).id;
+      // La Cotización automática del CRM ya creó (o vinculó) el lead de este cliente
+      const q = await db.collection('home_leads').where('telefono', 'in', ['6861112233', '526861112233']).get();
+      if (q.size !== 1) return '';
+      await q.docs[0].ref.update({ notas: 'Nota previa' });
+      return q.docs[0].id;
     });
+    ok(!!leadCrm, 'La Cotización automática del CRM creó sola el lead de su cliente (un solo lead con ese teléfono)');
     const c3 = await contexto(b, true); const r3 = await pagina(c3);
     const abrirCrm = async () => { await r3.goto('about:blank'); await r3.goto(BASE + '/c/#' + crm.codigo); await r3.waitForSelector('#ok:not(.oculto)', { timeout: 20000 }).catch(() => {}); await r3.waitForSelector('#cta', { state: 'visible', timeout: 8000 }).catch(() => {}); };
     await abrirCrm();

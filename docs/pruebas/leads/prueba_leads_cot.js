@@ -1,0 +1,159 @@
+// Leads HOME desde cotizaciones HOME (Nuevo lead, importación en bloque y Cotización automática).
+// Emuladores de Auth, Firestore, Storage y Functions; nunca producción.
+// Uso (con TZ=America/Tijuana: el servidor fecha en hora de Mexicali): firebase emulators:exec --config firebase_cotizador.json --project romsa-industrial "node prueba_leads_cot.js <raíz del repo>"
+const { chromium } = require('/opt/node22/lib/node_modules/playwright');
+const path = require('path'), fs = require('fs');
+const RAIZ = process.argv[2] || '/home/user/romsa-seg';
+const SDK = path.join(process.env.REGR_DIR || __dirname, 'node_modules/firebase');
+const LIBS = { 'html2canvas.min.js': 'node_modules/html2canvas/dist/html2canvas.min.js', 'jspdf.umd.min.js': 'node_modules/jspdf/dist/jspdf.umd.min.js' };
+const OUT = path.join(__dirname, 'capturas'); fs.mkdirSync(OUT, { recursive: true });
+const BASE = 'http://127.0.0.1:8765';
+const FS = 'http://127.0.0.1:8085/v1/projects/romsa-industrial/databases/(default)/documents';
+const R = []; const ok = (c, l) => { R.push((c ? 'PASS' : 'FAIL') + ' - ' + l); if (!c) console.error('FAIL:', l); };
+const WA = [];
+
+async function contexto(b, movil){
+  const ctx = await b.newContext(movil ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { viewport: { width: 1280, height: 900 } });
+  await ctx.route('**/*', r => { const u = r.request().url(); const m = u.match(/gstatic\.com\/firebasejs\/[\d.]+\/(firebase-[\w-]+\.js)/);
+    if (m) return r.fulfill({ path: path.join(SDK, m[1]), contentType: 'application/javascript' });
+    const lib = Object.keys(LIBS).find(k => u.includes('cdnjs.cloudflare.com') && u.endsWith(k));
+    if (lib) return r.fulfill({ path: path.join(process.env.REGR_DIR || __dirname, LIBS[lib]), contentType: 'application/javascript' });
+    if (u.startsWith('https://wa.me/')) { WA.push(u); return r.fulfill({ body: '<html><body>WhatsApp</body></html>', contentType: 'text/html' }); }
+    if (/^(file|data|blob):/.test(u) || /^http:\/\/(127\.0\.0\.1|localhost):(9099|8085|9199|8765|5001)\//.test(u)) return r.continue(); return r.abort(); });
+  await ctx.addInitScript(() => {
+    let real; Object.defineProperty(window, 'firebase', { configurable: true, get(){ return real; }, set(v){ real = v; const init = v.initializeApp.bind(v);
+      v.initializeApp = (...a) => { const app = init(...a);
+        try{ if(v.auth) app.auth().useEmulator('http://127.0.0.1:9099', { disableWarnings: true }); }catch(e){}
+        try{ if(v.firestore) app.firestore().useEmulator('127.0.0.1', 8085); }catch(e){}
+        try{ if(v.storage) app.storage().useEmulator('127.0.0.1', 9199); }catch(e){}
+        try{ if(v.functions) app.functions('us-central1').useEmulator('127.0.0.1', 5001); }catch(e){}
+        return app; }; } });
+  });
+  return ctx;
+}
+const pagina = async (ctx) => { const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(String(e))); p.on('dialog', d => d.accept()); return p; };
+async function entrar(p, email){
+  await p.evaluate(async email => { await firebase.auth().createUserWithEmailAndPassword(email, 'secreta123').catch(() => {}); await firebase.auth().signInWithEmailAndPassword(email, 'secreta123'); }, email);
+  await p.waitForFunction(() => typeof window._costeoAcceso === 'boolean' && getComputedStyle(document.getElementById('login-screen')).display === 'none', null, { timeout: 25000 }).catch(() => {});
+  await p.waitForTimeout(1500);
+}
+// Borra los límites por IP (todas las llamadas de la prueba salen de 127.0.0.1)
+async function limpiarLimites(){
+  const r = await fetch(FS + '/cotizador_web_limites?pageSize=300', { headers: { Authorization: 'Bearer owner' } }).then(x => x.json());
+  for (const d of (r.documents || [])) await fetch('http://127.0.0.1:8085/v1/' + d.name, { method: 'DELETE', headers: { Authorization: 'Bearer owner' } });
+}
+const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await db.collection(col).doc(id).get(); return s.exists ? s.data() : null; }, [col, id]);
+
+
+const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const T0 = Date.now() - 10 * 864e5;
+const cot = (id, x) => Object.assign({ id, folio: 'HOME-2026120' + id.slice(-1) + '-0' + id.length, modalidad: 'home', estado: 'pendiente', ts: T0, fecha: iso(-9), creadoPorUid: 'x',
+  partidas: [{ servicio: 'Renovación de Piso Estampado - Brillo', qty: 30, unit: 'm²', precio: 400 }], granTotal: 12960, proyecto: 'Renovación de Piso Estampado - Brillo' }, x);
+const COTS = [
+  cot('cA', { folio: 'HOME-20261201-001', atencion: 'Rosa Uno', tel: '686 100 0001', direccionCliente: 'Calle A 1', granTotal: 15000, fecha: iso(-9), ts: T0 }),
+  cot('cA2', { folio: 'HOME-20261203-005', atencion: 'Rosa Uno', tel: '6861000001', direccionCliente: '', granTotal: 20000, fecha: iso(-7), ts: T0 + 2 * 864e5, partidas: [{ servicio: 'Renovación de Piso Estampado - Color', qty: 40, unit: 'm²', precio: 500 }] }),
+  cot('cB', { folio: 'HOME-20261202-003', atencion: 'Beto Dos', tel: '6861000002', estado: 'aceptada', ts: T0 + 1 }),
+  cot('cC', { folio: 'HOME-20261202-007', atencion: 'Carla Tres', tel: '', ts: T0 + 2 }),
+  cot('cD', { folio: 'HOME-20261204-009', atencion: 'Dani Cuatro', tel: '686-100-0004', ts: T0 + 3, proyecto: 'Sistema Grind and Seal - Brillo', partidas: [{ servicio: 'Sistema Grind and Seal - Brillo', qty: 60, unit: 'm²' }] }),
+  cot('cE', { folio: 'COT-IND-001', modalidad: 'industrial', atencion: 'Industrias Cinco', tel: '6861000005', ts: T0 + 4 }),
+  cot('cF', { folio: 'HOME-20261205-011', atencion: 'Fer Web', tel: '6861000006', leadId: 'lead_web', origen: 'web', ts: T0 + 5 }),
+  cot('cG', { folio: 'HOME-20261205-013', atencion: 'LUIS PRUEBA', tel: '6861000007', ts: T0 + 6 }),
+  cot('cH', { folio: 'HOME-20261205-015', atencion: 'Hugo Ocho', tel: '6861000008', ts: T0 + 7 }),
+  cot('cI', { folio: 'HOME-20261206-017', atencion: 'Irma Nueve', tel: '6861000009', ts: T0 + 8, cotAuto: { m2: 25, direccion: 'Calle I 9', tel: '6861000009' }, granTotal: 12345 }),
+];
+
+(async () => {
+  const srv = require('child_process').spawn('python3', ['-m', 'http.server', '8765', '--bind', '127.0.0.1'], { cwd: RAIZ, stdio: 'ignore' });
+  await new Promise(r => setTimeout(r, 1200));
+  const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+  try {
+    const ctxA = await contexto(b, false);
+    const a = await pagina(ctxA);
+    await a.setViewportSize({ width: 1280, height: 900 });
+    await a.goto(BASE + '/index.html'); await a.waitForTimeout(700); await entrar(a, 'lzuniga@romsaindustrial.com');
+    await a.evaluate(async (cots) => {
+      for (const c of cots) await db.collection('cotizaciones').doc(c.id).set(c);
+      await db.collection('home_leads').doc('lead_dani').set({ nombre: 'Dani Cuatro', telefono: '526861000004', canal: 'Messenger', servicio: '', etapa: 'Nuevo', notas: 'Nota previa', fechaContacto: '2026-11-30', historial: [], creadoEn: new Date().toISOString() });
+      await db.collection('home_leads').doc('lead_hugo').set({ nombre: 'Hugo Ocho', telefono: '6861000008', canal: 'WhatsApp', servicio: 'Piso estampado', etapa: 'Cotización enviada', cotizacionId: 'cH', cotizacionFolio: 'HOME-20261205-015', notas: '', fechaContacto: '2026-12-05', historial: [], creadoEn: new Date().toISOString() });
+      await db.collection('home_leads').doc('lead_web').set({ nombre: 'Fer Web', telefono: '6861000006', canal: 'Cotizador web', etapa: 'Cotización enviada', cotizacionId: 'otra', origen: 'web', historial: [], creadoEn: new Date().toISOString() });
+    }, COTS);
+    await a.waitForFunction(n => (cotizaciones || []).filter(c => /^c[A-I]/.test(c.id)).length === n, COTS.length, { timeout: 15000 }).catch(() => {});
+    await a.evaluate(() => selectModule('leadshome'));
+    await a.waitForFunction(() => _lhCargado && _lhLeads.length >= 3, null, { timeout: 15000 }).catch(() => {});
+    await a.waitForTimeout(500);
+
+    // ═══ (1) Nuevo lead desde una cotización ═══
+    await a.click('text=+ Nuevo lead'); await a.waitForSelector('#lh-n-cot-q');
+    await a.fill('#lh-n-cot-q', 'irma');
+    const hitsI = await a.$$eval('#lh-n-cot-lista [data-lh-cot]', els => els.map(e => e.dataset.lhCot));
+    ok(hitsI.length === 1 && hitsI[0] === 'cI', 'Nuevo lead: el buscador encuentra la cotización HOME al teclear "irma" ' + JSON.stringify(hitsI));
+    await a.fill('#lh-n-cot-q', 'industrias');
+    ok((await a.$$('#lh-n-cot-lista [data-lh-cot]')).length === 0, 'Solo busca cotizaciones de HOME (no las de ROMSA Industrial)');
+    await a.fill('#lh-n-cot-q', '1000009'); await a.click('[data-lh-cot="cI"]');
+    const lleno = await a.evaluate(() => ({ nom: document.getElementById('lh-n-nombre').value, tel: document.getElementById('lh-n-tel').value, dir: document.getElementById('lh-n-dir').value, fecha: document.getElementById('lh-n-fecha').value,
+      canal: (document.querySelector('#lh-nuevo [data-lh-grupo="canal"] .lh-pill-on') || {}).dataset?.valor, serv: (document.querySelector('#lh-nuevo [data-lh-grupo="servicio"] .lh-pill-on') || {}).dataset?.valor, sel: document.getElementById('lh-n-cot-sel').innerText }));
+    ok(lleno.nom === 'Irma Nueve' && lleno.tel === '686 100 0009' && lleno.dir === 'Calle I 9' && lleno.canal === 'WhatsApp' && lleno.serv === 'Piso estampado' && /HOME-20261206-017/.test(lleno.sel) && /25 m²/.test(lleno.sel) && /Cotización enviada/.test(lleno.sel), 'Al elegirla se llenan nombre, celular, dirección, canal WhatsApp, servicio y se ve folio, m² y etapa ' + JSON.stringify(lleno));
+    await a.screenshot({ path: path.join(OUT, 'leads-1-nuevo-desde-cot.png') });
+    await a.click('#lh-nuevo .lh-btn-grande'); await a.waitForTimeout(1200);
+    const irma = await a.evaluate(async () => (await db.collection('home_leads').where('telefono', '==', '6861000009').get()).docs.map(d => d.data())[0]);
+    ok(irma && irma.cotizacionId === 'cI' && irma.cotizacionFolio === 'HOME-20261206-017' && irma.m2 === 25 && irma.totalCot === 12345 && irma.etapa === 'Cotización enviada' && irma.origen === 'cotizacion' && irma.canal === 'WhatsApp' && /HOME-20261206-017/.test(irma.notas), 'Se guarda el lead ligado a la cotización (folio, m², total, etapa)');
+    await a.click('text=+ Nuevo lead'); await a.waitForSelector('#lh-n-cot-q');
+    await a.fill('#lh-n-cot-q', 'hugo');
+    ok(/ya en Leads: Hugo Ocho/.test(await a.textContent('#lh-n-cot-lista')), 'Si la cotización ya tiene lead, lo dice en la búsqueda');
+    await a.click('[data-lh-cot="cH"]');
+    ok(/ya está en el lead/.test(await a.textContent('#lh-n-cot-sel')) && await a.inputValue('#lh-n-nombre') === '', 'Elegir una cotización ya ligada no llena nada y ofrece abrir el lead existente');
+    await a.evaluate(() => document.getElementById('lh-nuevo')?.remove());
+
+    // ═══ (2) Cotizaciones HOME sin lead ═══
+    await a.waitForTimeout(800);
+    ok(/Cotizaciones sin lead\s*5/.test(await a.textContent('#lh-btn-importar')), 'Botón "📄 Cotizaciones sin lead" con el número de personas pendientes (5) ' + JSON.stringify(await a.textContent('#lh-btn-importar')));
+    await a.click('#lh-btn-importar'); await a.waitForSelector('#lh-importar');
+    const filas = await a.$$eval('.lh-imp-fila', els => els.map(e => e.innerText));
+    const resumen = await a.textContent('#lh-imp-resumen');
+    ok(filas.length === 5 && /6 cotizaciones HOME sin lead, de 5 personas/.test(resumen), 'Lista: 6 cotizaciones de 5 personas (no incluye ROMSA Industrial, las del cotizador web ni las que ya tienen lead) — ' + resumen);
+    const rosa = filas.find(f => /Rosa Uno/.test(f)) || '', dani = filas.find(f => /Dani Cuatro/.test(f)) || '', carla = filas.find(f => /Carla Tres/.test(f)) || '', beto = filas.find(f => /Beto Dos/.test(f)) || '';
+    ok(/HOME-20261203-005 \(\+1 más\)/.test(rosa) && /40 m²/.test(rosa) && /Lead nuevo · Cotización enviada/.test(rosa), 'Dos cotizaciones de Rosa (mismo teléfono): un solo lead con la más reciente (+1 más)');
+    ok(/Se vincula a Dani Cuatro/.test(dani) && /sin teléfono/.test(carla) && /Ganado/.test(beto) && /Grind and Seal/.test(dani), 'Dani ya era lead → se vincula; Carla sin teléfono; la aceptada de Beto → Ganado; servicio según el sistema');
+    await a.fill('#lh-imp-q', 'luis');
+    ok((await a.$$('.lh-imp-fila')).length === 1, 'Filtro: "luis" deja solo la prueba de Luis');
+    await a.click('.lh-imp-fila input'); await a.fill('#lh-imp-q', '');
+    ok(/Dar de alta 4 leads/.test(await a.textContent('#lh-imp-ok')), 'Quitar la palomita a la prueba: "Dar de alta 4 leads"');
+    await a.screenshot({ path: path.join(OUT, 'leads-2-importar.png') });
+    await a.click('#lh-imp-ok'); await a.waitForTimeout(1800);
+    const L = await a.evaluate(async () => { const q = await db.collection('home_leads').get(); return q.docs.map(d => Object.assign({ id: d.id }, d.data())); });
+    const by = n => L.filter(l => l.nombre === n);
+    const r1 = by('Rosa Uno')[0] || {};
+    ok(by('Rosa Uno').length === 1 && r1.telefono === '6861000001' && r1.cotizacionId === 'cA2' && JSON.stringify((r1.cotizacionesVinculadas || []).slice().sort()) === '["cA","cA2"]' && r1.m2 === 40 && r1.totalCot === 20000 && r1.direccion === 'Calle A 1' && r1.canal === 'WhatsApp' && r1.servicio === 'Piso estampado' && r1.etapa === 'Cotización enviada' && r1.fechaContacto === iso(-9) && /HOME-20261201-001/.test(r1.notas) && /HOME-20261203-005/.test(r1.notas), 'Rosa: un lead con sus 2 cotizaciones, la más reciente ligada, dirección de la anterior y contacto desde la primera');
+    ok((by('Beto Dos')[0] || {}).etapa === 'Ganado' && (by('Carla Tres')[0] || {}).telefono === '' && !by('LUIS PRUEBA').length, 'Beto queda Ganado, Carla sin teléfono, la prueba de Luis no se da de alta');
+    const d1 = by('Dani Cuatro');
+    ok(d1.length === 1 && d1[0].cotizacionId === 'cD' && d1[0].etapa === 'Cotización enviada' && d1[0].canal === 'Messenger' && d1[0].servicio === 'Grind and Seal / Poliuretano' && /^Nota previa\n.*HOME-20261204-009/.test(d1[0].notas) && (d1[0].historial || []).some(h => h.etapa === 'Cotización enviada'), 'Dani: no se duplica; se vincula, avanza a "Cotización enviada" y conserva canal y nota previa');
+    ok(by('Hugo Ocho').length === 1 && by('Fer Web').length === 1 && !L.some(l => l.nombre === 'Industrias Cinco'), 'No se tocan Hugo (ya ligado), el lead web ni la cotización de ROMSA Industrial');
+    await a.waitForTimeout(600);
+    ok(/Cotizaciones sin lead\s*1/.test(await a.textContent('#lh-btn-importar')), 'Queda pendiente solo la prueba de Luis');
+    await a.click('#lh-btn-importar'); await a.waitForSelector('#lh-importar');
+    ok((await a.$$('.lh-imp-fila')).length === 1 && /LUIS PRUEBA/.test(await a.textContent('#lh-imp-lista')), 'Al volver a abrir, solo sale lo que falta');
+    await a.evaluate(() => document.getElementById('lh-importar')?.remove());
+    // Tabla y detalle
+    await a.evaluate(() => lhSetVista('tabla')); await a.waitForTimeout(400);
+    const filaRosa = await a.evaluate(id => (document.querySelector('.lh-tabla tr[data-lh-id="' + id + '"]') || {}).innerText || '', r1.id);
+    ok(/40 m²/.test(filaRosa) && /\$20,000\.00/.test(filaRosa) && /Solo cotizó/.test(filaRosa), 'Tabla: m², total e interés "Solo cotizó" para los leads de cotizaciones ' + JSON.stringify(filaRosa.replace(/\s+/g, ' ')));
+    await a.screenshot({ path: path.join(OUT, 'leads-3-tabla.png') });
+    await a.evaluate(id => lhAbrirDetalle(id), r1.id); await a.waitForTimeout(400);
+    ok(/📄 Cotización HOME-20261203-005/.test(await a.textContent('#lh-detalle')), 'Detalle: "📄 Cotización HOME-20261203-005" (no "Cotizador web")');
+    await a.evaluate(() => document.getElementById('lh-detalle')?.remove());
+
+    // ═══ (3) Cotización automática: lead solo ═══
+    const auto1 = await a.evaluate(() => _lhLeadDesdeCotAuto({ id: 'cZ1', folio: 'HOME-20261207-021', atencion: 'Zoe Auto', tel: '686 100 0010', ts: Date.now(), fecha: '2026-12-07', granTotal: 9999, direccionCliente: 'Calle Z 10', cotAuto: { m2: 20, direccion: 'Calle Z 10', tel: '686 100 0010' }, partidas: [{ servicio: 'Renovación de Piso Estampado - Brillo', qty: 20, unit: 'm²' }] }));
+    const auto2 = await a.evaluate(() => _lhLeadDesdeCotAuto({ id: 'cZ2', folio: 'HOME-20261207-023', atencion: 'Zoe Auto', tel: '6861000010', ts: Date.now() + 5, fecha: '2026-12-07', granTotal: 11111, cotAuto: { m2: 25 }, partidas: [] }));
+    await a.waitForTimeout(600);
+    const zoe = await a.evaluate(async () => (await db.collection('home_leads').where('nombre', '==', 'Zoe Auto').get()).docs.map(d => d.data()));
+    ok(auto1 && auto1.nuevo && auto2 && auto2.vinculado === auto1.nuevo && zoe.length === 1 && zoe[0].cotizacionId === 'cZ2' && zoe[0].totalCot === 11111 && zoe[0].m2 === 25 && zoe[0].direccion === 'Calle Z 10' && (zoe[0].cotizacionesVinculadas || []).length === 2, 'Cotización automática: crea el lead; la segunda del mismo teléfono se vincula (sin duplicar) y queda la más reciente');
+
+    ok(!a.errs.filter(e => !/ResizeObserver/.test(e)).length, 'Sin errores de JavaScript ' + a.errs.join(' | ').slice(0, 300));
+  } catch (e) { console.error(e); ok(false, 'Excepción: ' + e.message); }
+  finally { await b.close(); srv.kill(); }
+  console.log(R.join('\n'));
+  const f = R.filter(x => x.startsWith('FAIL')).length;
+  console.log('\n' + (R.length - f) + '/' + R.length + ' PASS');
+  process.exit(f ? 1 : 0);
+})();
