@@ -26,9 +26,12 @@ const { initializeApp, getApps } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getStorage } = require("firebase-admin/storage");
 
-// Mismo motivo que en index.js: la app de admin se inicializa al llamar
+// Mismo motivo que en index.js: la app de admin se inicializa al llamar.
+// Se busca la app DEFAULT por nombre: cuando la llamada trae sesión del CRM,
+// firebase-functions crea su propia app interna para validar el token, y
+// getApps() ya no viene vacío aunque la DEFAULT no exista.
 function db() {
-  if (!getApps().length) initializeApp();
+  if (!getApps().some((a) => a.name === "[DEFAULT]")) initializeApp();
   return getFirestore();
 }
 
