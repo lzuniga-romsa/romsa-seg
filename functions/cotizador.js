@@ -117,7 +117,7 @@ function notaAprox(txt, m2) {
 const IVA_HOME = 0.08;
 
 // Antes / Después (copia de index.html, PR del Antes / Después)
-const HOME_AD_FOTOS = ["f01", "f02", "f03", "f04", "f05", "f06", "f07", "f08", "f09", "f10", "f11", "f12"];
+const HOME_AD_FOTOS = ["f01", "f02", "f03", "f04", "f05", "f06", "f07", "f08", "f09", "f10", "f11", "f12", "f13", "f14"];
 const HOME_AD_PARES_DEFAULT = [
   { id: "p1", titulo: "Andador de piso estampado", antes: "f01", despues: "f02" },
   { id: "p2", titulo: "Área de pérgola", antes: "f03", despues: "f04" },
