@@ -17,6 +17,19 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0B1F3A">
 <link rel="icon" href="/favicon-32x32.png">
+<script>
+// ── Meta Pixel ──
+// Pon aquí el ID del pixel (solo números). Vacío = no se carga el pixel.
+// PageView al abrir; "Lead" cuando el lead se guarda con éxito (ver pixelLead).
+window.META_PIXEL_ID = "652726222185289";
+if(/^\d{6,20}$/.test(window.META_PIXEL_ID)){
+  !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+  if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+  t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+  fbq('init', window.META_PIXEL_ID);
+  fbq('track', 'PageView');
+}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -206,6 +219,22 @@
   var fns = app.functions("us-central1");
   var crear = fns.httpsCallable("cotizadorHomeCrear", { timeout: 60000 });
 
+  // ── De dónde viene (anuncios): ?origen=…, ?utm_source=…, ?utm_campaign=…
+  // "origen" manda; si no viene, se usa utm_source. Se guarda en esta pestaña
+  // para que no se pierda al "Cotizar otro piso" o al regresar. Si no vienen,
+  // va vacío.
+  function limpiarParam(v){ return String(v || "").trim().replace(/[^\w\-.+ áéíóúñÁÉÍÓÚÑ]/g, "").slice(0, 60); }
+  var trafico = (function(){
+    var vacio = { origen: "", utm_campaign: "" };
+    var p = null; try{ p = new URLSearchParams(location.search); }catch(e){}
+    var o = p ? limpiarParam(p.get("origen") || p.get("utm_source")) : "", c = p ? limpiarParam(p.get("utm_campaign")) : "";
+    if(o || c){ try{ sessionStorage.setItem("cw_origen", JSON.stringify({ origen: o, utm_campaign: c })); }catch(e){} return { origen: o, utm_campaign: c }; }
+    try{ var g = JSON.parse(sessionStorage.getItem("cw_origen") || "null"); if(g) return { origen: limpiarParam(g.origen), utm_campaign: limpiarParam(g.utm_campaign) }; }catch(e){}
+    return vacio;
+  })();
+  // Meta Pixel: "Lead" cuando el lead quedó guardado (solo si hay pixel)
+  function pixelLead(){ try{ if(typeof window.fbq === "function"){ window.fbq("track", "Lead"); return true; } }catch(e){} return false; }
+
   // Foto: de la galería (fNN) o subida desde el CRM (documento con el JPEG)
   function fotoSrc(ref){
     if(/^f\d{2}$/.test(ref || "")) return Promise.resolve("/assets/home/antes-despues/" + ref + ".jpg");
@@ -331,7 +360,7 @@
     var clave = [datos.opcion, datos.telefono, datos.m2].join("|");
     if(clave !== pequenoEnviado){
       pequenoEnviado = clave;
-      crear(Object.assign({ accion: "pequeno" }, datos)).catch(function(e){ console.warn("[Menos de 10 m²]", e); });
+      crear(Object.assign({ accion: "pequeno" }, datos)).then(function(){ pixelLead(); }).catch(function(e){ console.warn("[Menos de 10 m²]", e); });
     }
     $("pequeno").scrollIntoView({ behavior: "smooth", block: "center" });
   }
@@ -367,7 +396,9 @@
       telefono: $("telefono").value.trim(),
       m2: num($("m2").value),
       promociones: $("promociones").checked,
-      sitio: $("sitio").value
+      sitio: $("sitio").value,
+      origenTrafico: trafico.origen,
+      utmCampaign: trafico.utm_campaign
     };
     if(tam) datos.aprox = tam;
     guardarForma();
@@ -400,7 +431,9 @@
       try{ sessionStorage.setItem("cw_pdf_" + res.codigo, JSON.stringify({ token: res.token, cot: res.cot })); }catch(e){}
       guardarForma({ codigo: res.codigo, firma: firma });
       espera(true, "¡Listo!", "Abriendo tu cotización…");
-      location.href = "/c/#" + res.codigo;
+      // Con pixel: una pausa corta para que el evento "Lead" alcance a salir
+      var conPixel = pixelLead();
+      setTimeout(function(){ location.href = "/c/#" + res.codigo; }, conPixel ? 600 : 0);
     }).catch(function(err){
       console.error("[Cotizador]", err);
       espera(false);
