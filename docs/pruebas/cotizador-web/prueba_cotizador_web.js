@@ -378,6 +378,21 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     await a.click('#lh-f-origen input[value="anuncio_trafico"]'); await a.click('#lh-f-origen input[value="__sin"]'); await a.waitForTimeout(200);
     const sinOrigen = await a.evaluate(id => ({ esta: !!document.querySelector('.lh-tabla tr[data-lh-id="' + id + '"]'), filas: document.querySelectorAll('.lh-tabla tbody tr').length }), priv.leadId);
     ok(opsOrigen.includes('anuncio_trafico') && opsOrigen.includes('__sin') && conOrigen.esta && conOrigen.todas && !sinOrigen.esta && sinOrigen.filas > 0, 'Filtro "Origen": con anuncio_trafico aparece Ana (y solo leads de ese origen); con "Sin origen" no');
+    // Solo con el filtro Origen: resumen "N de M leads" y el Excel trae Origen y Campaña (solo esos leads)
+    await a.evaluate(() => { lhSetFiltro('origen', ['anuncio_trafico']); lhMultiCerrar(); }); await a.waitForTimeout(300);
+    const resOrigen = await a.evaluate(() => (document.querySelector('.lh-resumen-filtro') || {}).innerText || '');
+    const btnOrigen = await a.evaluate(() => document.querySelector('#lh-f-origen .lh-multi-btn').innerText.trim());
+    { const [dl] = await Promise.all([a.waitForEvent('download', { timeout: 10000 }), a.click('#lh-exportar')]);
+      const lineas = fs.readFileSync(await dl.path(), 'utf8').replace(/^\uFEFF/, '').split('\r\n');
+      const enc = lineas[0].split(','), iO = enc.indexOf('Origen'), iC = enc.indexOf('Campaña');
+      // CSV con comillas (la dirección lleva comas)
+      const celdas = f => { const out = []; let cur = '', q = false; for (let i = 0; i < f.length; i++){ const ch = f[i];
+        if (q){ if (ch === '"' && f[i + 1] === '"'){ cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; }
+        else if (ch === '"') q = true; else if (ch === ','){ out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out; };
+      const filas = lineas.slice(1).filter(Boolean).map(celdas);
+      ok(enc.slice(0, 9).join(',') === 'Nombre,Teléfono,WhatsApp,Dirección,Canal,Origen,Campaña,Servicio,Sistema cotizado' && filas.length >= 1 && filas.every(f => f[iO] === 'anuncio_trafico') && filas.some(f => f[iC] === 'promo_dic'),
+        'Exportar a Excel con el filtro Origen: columnas Origen y Campaña después de Canal, y solo los leads de anuncio_trafico (' + filas.length + ')'); }
+    ok(/de \d+ leads/.test(resOrigen) && btnOrigen === 'anuncio_trafico', 'Solo con el filtro Origen: el botón dice "anuncio_trafico" y aparece "N de M leads · Limpiar filtros"');
     await a.evaluate(() => { lhSetFiltro('origen', []); lhMultiCerrar(); }); await a.waitForTimeout(200);
     await a.click('#lh-f-interes .lh-multi-btn'); await a.click('#lh-f-interes input[value="solo"]'); await a.waitForTimeout(200);
     const conSolo = await a.evaluate(id => !!document.querySelector('.lh-tabla tr[data-lh-id="' + id + '"]'), priv.leadId);

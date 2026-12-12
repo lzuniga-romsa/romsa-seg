@@ -39135,7 +39135,7 @@ function lhRender(){
     return;
   }
   const lista = _lhFiltrados();
-  const hayFiltros = _lhFiltros.q || _lhFiltros.canal.length || _lhFiltros.servicio.length || _lhFiltros.etapa.length || _lhFiltros.interes.length || _lhFiltros.promos.length || _lhFiltros.desde || _lhFiltros.hasta || _lhFiltros.sinSeguimiento;
+  const hayFiltros = _lhFiltros.q || _lhFiltros.canal.length || _lhFiltros.servicio.length || _lhFiltros.etapa.length || _lhFiltros.interes.length || _lhFiltros.promos.length || _lhFiltros.origen.length || _lhFiltros.desde || _lhFiltros.hasta || _lhFiltros.sinSeguimiento;
   if(!lista.length){
     cont.innerHTML = '<div class="lh-vacio">Ningún lead coincide con los filtros.<br><button class="lh-link" onclick="lhLimpiarFiltros()">Limpiar filtros</button></div>';
     return;
@@ -40397,7 +40397,7 @@ function lhExportar(){
   if(!lista.length){ showToast("No hay leads para exportar con estos filtros"); return; }
   const col = [
     ["Nombre", l => l.nombre], ["Teléfono", l => _lhTelBonito(l.telefono)], ["WhatsApp", l => _lhWaUrl(l.telefono)],
-    ["Dirección", l => l.direccion], ["Canal", l => l.canal], ["Servicio", l => l.servicio], ["Sistema cotizado", l => l.sistemaWeb],
+    ["Dirección", l => l.direccion], ["Canal", l => l.canal], ["Origen", l => l.origenTrafico], ["Campaña", l => l.utm_campaign], ["Servicio", l => l.servicio], ["Sistema cotizado", l => l.sistemaWeb],
     ["m²", l => l.m2], ["Medida aproximada", l => l.medidaAprox], ["Total cotizado", l => l.totalWeb || l.totalCot], ["Interés", l => { const i = LH_INTERES[_lhInteresClave(l)]; return i ? i.txt.replace(/^\S+\s/, "") : ""; }], ["Folio", l => l.cotizacionFolio], ["Etapa", l => l.etapa],
     ["Fecha de contacto", l => l.fechaContacto], ["Próximo seguimiento", l => l.proximoSeguimiento],
     ["Ahora no (motivo)", l => l.motivoAhoraNo], ["Promociones", l => ({ si: "Aceptó", no: "No ha marcado", baja: "Pidió no recibir" })[_lhPromoEstado(l)]], ["Notas", l => l.notas]

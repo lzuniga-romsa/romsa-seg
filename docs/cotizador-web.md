@@ -222,6 +222,8 @@ Todas las respuestas traen el botón verde para apartar fecha.
 - En **Leads HOME** hay una columna **Origen** (después de Canal, con la campaña
   abajo) y un filtro **Origen**. El filtro muestra los orígenes que existen en
   los leads, más "Sin origen".
+- **⬇️ Exportar a Excel** incluye **Origen** y **Campaña** después de Canal, y
+  respeta todos los filtros (también el de Origen).
 - **Meta Pixel:** el ID va en `cotiza/index.html` (`window.META_PIXEL_ID`, solo
   números). ID actual: `652726222185289`.
   - Vacío: no se carga nada de Facebook.
