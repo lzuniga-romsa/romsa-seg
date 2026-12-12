@@ -11,6 +11,7 @@ const BASE = 'http://127.0.0.1:8765';
 const FS = 'http://127.0.0.1:8085/v1/projects/romsa-industrial/databases/(default)/documents';
 const R = []; const ok = (c, l) => { R.push((c ? 'PASS' : 'FAIL') + ' - ' + l); if (!c) console.error('FAIL:', l); };
 const WA = [];
+const FB = [];   // peticiones al Meta Pixel (connect.facebook.net)
 
 async function contexto(b, movil){
   const ctx = await b.newContext(movil ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { viewport: { width: 1280, height: 900 } });
@@ -18,6 +19,7 @@ async function contexto(b, movil){
     if (m) return r.fulfill({ path: path.join(SDK, m[1]), contentType: 'application/javascript' });
     const lib = Object.keys(LIBS).find(k => u.includes('cdnjs.cloudflare.com') && u.endsWith(k));
     if (lib) return r.fulfill({ path: path.join(__dirname, LIBS[lib]), contentType: 'application/javascript' });
+    if (/facebook\.(net|com)/.test(u)) FB.push(u);
     if (u.startsWith('https://wa.me/')) { WA.push(u); return r.fulfill({ body: '<html><body>WhatsApp</body></html>', contentType: 'text/html' }); }
     if (/^(file|data|blob):/.test(u) || /^http:\/\/(127\.0\.0\.1|localhost):(9099|8085|9199|8765|5001)\//.test(u)) return r.continue(); return r.abort(); });
   await ctx.addInitScript(() => {
@@ -79,7 +81,8 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     await limpiarLimites();
     const ctx = await contexto(b, true);
     const p = await pagina(ctx);
-    await p.goto(BASE + '/cotiza/'); await p.waitForSelector('.op', { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(500);
+    await p.goto(BASE + '/cotiza/?origen=anuncio_trafico&utm_campaign=promo_dic'); await p.waitForSelector('.op', { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(500);
+    ok(await p.evaluate(() => typeof window.fbq === 'undefined') && !FB.length, 'Meta Pixel sin ID: no se carga (sin fbq ni peticiones a Facebook)');
     ok((await p.$$('.op')).length === 4, 'Página /cotiza/ (sin configuración guardada): 4 opciones');
     { const pa = await pagina(ctx); await pa.goto(BASE + '/HOMEbyROMSA-Cotiza'); await pa.waitForURL(/\/cotiza\/$/, { timeout: 10000 }).catch(() => {});
       const og = await (await fetch(BASE + '/HOMEbyROMSA-Cotiza/')).text();
@@ -126,7 +129,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     { const t0p = Date.now(); for (let i = 0; i < 60; i++){ if (await a.evaluate(async () => (await db.collection('home_leads').where('telefono', '==', '6865551234').get()).size) === 1) break; await p.waitForTimeout(500); }
       console.log('   (lead de menos de 10 m² en ' + ((Date.now() - t0p) / 1000).toFixed(1) + ' s)'); }
     const lp = await a.evaluate(async () => { const q = await db.collection('home_leads').where('telefono', '==', '6865551234').get(); return q.docs.map(d => d.data()); });
-    ok(lp.length === 1 && lp[0].etapa === 'Nuevo' && lp[0].canal === 'Cotizador web' && lp[0].m2 === 8 && lp[0].direccion === 'Av. Reforma 123, Col. Centro' && /menos de 10 m²/.test(lp[0].notas) && lp[0].promociones === false, 'Menos de 10 m²: el prospecto queda en Leads HOME (Nuevo, 8 m², teléfono y dirección)');
+    ok(lp.length === 1 && lp[0].etapa === 'Nuevo' && lp[0].canal === 'Cotizador web' && lp[0].m2 === 8 && lp[0].direccion === 'Av. Reforma 123, Col. Centro' && /menos de 10 m²/.test(lp[0].notas) && lp[0].promociones === false && lp[0].origenTrafico === 'anuncio_trafico' && lp[0].utm_campaign === 'promo_dic' && lp[0].origen === 'web', 'Menos de 10 m²: el prospecto queda en Leads HOME (Nuevo, 8 m², teléfono y dirección)');
     { const f = path.join(process.env.AVISO_PRUEBA_DIR, 'correo-pequeno-6865551234.json'); ok(fs.existsSync(f) && /Menos de 10 m²/.test(JSON.parse(fs.readFileSync(f, 'utf8')).asunto), 'Menos de 10 m²: llega el aviso a ROMSA'); }
     await p.fill('#m2', '68');
     await p.check('#promociones');
@@ -165,6 +168,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     const cos = priv && await leer(a, 'costeos', priv.costeoId);
     const lead = priv && await leer(a, 'home_leads', priv.leadId);
     ok(enl && priv && cot && cos && lead, 'Se crearon enlace, cotización, costeo, lead y el registro privado');
+    ok(lead && lead.origenTrafico === 'anuncio_trafico' && lead.utm_campaign === 'promo_dic' && lead.origen === 'web', 'Lead con el origen del enlace (?origen=anuncio_trafico, utm_campaign=promo_dic); "origen: web" no cambia');
     const lin = s => (s.partidas || []).map(x => ({ tipo: x.tipo, d: x.descripcion, c: x.cantidad, cu: x.costoUnit, pu: x.precioUnit, u: x.utilPct, mo: x.moId || '', mat: /^receta_/.test(x.matId || '') ? 'receta' : (x.matId || ''), pres: x.presentacion || '', rol: x.autoReceta && x.autoReceta.rol }));
     const sA = ref.costeo.sistemas[0], sB = cos.sistemas[0];
     ok(JSON.stringify(lin(sA)) === JSON.stringify(lin(sB)), 'Costeo: las 5 líneas iguales a las del CRM (cantidades, costos, %, precios, catálogo)');
@@ -364,6 +368,16 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     const filaT = await a.evaluate(id => { const tr = document.querySelector('.lh-tabla tr[data-lh-id="' + id + '"]'); return tr ? tr.innerText : ''; }, priv.leadId);
     ok(/Av\. Reforma 123/.test(filaT) && /68 m²/.test(filaT) && /✓ Sí/.test(filaT), 'Tabla de Leads HOME: dirección, m² · total y promociones');
     ok(/🔥 Interesado/.test(filaT), 'Tabla de Leads HOME: columna Interés con "🔥 Interesado"');
+    { const enc = await a.evaluate(() => Array.from(document.querySelectorAll('.lh-tabla thead th')).map(t => t.textContent.trim()));
+      ok(enc.join('|') === '|Nombre|Teléfono|Dirección|Canal|Origen|Servicio|m² · Total|Interés|Etapa|Contacto|Seguimiento|Promos|' && /anuncio_trafico/.test(filaT) && /promo_dic/.test(filaT), 'Tabla: columna "Origen" (después de Canal) con anuncio_trafico y su campaña ' + enc.join('|')); }
+    await a.click('#lh-f-origen .lh-multi-btn');
+    const opsOrigen = await a.evaluate(() => Array.from(document.querySelectorAll('#lh-f-origen input')).map(i => i.value));
+    await a.click('#lh-f-origen input[value="anuncio_trafico"]'); await a.waitForTimeout(200);
+    const conOrigen = await a.evaluate(id => ({ esta: !!document.querySelector('.lh-tabla tr[data-lh-id="' + id + '"]'), todas: Array.from(document.querySelectorAll('.lh-tabla tbody tr')).every(tr => /anuncio_trafico/.test(tr.innerText)) }), priv.leadId);
+    await a.click('#lh-f-origen input[value="anuncio_trafico"]'); await a.click('#lh-f-origen input[value="__sin"]'); await a.waitForTimeout(200);
+    const sinOrigen = await a.evaluate(id => ({ esta: !!document.querySelector('.lh-tabla tr[data-lh-id="' + id + '"]'), filas: document.querySelectorAll('.lh-tabla tbody tr').length }), priv.leadId);
+    ok(opsOrigen.includes('anuncio_trafico') && opsOrigen.includes('__sin') && conOrigen.esta && conOrigen.todas && !sinOrigen.esta && sinOrigen.filas > 0, 'Filtro "Origen": con anuncio_trafico aparece Ana (y solo leads de ese origen); con "Sin origen" no');
+    await a.evaluate(() => { lhSetFiltro('origen', []); lhMultiCerrar(); }); await a.waitForTimeout(200);
     await a.click('#lh-f-interes .lh-multi-btn'); await a.click('#lh-f-interes input[value="solo"]'); await a.waitForTimeout(200);
     const conSolo = await a.evaluate(id => !!document.querySelector('.lh-tabla tr[data-lh-id="' + id + '"]'), priv.leadId);
     await a.click('#lh-f-interes input[value="solo"]'); await a.click('#lh-f-interes input[value="interesado"]'); await a.waitForTimeout(200);
@@ -459,6 +473,13 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
       const apEnl = await leer(a, 'enlaces_cotizacion', ap.d.codigo), apMalEnl = await leer(a, 'enlaces_cotizacion', apMal.d.codigo);
       const apLead = (await a.evaluate(async () => (await db.collection('home_leads').where('telefono', '==', '6864440001').get()).docs.map(d => d.data())))[0];
       ok(/^Medida aproximada \(Cochera de 2 autos, 30 m²\)\. Precio sujeto a confirmación en visita técnica \(medidas,/.test(ap.d.cot.nota) && apEnl.medidaAprox === 'Cochera de 2 autos', 'Aproximada: nota del PDF "Medida aproximada (Cochera de 2 autos, 30 m²)…" y el enlace lo sabe');
+      ok(apLead && apLead.origenTrafico === '' && apLead.utm_campaign === '', 'Sin parámetros en el enlace: origen y campaña quedan vacíos');
+      // Lead que ya existía: el origen se llena solo si no tenía; no se sobreescribe
+      await limpiarLimites();
+      await llamar('cotizadorHomeCrear', { accion: 'pequeno', opcion: 'color', nombre: 'Luis Aprox', direccion: 'Calle Pino 7, Col. Bosque', telefono: '6864440001', m2: 5, origenTrafico: 'post<organico>', utmCampaign: 'dic' });
+      await llamar('cotizadorHomeCrear', { accion: 'pequeno', opcion: 'color', nombre: 'Luis Aprox', direccion: 'Calle Pino 7, Col. Bosque', telefono: '6864440001', m2: 6, origenTrafico: 'otro_anuncio' });
+      const apLead2 = (await a.evaluate(async () => (await db.collection('home_leads').where('telefono', '==', '6864440001').get()).docs.map(d => d.data())))[0];
+      ok(apLead2 && apLead2.origenTrafico === 'postorganico' && apLead2.utm_campaign === 'dic', 'Lead existente sin origen: se llena (limpio de símbolos); otro origen después no lo sobreescribe (' + (apLead2 && apLead2.origenTrafico) + ')');
       ok(apLead && apLead.medidaAprox === 'Cochera de 2 autos' && /30 m² \(aprox\.: Cochera de 2 autos\)/.test(apLead.notas) && apLead.interesWeb.clave === 'solo', 'Aproximada: queda en el lead (medida aproximada, nota, "Solo cotizó")');
       ok(!apMalEnl.medidaAprox && apMal.d.cot.nota === 'Precio sujeto a confirmación en visita técnica (reparaciones o preparación especial)', 'Tamaño que no coincide con los m² (22 con "Cochera de 1 auto"): se cotiza normal, no aproximada');
       { const co = (() => { try{ return JSON.parse(fs.readFileSync(path.join(process.env.AVISO_PRUEBA_DIR, 'correo-' + ap.d.cot.folio + '.json'), 'utf8')); }catch(e){ return null; } })();
@@ -620,6 +641,27 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     }, [codigo, priv.leadId]);
     ok(lect.confGet === 'leído' && lect.confSet === 'permission-denied' && lect.fotoSet === 'permission-denied' && lect.confList === 'permission-denied', 'Configuración pública: se lee sin sesión, pero no se cambia ni se lista (' + [lect.confGet, lect.confSet, lect.fotoSet, lect.confList].join(', ') + ')');
     ok(lect.priv === 'permission-denied' && lect.lead === 'permission-denied' && lect.cot === 'permission-denied', 'Sin sesión: no se leen el registro privado, los leads ni las cotizaciones (' + JSON.stringify(lect) + ')');
+
+    // ═══ Meta Pixel con ID: PageView al abrir y Lead cuando el lead se guarda ═══
+    { await limpiarLimites();
+      // Contexto nuevo: sin el service worker del CRM, que serviría la página sin pasar por la ruta de prueba
+      const ctxPx = await contexto(b, true); const px = await pagina(ctxPx); px.logs = []; px.on('console', m => px.logs.push(m.type() + ': ' + m.text().slice(0, 200)));
+      // ID de prueba: se fija antes de que cargue la página (la línea META_PIXEL_ID = "" de la página no lo cambia)
+      await px.addInitScript(() => { Object.defineProperty(window, 'META_PIXEL_ID', { configurable: true, get(){ return '123456789012345'; }, set(){} }); });
+      await px.route('https://connect.facebook.net/**', rt => { FB.push(rt.request().url()); return rt.fulfill({ body: 'window.__fbeventsCargado = true;', contentType: 'application/javascript' }); });
+      await px.goto(BASE + '/cotiza/'); await px.waitForSelector('.op', { timeout: 15000 }).catch(() => {}); await px.waitForTimeout(500);
+      const cola = () => px.evaluate(() => (window.fbq && window.fbq.queue || []).map(x => Array.from(x).slice(0, 2).join(':')));
+      const c0 = await cola();
+      ok(c0.join() === 'init:123456789012345,track:PageView' && await px.evaluate(() => window.__fbeventsCargado === true), 'Meta Pixel con ID: se carga y manda PageView al abrir (' + c0.join() + ')');
+      await px.click('.op[data-op="color"]'); await px.fill('#nombre', 'Pixel Prueba'); await px.fill('#direccion', 'Calle Pixel 1'); await px.fill('#telefono', '686 777 0001'); await px.fill('#m2', '6');
+      ok(!(await cola()).includes('track:Lead'), 'Antes de guardar el lead no hay evento Lead');
+      await px.click('#enviar');
+      for (let i = 0; i < 120 && !(await cola()).includes('track:Lead'); i++) await px.waitForTimeout(250);
+      const pl = (await a.evaluate(async () => (await db.collection('home_leads').where('telefono', '==', '6867770001').get()).docs.map(d => d.data())))[0];
+      const cFin = await cola();
+      ok(cFin.includes('track:Lead') && pl, 'Meta Pixel: evento Lead cuando el lead quedó guardado (' + cFin.join() + ' · lead ' + !!pl + ' · ' + px.logs.filter(x => /Menos|functions|5001|internal|Lead/i.test(x)).join(' | ').slice(0, 600) + ' · ' + (await px.evaluate(() => [document.getElementById('error').hidden ? '' : document.getElementById('error').textContent, document.getElementById('pequeno').hidden ? 'sin panel' : 'panel'].join(' '))) + ')');
+      ok(!px.errs.length, 'Pixel: sin errores de JavaScript ' + px.errs.join(' | ').slice(0, 200));
+      await ctxPx.close(); }
 
     ok(!p.errs.length && !q.errs.length, 'Sin errores de JavaScript en las páginas públicas ' + (p.errs.concat(q.errs).join(' | ').slice(0, 200)));
     ok(!a.errs.filter(e => !/ResizeObserver/.test(e)).length, 'Sin errores de JavaScript en el CRM ' + a.errs.join(' | ').slice(0, 200));
