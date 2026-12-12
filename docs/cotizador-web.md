@@ -203,6 +203,35 @@ Todas las respuestas traen el botón verde para apartar fecha.
 - **⬇️ Exportar a Excel** descarga los leads filtrados en CSV (UTF-8, se abre
   directo en Excel).
 
+## Origen del prospecto (anuncios) y Meta Pixel
+
+- El enlace del cotizador puede traer `?origen=…`, `?utm_source=…` y
+  `?utm_campaign=…`. Ejemplo:
+  `romsaindustrial-obras.com/cotiza/?origen=anuncio_trafico&utm_campaign=promo_dic`.
+- La página los lee al abrir y los guarda en la pestaña (`sessionStorage`
+  `cw_origen`), para que no se pierdan con "Cotizar otro piso" o al regresar.
+- Se guardan en el lead como:
+  - `origenTrafico`: el valor de `origen`; si no viene, el de `utm_source`.
+  - `utm_campaign`.
+- Si no vienen en el enlace, quedan vacíos.
+- Se limpian de símbolos y se cortan a 60 caracteres.
+- No se usa el campo `origen`: ya existe (`"web"` / `"cotizacion"`) y el CRM
+  depende de él.
+- Lead que ya existía: el origen solo se llena si no tenía uno; nunca se
+  sobreescribe.
+- En **Leads HOME** hay una columna **Origen** (después de Canal, con la campaña
+  abajo) y un filtro **Origen**. El filtro muestra los orígenes que existen en
+  los leads, más "Sin origen".
+- **⬇️ Exportar a Excel** incluye **Origen** y **Campaña** después de Canal, y
+  respeta todos los filtros (también el de Origen).
+- **Meta Pixel:** el ID va en `cotiza/index.html` (`window.META_PIXEL_ID`, solo
+  números). ID actual: `652726222185289`.
+  - Vacío: no se carga nada de Facebook.
+  - Con ID: manda `PageView` al abrir y `Lead` cuando el lead se guarda con
+    éxito (al generar la cotización y en "menos de 10 m²").
+  - Antes de abrir la cotización hay una pausa de 0.6 s para que el evento
+    alcance a salir.
+
 ## Cómo funciona
 
 1. **`/cotiza/`** (página pública). Hay 4 opciones en un mosaico de 2 × 2,

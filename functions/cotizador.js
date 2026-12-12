@@ -343,6 +343,15 @@ exports.cotizadorHomeCrear = onCall(OPCIONES_CREAR, async (request) => {
   return crear(request);
 });
 
+// De dónde viene el prospecto (parámetros del enlace del anuncio en /cotiza/).
+// Campos del lead: origenTrafico (?origen= o ?utm_source=) y utm_campaign.
+// No se usa "origen": ese campo ya existe ("web" / "cotizacion") y el CRM
+// depende de él.
+function textoUtm(v) { return String(v == null ? "" : v).trim().replace(/[^\w\-.+ áéíóúñÁÉÍÓÚÑ]/g, "").slice(0, 60); }
+function traficoDe(d) { return { origenTrafico: textoUtm(d.origenTrafico), utm_campaign: textoUtm(d.utmCampaign) }; }
+// Lead que ya existía: solo se llena si no tenía origen (no se sobreescribe)
+function traficoPrevio(l, t) { return !l.origenTrafico && !l.utm_campaign && (t.origenTrafico || t.utm_campaign) ? t : {}; }
+
 async function crear(request) {
   const d = request.data || {};
   if (d.sitio) {   // campo trampa (los bots lo llenan)
@@ -380,6 +389,7 @@ async function crear(request) {
   const cotAuto = { sistema: opcion.sistema, m2, reparacion: "no", preparacion: "baja", direccion, tel, origen: "web" };
   if (aprox) cotAuto.medidaAprox = aprox;
   const promociones = d.promociones === true;
+  const trafico = traficoDe(d);
   // Datos del prospecto en su lead (tabla de Leads HOME y exportación)
   const datosWeb = { m2, sistemaWeb: titulo, totalWeb: c.totales.total, ultimaCotizacionWeb: hoy, medidaAprox: aprox,
                     interesWeb: { clave: "solo", ts: iso } };   // Leads HOME: "Solo cotizó" hasta que responda en /c/
@@ -425,7 +435,7 @@ async function crear(request) {
     if (leadPrevio) {
       const l = leadPrevio.data();
       lead = { cotizacionId: cotId, cotizacionFolio: folio, actualizadoEn: iso, notas: (l.notas ? l.notas + "\n" : "") + notaLead,
-               proximoSeguimiento: hoy, ...datosWeb };
+               proximoSeguimiento: hoy, ...datosWeb, ...traficoPrevio(l, trafico) };
       if (!l.promociones && promociones) lead.promociones = true;   // un "sí" no se quita con otra cotización
       if (!l.direccion) lead.direccion = direccion;
       if (ETAPAS.indexOf(l.etapa) < ETAPAS.indexOf("Cotización enviada")) {
@@ -439,7 +449,7 @@ async function crear(request) {
         etapa: "Cotización enviada", fechaVisita: "", proximoSeguimiento: hoy, cotizacionId: cotId, cotizacionFolio: folio, motivoPerdida: "",
         historial: [{ etapa: "Cotización enviada", fecha: iso, usuario: ORIGEN }],
         creadoPor: ORIGEN, creadoPorUid: "", creadoEn: iso, actualizadoEn: iso, origen: "web",
-        promociones, ...datosWeb,
+        promociones, ...datosWeb, ...trafico,
       };
       tx.set(leadRef, lead);
     }
@@ -686,6 +696,7 @@ async function pequeno(request) {
   const titulo = RECETAS_HOME[opcion.sistema].cot.titulo;
   const nota = hoy + " · " + ORIGEN + ": pidió cotizar " + titulo + " · " + m2 + " m² (menos de " + M2_MIN + " m²: lo atiende un asesor por WhatsApp)";
   const promociones = d.promociones === true;
+  const trafico = traficoDe(d);
   const datosWeb = { m2, sistemaWeb: titulo, totalWeb: null, ultimaCotizacionWeb: hoy, interesWeb: { clave: "pequeno", ts: iso } };
   if (leadPrevio) {
     const l = leadPrevio.data();
@@ -695,13 +706,14 @@ async function pequeno(request) {
     if (!l.totalWeb) Object.assign(cambio, datosWeb);
     if (!l.direccion) cambio.direccion = direccion;
     if (!l.promociones && promociones) cambio.promociones = true;
+    Object.assign(cambio, traficoPrevio(l, trafico));
     await leadPrevio.ref.set(cambio, { merge: true });
   } else {
     await db().collection("home_leads").add({
       nombre, telefono: tel, canal: ORIGEN, servicio: opcion.servicioLead, direccion, notas: nota, fechaContacto: hoy,
       etapa: "Nuevo", fechaVisita: "", proximoSeguimiento: hoy, cotizacionId: "", cotizacionFolio: "", motivoPerdida: "",
       historial: [{ etapa: "Nuevo", fecha: iso, usuario: ORIGEN }],
-      creadoPor: ORIGEN, creadoPorUid: "", creadoEn: iso, actualizadoEn: iso, origen: "web", promociones, ...datosWeb,
+      creadoPor: ORIGEN, creadoPorUid: "", creadoEn: iso, actualizadoEn: iso, origen: "web", promociones, ...datosWeb, ...trafico,
     });
   }
   const telBonito = tel.slice(0, 3) + " " + tel.slice(3, 6) + " " + tel.slice(6);
