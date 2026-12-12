@@ -82,7 +82,8 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     const ctx = await contexto(b, true);
     const p = await pagina(ctx);
     await p.goto(BASE + '/cotiza/?origen=anuncio_trafico&utm_campaign=promo_dic'); await p.waitForSelector('.op', { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(500);
-    ok(await p.evaluate(() => typeof window.fbq === 'undefined') && !FB.length, 'Meta Pixel sin ID: no se carga (sin fbq ni peticiones a Facebook)');
+    { const q0 = await p.evaluate(() => (window.fbq && window.fbq.queue || []).map(x => Array.from(x).slice(0, 2).join(':')));
+      ok(q0.join() === 'init:652726222185289,track:PageView' && FB.some(u => /connect\.facebook\.net\/.+fbevents\.js/.test(u)), 'Meta Pixel 652726222185289: se carga y manda PageView al abrir (' + q0.join() + ')'); }
     ok((await p.$$('.op')).length === 4, 'Página /cotiza/ (sin configuración guardada): 4 opciones');
     { const pa = await pagina(ctx); await pa.goto(BASE + '/HOMEbyROMSA-Cotiza'); await pa.waitForURL(/\/cotiza\/$/, { timeout: 10000 }).catch(() => {});
       const og = await (await fetch(BASE + '/HOMEbyROMSA-Cotiza/')).text();
@@ -662,6 +663,13 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
       ok(cFin.includes('track:Lead') && pl, 'Meta Pixel: evento Lead cuando el lead quedó guardado (' + cFin.join() + ' · lead ' + !!pl + ' · ' + px.logs.filter(x => /Menos|functions|5001|internal|Lead/i.test(x)).join(' | ').slice(0, 600) + ' · ' + (await px.evaluate(() => [document.getElementById('error').hidden ? '' : document.getElementById('error').textContent, document.getElementById('pequeno').hidden ? 'sin panel' : 'panel'].join(' '))) + ')');
       ok(!px.errs.length, 'Pixel: sin errores de JavaScript ' + px.errs.join(' | ').slice(0, 200));
       await ctxPx.close(); }
+    // Sin ID: no se carga nada de Facebook
+    { const ctxSin = await contexto(b, true); const ps = await pagina(ctxSin);
+      await ps.addInitScript(() => { Object.defineProperty(window, 'META_PIXEL_ID', { configurable: true, get(){ return ''; }, set(){} }); });
+      const antes = FB.length;
+      await ps.goto(BASE + '/cotiza/'); await ps.waitForSelector('.op', { timeout: 15000 }).catch(() => {}); await ps.waitForTimeout(500);
+      ok(await ps.evaluate(() => typeof window.fbq === 'undefined') && FB.length === antes, 'Meta Pixel sin ID: no se carga (sin fbq ni peticiones a Facebook)');
+      await ctxSin.close(); }
 
     ok(!p.errs.length && !q.errs.length, 'Sin errores de JavaScript en las páginas públicas ' + (p.errs.concat(q.errs).join(' | ').slice(0, 200)));
     ok(!a.errs.filter(e => !/ResizeObserver/.test(e)).length, 'Sin errores de JavaScript en el CRM ' + a.errs.join(' | ').slice(0, 200));
