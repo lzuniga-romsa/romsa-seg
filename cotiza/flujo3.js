@@ -319,7 +319,6 @@
       + '<div class="f3-card f3-res">'
         + '<div class="f3-total-l">Total</div>'
         + '<div class="f3-total" id="f3-total">' + esc(pesos(r.total)) + '</div>'
-        + '<div class="f3-nota" style="margin:0;">IVA incluido</div>'
         + datos
         + '<p class="f3-nota">' + esc(NOTA_LEGAL) + '</p>'
         + '<div class="f3-folio">Folio ' + esc(r.folio || "") + '</div>'

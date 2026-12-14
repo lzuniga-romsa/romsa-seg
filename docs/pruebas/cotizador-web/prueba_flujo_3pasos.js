@@ -121,7 +121,7 @@ const enPaso4 = (x, t) => x.waitForFunction(() => /Tu cotización está lista/.t
     const res = await p.evaluate(() => ({ total: document.getElementById('f3-total').textContent, totalL: document.querySelector('.f3-total-l').textContent, txt: document.getElementById('f3').innerText, prog: document.querySelectorAll('.f3-prog').length,
       nivel: document.querySelector('.f3-nivel[aria-checked="true"]').getAttribute('data-nivel'),
       llenos: document.querySelectorAll('.f3-nivel.lleno').length, wa: document.getElementById('f3-wa').href, st: JSON.parse(sessionStorage.getItem('cw3_form')) }));
-    ok(/^\$[\d,]+\.\d\d$/.test(res.total) && /≈30 m²/.test(res.txt) && /Cochera 2 autos/.test(res.txt) && /Color/.test(res.txt) && /Precio sujeto a confirmación/.test(res.txt) && res.prog === 0 && res.totalL === 'Total' && !/Monto aproximado/.test(res.txt),
+    ok(/^\$[\d,]+\.\d\d$/.test(res.total) && /≈30 m²/.test(res.txt) && /Cochera 2 autos/.test(res.txt) && /Color/.test(res.txt) && /Precio sujeto a confirmación/.test(res.txt) && res.prog === 0 && res.totalL === 'Total' && !/Monto aproximado|IVA incluido/.test(res.txt),
       'Paso 4: "Total" ' + res.total + ', m², tamaño, servicio y nota legal; sin barra de progreso');
     ok(res.nivel === '3' && res.llenos === 3 && /Un asesor te resuelve dudas/.test(res.txt), 'Interés: nivel 3 "Me interesa" preseleccionado, 3 niveles llenos y su descripción');
     const msg = decodeURIComponent(res.wa.split('text=')[1] || '');
