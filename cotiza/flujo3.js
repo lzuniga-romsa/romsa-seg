@@ -317,7 +317,7 @@
     raiz.innerHTML = encabezado(4)
       + '<h1 class="f3-tit">Tu cotización está lista</h1>'
       + '<div class="f3-card f3-res">'
-        + '<div class="f3-total-l">Monto aproximado</div>'
+        + '<div class="f3-total-l">Total</div>'
         + '<div class="f3-total" id="f3-total">' + esc(pesos(r.total)) + '</div>'
         + '<div class="f3-nota" style="margin:0;">IVA incluido</div>'
         + datos

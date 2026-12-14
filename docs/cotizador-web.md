@@ -390,7 +390,7 @@ Flujo nuevo para celular (tráfico de anuncios de Meta). Mismo cálculo de preci
   1. Color o Brillo. Color = opción `color` (Renovación de piso estampado - Color). Brillo = `estampado-brillo` (Renovación de piso estampado - Brillo).
   2. m², o un tamaño aproximado (los mismos de `TAMANOS_APROX`).
   3. Nombre, WhatsApp, colonia opcional (se guarda en `direccion`) y promociones. Ya no se pide calle.
-  4. Monto, nivel de interés (1-4), WhatsApp (`wa.me/526861754812`), "Ver y descargar mi cotización (PDF)" o "Por ahora no, gracias".
+  4. Total, nivel de interés (1-4), WhatsApp (`wa.me/526861754812`), "Ver y descargar mi cotización (PDF)" o "Por ahora no, gracias".
      - El botón del PDF abre la cotización completa `/c/#código` en la misma pestaña. Ahí se ve, se descarga y se comparte, y se arma el PDF y las hojas (también para el CRM). Con Atrás se regresa al paso 4.
   - Menos de 10 m²: se guarda el lead (`accion: "pequeno"`) y se ofrece WhatsApp con un asesor.
 - **Parámetros del anuncio:** `origen`, `utm_source`, `utm_campaign`, `utm_medium` y `fbclid`.
