@@ -411,7 +411,20 @@
   ["pointerdown", "keydown"].forEach(function(ev){ window.addEventListener(ev, despertar, { once: true, passive: true }); });
 
   // Inicio: siempre en el paso guardado (1 si es nuevo); la dirección conserva los parámetros
-  if(st.cerrado){ st = { paso: 1, servicio: "color", m2: "", tam: "", nombre: "", tel: "", colonia: "", promos: false, nivel: 3, res: null, firma: "" }; persistir(); }
-  if(st.paso > 1 && !(location.hash || "").match(/^#paso-\d$/)) st.paso = 1;
+  function limpio(){ return { paso: 1, servicio: "color", m2: "", tam: "", nombre: "", tel: "", colonia: "", promos: false, nivel: 3, res: null, firma: "" }; }
+  if(st.cerrado){ st = limpio(); persistir(); }
+  // "Cotizar otro piso" (desde la cotización completa, /cotiza/?flujo=3pasos&nuevo=1):
+  // conserva nombre, WhatsApp, colonia y promociones; el servicio y los m² empiezan de nuevo
+  var nuevo = /[?&]nuevo=1\b/.test(location.search);
+  if(nuevo){
+    st = Object.assign(limpio(), { nombre: st.nombre || "", tel: st.tel || "", colonia: st.colonia || "", promos: !!st.promos });
+    persistir();
+    try{ history.replaceState(null, "", location.pathname + location.search.replace(/([?&])nuevo=1(&|$)/, function(m, a, b){ return b ? a : ""; })); }catch(e){}
+  }
+  // El paso de la dirección (#paso-N, p. ej. "Modificar" desde la cotización completa → #paso-3)
+  var enHash = Number(((location.hash || "").match(/^#paso-(\d)$/) || [])[1] || 0);
+  if(!nuevo && enHash >= 1 && enHash <= 4) st.paso = enHash;
+  if(st.paso > 1 && !enHash) st.paso = 1;
+  if(st.paso === 4 && !st.res) st.paso = 3;
   ir(st.paso, true);
 })();

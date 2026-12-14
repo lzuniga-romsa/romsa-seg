@@ -177,6 +177,22 @@ const enPaso4 = (x, t) => x.waitForFunction(() => /Tu cotización está lista/.t
     await p.screenshot({ path: path.join(OUT, 'flujo3-6-cotizacion-completa.png') });
     await p.goBack(); await enPaso4(p, 15000);
     ok(/Tu cotización está lista/.test(await p.textContent('#f3 h1')), 'Con Atrás regresa al paso 4');
+    // Desde la cotización completa: "Modificar" y "Cotizar otro piso" siguen en el flujo de 3 pasos
+    await p.goForward(); await p.waitForSelector('#ok:not(.oculto)', { timeout: 30000 }).catch(() => {}); await p.waitForTimeout(500);
+    const hrefs = await p.evaluate(() => ({ mod: document.getElementById('b-modificar').getAttribute('href'), modVis: !document.getElementById('b-modificar').classList.contains('oculto'),
+      nuevo: document.getElementById('b-nuevo').getAttribute('href'), salida: document.getElementById('salida-nuevo').getAttribute('href') }));
+    ok(hrefs.modVis && hrefs.mod === '/cotiza/?flujo=3pasos&origen=anuncio_trafico&utm_source=facebook&utm_campaign=trafico_dic&utm_medium=paid&fbclid=IwAR0prueba123#paso-3'
+      && hrefs.nuevo === '/cotiza/?flujo=3pasos&origen=anuncio_trafico&utm_source=facebook&utm_campaign=trafico_dic&utm_medium=paid&fbclid=IwAR0prueba123&nuevo=1' && hrefs.salida === hrefs.nuevo,
+      'Cotización completa (flujo de 3 pasos): "Modificar" y "Cotizar otro piso" llevan al flujo nuevo, con los parámetros del anuncio');
+    await p.click('#b-modificar'); await p.waitForSelector('#f3 h1', { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(300);
+    ok(/Casi listo/.test(await p.textContent('#f3 h1')) && await p.inputValue('#f3-nombre') === 'PRUEBA Rosa Flujo' && await p.inputValue('#f3-col') === 'Fracc. Los Pinos', '"Modificar": regresa al paso 3 del flujo nuevo con sus datos');
+    await p.click('#f3-enviar'); await enPaso4(p, 15000);
+    ok((await p.evaluate(() => JSON.parse(sessionStorage.getItem('cw3_form')).res.codigo)) === codigo && (await cola(p)).filter(x => /^track:Lead/.test(x)).length === 0, 'Sin cambios, "Ver mi cotización" muestra la misma cotización (no crea otra ni otro Lead)');
+    await p.click('#f3-pdf'); await p.waitForSelector('#ok:not(.oculto)', { timeout: 30000 }).catch(() => {}); await p.waitForTimeout(500);
+    await p.click('#b-nuevo'); await p.waitForSelector('#f3 h1', { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(300);
+    const nuevoSt = await p.evaluate(() => ({ h1: document.querySelector('#f3 h1').textContent, url: location.href, st: JSON.parse(sessionStorage.getItem('cw3_form')), viejo: !!document.querySelector('header.hero') && getComputedStyle(document.querySelector('header.hero')).display }));
+    ok(nuevoSt.h1 === '¿Qué quieres para tu piso?' && nuevoSt.viejo === 'none' && !/nuevo=1/.test(nuevoSt.url) && /flujo=3pasos&origen=anuncio_trafico/.test(nuevoSt.url) && !nuevoSt.st.res && nuevoSt.st.m2 === '' && nuevoSt.st.nombre === 'PRUEBA Rosa Flujo' && nuevoSt.st.tel === '686 999 0001',
+      '"Cotizar otro piso": abre el flujo nuevo en el paso 1, con nombre y WhatsApp guardados y sin la cotización anterior');
     ok(!p.errs.length, 'Sin errores de JavaScript en el flujo ' + p.errs.join(' | ').slice(0, 200));
 
     // CRM: columna Interés, filtro y tablero
