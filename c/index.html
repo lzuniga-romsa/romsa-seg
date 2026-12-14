@@ -273,9 +273,22 @@
   try{ DATOS_FORMA = JSON.parse(sessionStorage.getItem("cw_form") || "null"); }catch(e){}
   // Solo si esta cotización se hizo en esta misma pestaña desde /cotiza/
   if(DATOS_FORMA && DATOS_FORMA.codigo && DATOS_FORMA.codigo === codigo) $("b-modificar").classList.remove("oculto");
+  // Cotización hecha en el flujo de 3 pasos (/cotiza/?flujo=3pasos) en esta pestaña:
+  // "Modificar" regresa a sus datos (paso 3) y "Cotizar otro piso" empieza el mismo flujo
+  var F3 = null;
+  try{ F3 = JSON.parse(sessionStorage.getItem("cw3_form") || "null"); }catch(e){}
+  if(F3 && F3.res && F3.res.codigo === codigo){
+    // Con los parámetros del anuncio en la dirección (también quedan guardados en la pestaña)
+    var q3 = "flujo=3pasos";
+    try{ var p3 = JSON.parse(sessionStorage.getItem("cw3_params") || "null") || {};
+      ["origen", "utm_source", "utm_campaign", "utm_medium", "fbclid"].forEach(function(k){ if(p3[k]) q3 += "&" + k + "=" + encodeURIComponent(p3[k]); }); }catch(e){}
+    $("b-modificar").href = "/cotiza/?" + q3 + "#paso-3";
+    $("b-modificar").classList.remove("oculto");
+    $("b-nuevo").href = $("salida-nuevo").href = "/cotiza/?" + q3 + "&nuevo=1";
+  } else F3 = null;
   function cotizarOtro(e){
     // Desde un enlace (sin formulario en esta pestaña): lleva nombre y dirección
-    if(!DATOS_FORMA && DATOS){
+    if(!F3 && !DATOS_FORMA && DATOS){
       try{ sessionStorage.setItem("cw_form", JSON.stringify({ nombre: DATOS.cliente || "", direccion: DATOS.direccion || "" })); }catch(x){}
     }
   }

@@ -392,6 +392,10 @@ Flujo nuevo para celular (tráfico de anuncios de Meta). Mismo cálculo de preci
   3. Nombre, WhatsApp, colonia opcional (se guarda en `direccion`) y promociones. Ya no se pide calle.
   4. Total, nivel de interés (1-4), WhatsApp (`wa.me/526861754812`), "Ver y descargar mi cotización (PDF)" o "Por ahora no, gracias".
      - El botón del PDF abre la cotización completa `/c/#código` en la misma pestaña. Ahí se ve, se descarga y se comparte, y se arma el PDF y las hojas (también para el CRM). Con Atrás se regresa al paso 4.
+     - En esa cotización completa, si se hizo en el flujo de 3 pasos en la misma pestaña:
+       - "Modificar" lleva a `/cotiza/?flujo=3pasos…#paso-3` con sus datos. Sin cambios, muestra la misma cotización.
+       - "Cotizar otro piso" lleva a `/cotiza/?flujo=3pasos…&nuevo=1`: paso 1, conservando nombre, WhatsApp, colonia y promociones.
+       - Los dos llevan los parámetros del anuncio.
   - Menos de 10 m²: se guarda el lead (`accion: "pequeno"`) y se ofrece WhatsApp con un asesor.
 - **Parámetros del anuncio:** `origen`, `utm_source`, `utm_campaign`, `utm_medium` y `fbclid`.
   - Se guardan en la pestaña (`sessionStorage` `cw3_params`) y siguen en la dirección en todos los pasos.
