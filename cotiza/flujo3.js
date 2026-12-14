@@ -89,6 +89,7 @@
   document.body.appendChild(raiz);
 
   var ICO_ATRAS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg>';
+  var ICO_PDF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 11v6M9.5 14.5 12 17l2.5-2.5"/></svg>';
   var ICO_WA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a.9.9 0 0 0-.7.3 2.8 2.8 0 0 0-.9 2.1 4.9 4.9 0 0 0 1 2.6 11.2 11.2 0 0 0 4.3 3.8c1.6.7 2.2.7 3 .6a2.6 2.6 0 0 0 1.7-1.2 2.1 2.1 0 0 0 .1-1.2c0-.1-.2-.2-.4-.3z"/></svg>';
 
   function encabezado(paso){
@@ -334,6 +335,9 @@
       + '</div>'
       + '<a class="f3-btn f3-wa" id="f3-wa" href="#" target="_blank" rel="noopener">' + ICO_WA + '<span>Sí, me interesa mi presupuesto</span></a>'
       + '<p class="f3-apoyo">Se abre WhatsApp con tu cotización y tu nivel de interés ya escritos. Solo toca enviar.</p>'
+      // Cotización completa: la misma página /c/ del cotizador de siempre (ahí se ve, se descarga el PDF y se comparte)
+      + '<a class="f3-btn f3-sec" id="f3-pdf" href="/c/#' + encodeURIComponent(r.codigo) + '">' + ICO_PDF + '<span>Ver y descargar mi cotización (PDF)</span></a>'
+      + '<p class="f3-apoyo">Puedes guardarla o compartirla.</p>'
       + '<button type="button" class="f3-link" id="f3-no">Por ahora no, gracias</button>';
     marcarNivel();
     raiz.querySelectorAll(".f3-nivel").forEach(function(b){

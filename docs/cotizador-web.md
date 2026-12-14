@@ -390,7 +390,8 @@ Flujo nuevo para celular (tráfico de anuncios de Meta). Mismo cálculo de preci
   1. Color o Brillo. Color = opción `color` (Renovación de piso estampado - Color). Brillo = `estampado-brillo` (Renovación de piso estampado - Brillo).
   2. m², o un tamaño aproximado (los mismos de `TAMANOS_APROX`).
   3. Nombre, WhatsApp, colonia opcional (se guarda en `direccion`) y promociones. Ya no se pide calle.
-  4. Monto, nivel de interés (1-4), WhatsApp (`wa.me/526861754812`) o "Por ahora no, gracias".
+  4. Monto, nivel de interés (1-4), WhatsApp (`wa.me/526861754812`), "Ver y descargar mi cotización (PDF)" o "Por ahora no, gracias".
+     - El botón del PDF abre la cotización completa `/c/#código` en la misma pestaña. Ahí se ve, se descarga y se comparte, y se arma el PDF y las hojas (también para el CRM). Con Atrás se regresa al paso 4.
   - Menos de 10 m²: se guarda el lead (`accion: "pequeno"`) y se ofrece WhatsApp con un asesor.
 - **Parámetros del anuncio:** `origen`, `utm_source`, `utm_campaign`, `utm_medium` y `fbclid`.
   - Se guardan en la pestaña (`sessionStorage` `cw3_params`) y siguen en la dirección en todos los pasos.
@@ -420,5 +421,5 @@ Flujo nuevo para celular (tráfico de anuncios de Meta). Mismo cálculo de preci
   - `Contact` al tocar WhatsApp.
   - `InteresAlto` (personalizado) cuando el nivel es 3 o 4, al cambiarlo o al tocar WhatsApp.
   - Si el Pixel está bloqueado, el flujo funciona igual.
-- **PDF:** el PDF y las hojas se arman cuando alguien abre `/c/#código`, igual que hoy. El flujo de 3 pasos no abre esa página.
+- **PDF:** se arma al abrir `/c/#código` con "Ver y descargar mi cotización (PDF)", con el mismo token de un solo uso que el cotizador de siempre (guardado en la pestaña).
 - **Prueba:** `docs/pruebas/cotizador-web/prueba_flujo_3pasos.js`, con emuladores.

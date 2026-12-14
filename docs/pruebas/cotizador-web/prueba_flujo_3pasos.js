@@ -165,6 +165,18 @@ const enPaso4 = (x, t) => x.waitForFunction(() => /Tu cotización está lista/.t
     l2 = await leer(a, 'home_leads', priv.leadId);
     ok(l2.whatsapp_tocado === true && /^\d{4}-\d\d-\d\dT/.test(l2.whatsapp_tocado_en) && l2.interes_nivel === 4 && /Tocó «Sí, me interesa mi presupuesto»/.test(l2.notas), 'Lead: whatsapp_tocado y whatsapp_tocado_en, con nota');
     if (pop) await pop.close();
+    // Ver y descargar la cotización completa (la página /c/ de siempre, con el PDF)
+    ok(await p.getAttribute('#f3-pdf', 'href') === '/c/#' + codigo && /Ver y descargar mi cotización \(PDF\)/.test(await p.textContent('#f3-pdf')), 'Paso 4: botón "Ver y descargar mi cotización (PDF)" a /c/#' + codigo);
+    await p.click('#f3-pdf');
+    await p.waitForSelector('#ok:not(.oculto)', { timeout: 30000 }).catch(() => {});
+    ok(/\/c\/#/.test(p.url()) && /\$/.test(await p.textContent('#total').catch(() => '')), 'Abre la cotización completa en la misma pestaña');
+    await p.waitForFunction(() => document.querySelectorAll('#hojas-img img').length > 0 && !document.getElementById('pdf').hasAttribute('aria-disabled'), null, { timeout: 120000 }).catch(() => {});
+    const conPdf = await p.evaluate(() => /^http/.test(document.getElementById('pdf').href) && document.querySelectorAll('#hojas-img img').length >= 2);
+    const enlC = await leer(a, 'enlaces_cotizacion', codigo);
+    ok(conPdf && enlC && /^http/.test(enlC.url || '') && (enlC.paginas || []).length >= 2, 'Ahí se arma el PDF: botón "Descargar PDF" listo y la cotización queda con PDF y hojas (también para el CRM)');
+    await p.screenshot({ path: path.join(OUT, 'flujo3-6-cotizacion-completa.png') });
+    await p.goBack(); await enPaso4(p, 15000);
+    ok(/Tu cotización está lista/.test(await p.textContent('#f3 h1')), 'Con Atrás regresa al paso 4');
     ok(!p.errs.length, 'Sin errores de JavaScript en el flujo ' + p.errs.join(' | ').slice(0, 200));
 
     // CRM: columna Interés, filtro y tablero

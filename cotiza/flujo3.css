@@ -56,6 +56,8 @@ h1.f3-tit{ font-size:24px; line-height:1.2; font-weight:800; color:var(--navy); 
 .f3-pri{ background:var(--navy); color:#fff; }
 .f3-wa{ background:var(--verde); color:#fff; font-size:18px; min-height:58px; }
 .f3-wa svg{ width:24px; height:24px; flex:0 0 24px; }
+.f3-sec{ background:#fff; color:var(--navy); border:2px solid var(--navy); font-size:16px; margin-top:16px; }
+.f3-sec svg{ width:22px; height:22px; flex:0 0 22px; }
 .f3-link{ background:none; border:0; color:var(--tx2); font:inherit; font-size:15px; text-decoration:underline; cursor:pointer; min-height:44px; padding:8px 12px; display:block; margin:6px auto 0; }
 .f3-sin{ text-align:center; font-size:13px; font-weight:700; color:var(--tx2); margin:10px 0 0; }
 
