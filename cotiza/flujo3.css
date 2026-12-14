@@ -1,0 +1,116 @@
+/* ═══ Cotizador · flujo de 3 pasos (/cotiza/?flujo=3pasos) ═══
+   Móvil primero, ancho máximo 430 px. Ver cotiza/flujo3.js. */
+html.flujo-3pasos, html.flujo-3pasos body{ background:#F2F5FA; }
+#f3{
+  --navy:#0B1F3A; --azul:#1E5FB4; --terra:#B5532F; --verde:#0F7A3D; --tx:#1B2430; --tx2:#4B5563; --linea:#D9E0EA; --fondo:#F2F5FA; --error:#B42318;
+  max-width:430px; margin:0 auto; min-height:100vh; padding:12px 16px 32px; color:var(--tx);
+  font-family:Inter,-apple-system,"Segoe UI",Roboto,sans-serif; font-size:16px; line-height:1.45;
+}
+#f3 *{ box-sizing:border-box; }
+#f3 :focus-visible{ outline:3px solid var(--azul); outline-offset:2px; }
+#f3 h1:focus{ outline:none; }   /* el título recibe el foco al cambiar de paso (lectores de pantalla) */
+.f3-sr{ position:absolute !important; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+
+/* Encabezado: atrás + progreso */
+.f3-top{ display:flex; align-items:center; gap:12px; min-height:48px; margin-bottom:10px; }
+.f3-atras{ flex:0 0 44px; width:44px; height:44px; border-radius:50%; border:1px solid var(--linea); background:#fff; color:var(--navy);
+  display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; }
+.f3-atras svg{ width:22px; height:22px; }
+.f3-prog{ flex:1; display:flex; gap:6px; }
+.f3-prog span{ flex:1; height:6px; border-radius:6px; background:#D9E0EA; }
+.f3-prog span.on{ background:var(--azul); }
+.f3-paso{ font-size:13px; font-weight:700; color:var(--tx2); white-space:nowrap; }
+.f3-marca{ flex:1; text-align:right; font-size:13px; font-weight:800; letter-spacing:.12em; color:var(--navy); }
+
+h1.f3-tit{ font-size:24px; line-height:1.2; font-weight:800; color:var(--navy); margin:6px 0 6px; letter-spacing:-.2px; }
+.f3-sub{ font-size:15px; color:var(--tx2); margin:0 0 16px; }
+.f3-nota{ font-size:13px; color:var(--tx2); margin:10px 0 0; line-height:1.45; }
+.f3-centro{ text-align:center; }
+
+/* Tarjetas */
+.f3-card{ background:#fff; border-radius:16px; box-shadow:0 1px 2px rgba(11,31,58,.06), 0 6px 18px rgba(11,31,58,.06); }
+
+/* Paso 1: opciones con foto */
+.f3-ops{ display:grid; gap:14px; margin-bottom:18px; }
+.f3-op{ display:block; position:relative; border:2px solid transparent; border-radius:18px; overflow:hidden; cursor:pointer; background:#fff;
+  box-shadow:0 1px 2px rgba(11,31,58,.06), 0 6px 18px rgba(11,31,58,.06); }
+.f3-op:focus-within{ outline:3px solid var(--azul); outline-offset:2px; }
+.f3-op.sel{ border-color:var(--azul); }
+.f3-op input{ position:absolute; opacity:0; width:1px; height:1px; }
+.f3-foto{ position:relative; display:block; }
+.f3-foto img{ display:block; width:100%; height:auto; aspect-ratio:780/330; object-fit:cover; background:#E6EBF2; }
+.f3-foto .et{ position:absolute; top:10px; font-size:11px; font-weight:800; letter-spacing:.08em; color:#fff; background:rgba(11,31,58,.82); padding:4px 8px; border-radius:6px; }
+.f3-foto .et.a{ left:10px; }
+.f3-foto .et.d{ right:10px; background:var(--terra); }
+.f3-op-txt{ display:flex; align-items:center; gap:12px; padding:12px 14px 14px; }
+.f3-radio{ flex:0 0 24px; width:24px; height:24px; border-radius:50%; border:2px solid #9AA6B8; display:flex; align-items:center; justify-content:center; }
+.f3-op.sel .f3-radio{ border-color:var(--azul); }
+.f3-op.sel .f3-radio::after{ content:""; width:12px; height:12px; border-radius:50%; background:var(--azul); }
+.f3-op-tit{ font-size:18px; font-weight:800; color:var(--navy); display:block; }
+.f3-op-sub{ font-size:15px; color:var(--tx2); display:block; }
+
+/* Botones */
+.f3-btn{ display:flex; align-items:center; justify-content:center; gap:10px; width:100%; min-height:54px; border-radius:14px; border:0;
+  font:inherit; font-size:17px; font-weight:800; cursor:pointer; text-decoration:none; padding:12px 16px; }
+.f3-btn[disabled]{ opacity:.7; cursor:progress; }
+.f3-pri{ background:var(--navy); color:#fff; }
+.f3-wa{ background:var(--verde); color:#fff; font-size:18px; min-height:58px; }
+.f3-wa svg{ width:24px; height:24px; flex:0 0 24px; }
+.f3-link{ background:none; border:0; color:var(--tx2); font:inherit; font-size:15px; text-decoration:underline; cursor:pointer; min-height:44px; padding:8px 12px; display:block; margin:6px auto 0; }
+.f3-sin{ text-align:center; font-size:13px; font-weight:700; color:var(--tx2); margin:10px 0 0; }
+
+/* Paso 2: m² */
+.f3-m2{ display:flex; align-items:center; background:#fff; border:2px solid var(--linea); border-radius:14px; padding:0 16px; min-height:64px; }
+.f3-m2:focus-within{ border-color:var(--azul); }
+.f3-m2 input{ flex:1; min-width:0; border:0; outline:0; font:inherit; font-size:26px; font-weight:800; color:var(--navy); background:transparent; padding:10px 0; }
+.f3-m2 span{ font-size:20px; font-weight:800; color:var(--tx2); }
+.f3-lbl{ display:block; font-size:15px; font-weight:700; color:var(--navy); margin:0 0 6px; }
+.f3-req{ color:var(--terra); }
+.f3-o{ font-size:15px; font-weight:700; color:var(--navy); margin:18px 0 10px; }
+.f3-tams{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:18px; }
+.f3-tam{ min-height:76px; border-radius:14px; border:2px solid var(--linea); background:#fff; font:inherit; color:var(--navy); cursor:pointer; padding:10px; text-align:left; }
+.f3-tam b{ display:block; font-size:15px; }
+.f3-tam span{ display:block; font-size:15px; color:var(--tx2); }
+.f3-tam[aria-pressed="true"]{ border-color:var(--azul); background:#EEF4FC; }
+
+/* Paso 3: datos */
+.f3-campo{ margin-bottom:14px; }
+.f3-in{ width:100%; min-height:52px; border-radius:12px; border:2px solid var(--linea); background:#fff; font:inherit; font-size:17px; color:var(--tx); padding:10px 14px; }
+.f3-in:focus{ border-color:var(--azul); outline:0; }
+.f3-in[aria-invalid="true"]{ border-color:var(--error); }
+.f3-campo small{ display:block; font-size:13px; color:var(--tx2); margin-top:5px; }
+.f3-promo{ display:flex; gap:12px; align-items:flex-start; font-size:15px; color:var(--tx); margin:6px 0 16px; cursor:pointer; min-height:44px; }
+.f3-promo input{ width:24px; height:24px; flex:0 0 24px; margin:0; accent-color:var(--azul); }
+.f3-promo small{ display:block; font-size:13px; color:var(--tx2); }
+.f3-error{ background:#FEF3F2; color:var(--error); border:1px solid #FECDCA; border-radius:12px; padding:10px 12px; font-size:15px; margin:0 0 14px; }
+.f3-legal a{ color:var(--azul); font-weight:700; }
+.f3-trampa{ position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }
+
+/* Paso 4: resultado */
+.f3-res{ padding:18px 16px; margin-bottom:16px; }
+.f3-total{ font-size:36px; font-weight:800; color:var(--navy); letter-spacing:-.5px; margin:2px 0 2px; }
+.f3-total-l{ font-size:13px; font-weight:700; color:var(--tx2); text-transform:uppercase; letter-spacing:.06em; }
+.f3-datos{ list-style:none; margin:12px 0 0; padding:12px 0 0; border-top:1px solid var(--linea); display:grid; gap:6px; font-size:15px; }
+.f3-datos b{ color:var(--navy); }
+.f3-int{ padding:16px; margin-bottom:16px; }
+.f3-int h2{ font-size:17px; font-weight:800; color:var(--navy); margin:0 0 12px; }
+.f3-niveles{ display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+.f3-nivel{ display:flex; flex-direction:column; align-items:stretch; gap:6px; min-height:72px; background:none; border:0; padding:4px 2px; font:inherit; cursor:pointer; border-radius:10px; color:var(--tx); }
+.f3-nivel i{ display:block; height:14px; border-radius:7px; background:#E6EAF0; }
+.f3-nivel span{ font-size:13px; line-height:1.25; text-align:center; font-weight:600; }
+.f3-nivel[aria-checked="true"] span{ font-weight:800; color:var(--terra); }
+.f3-nivel.lleno.n1 i{ background:#F3D2C4; }
+.f3-nivel.lleno.n2 i{ background:#E5A68B; }
+.f3-nivel.lleno.n3 i{ background:#CF7A55; }
+.f3-nivel.lleno.n4 i{ background:#B5532F; }
+.f3-desc{ font-size:15px; color:var(--tx2); margin:12px 0 0; min-height:44px; }
+.f3-apoyo{ text-align:center; font-size:13px; color:var(--tx2); margin:10px 4px 0; }
+.f3-folio{ font-size:13px; color:var(--tx2); margin-top:8px; }
+.f3-gracias{ padding:22px 18px; text-align:center; }
+.f3-gracias h1{ font-size:22px; color:var(--navy); margin:0 0 8px; }
+.f3-gracias p{ font-size:15px; color:var(--tx2); margin:0 0 8px; }
+
+/* Cargando */
+.f3-giro{ width:20px; height:20px; border-radius:50%; border:3px solid rgba(255,255,255,.35); border-top-color:#fff; animation:f3g 1s linear infinite; }
+@keyframes f3g{ to{ transform:rotate(360deg); } }
+@media (prefers-reduced-motion: reduce){ .f3-giro{ animation:none; } }

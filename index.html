@@ -943,6 +943,7 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
 .lh-canal{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;color:#0B1F3A;background:#F7F3EE;border:1px solid rgba(11,31,58,.12);padding:2px 7px;border-radius:10px;white-space:nowrap;}
 .lh-canal svg{width:12px;height:12px;}
 .lh-card{background:#fff;border:1px solid rgba(11,31,58,.1);border-radius:10px;padding:10px;margin-bottom:8px;cursor:pointer;}
+.lh-card.lh-card-n4{border:2px solid #B5532F;box-shadow:0 0 0 3px rgba(181,83,47,.14);background:#FFF8F4;}
 .lh-card:hover{border-color:rgba(11,31,58,.3);}
 .lh-card-alerta{box-shadow:inset 3px 0 0 #C36F4A;}
 .lh-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:6px;}
@@ -39025,11 +39026,15 @@ const LH_ICONOS = {
 // Lo escribe la Cloud Function (interesWeb.clave): "solo" al cotizar,
 // "interesado" al picar ESTOY INTERESADO y el motivo de "Ahora no". Leads
 // anteriores sin ese campo: se deduce de solicitudWeb / motivoAhoraNoClave.
+// Flujo de 3 pasos (/cotiza/?flujo=3pasos): lead.interes_nivel 1-4 →
+// interesWeb.clave: 1 idea, 2 lo_comparando, 3 interesado, 4 agendar_visita
 const LH_INTERES = {
+  agendar_visita: { txt: "📅 Quiere agendar visita", c: "#B42318", bg: "#FEE4E2", orden: 0 },
   interesado:  { txt: "🔥 Interesado",        c: "#B42318", bg: "#FEE4E2", orden: 1 },
   despues:     { txt: "🕐 Más adelante",       c: "#1E5BA8", bg: "#E0ECFB", orden: 2 },
   presupuesto: { txt: "💰 Presupuesto",        c: "#92400E", bg: "#FEF3C7", orden: 3 },
   comparando:  { txt: "⚖️ Comparando precios", c: "#92400E", bg: "#FEF3C7", orden: 4 },
+  lo_comparando: { txt: "⚖️ Lo está comparando", c: "#92400E", bg: "#FEF3C7", orden: 4.5 },
   idea:        { txt: "👀 Solo quería idea",   c: "#475467", bg: "#EEF1F5", orden: 5 },
   solo:        { txt: "👀 Solo cotizó",        c: "#475467", bg: "#EEF1F5", orden: 6 },
   pequeno:     { txt: "📏 Menos de 10 m²",     c: "#6D28D9", bg: "#F3E8FF", orden: 7 }
@@ -39171,7 +39176,8 @@ function _lhHtmlTarjeta(l){
   const venc = l.proximoSeguimiento && l.proximoSeguimiento < _lhHoy();
   const alerta = _lhSinSeguimiento(l);
   const wa = _lhWaUrl(l.telefono);
-  return '<div class="lh-card' + (alerta ? ' lh-card-alerta' : '') + '" draggable="true" data-lh-id="' + _lhEsc(l.id) + '" ondragstart="_lhDragStart(event,\'' + _lhEsc(l.id) + '\')" ondragend="_lhDragEnd()" onclick="lhAbrirDetalle(\'' + _lhEsc(l.id) + '\')">'
+  const n4 = l.interes_nivel === 4 && _lhInteresClave(l) === "agendar_visita";   // flujo de 3 pasos: quiere agendar visita
+  return '<div class="lh-card' + (alerta ? ' lh-card-alerta' : '') + (n4 ? ' lh-card-n4' : '') + '" draggable="true" data-lh-id="' + _lhEsc(l.id) + '" ondragstart="_lhDragStart(event,\'' + _lhEsc(l.id) + '\')" ondragend="_lhDragEnd()" onclick="lhAbrirDetalle(\'' + _lhEsc(l.id) + '\')">'
     + '<div class="lh-card-top"><div class="lh-card-nombre">' + _lhEsc(l.nombre) + '</div>' + _lhChipCanal(l.canal) + '</div>'
     + '<div class="lh-card-serv">' + _lhEsc(l.servicio || "Sin servicio") + '</div>'
     + (_lhInteresClave(l) ? '<div style="margin:4px 0 2px;">' + _lhChipInteres(l) + '</div>' : '')

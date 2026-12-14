@@ -372,3 +372,53 @@ automática del CRM.
    funciones y muestra "No pudimos generar tu cotización".
 
 Liga para compartir: **https://romsaindustrial-obras.com/cotiza/**
+
+## Flujo de 3 pasos (`/cotiza/?flujo=3pasos`)
+
+Flujo nuevo para celular (tráfico de anuncios de Meta). Mismo cálculo de precio, mismo folio y mismas colecciones que el cotizador de siempre.
+
+- **Cuál se muestra:** `window.DEFAULT_FLOW` en `cotiza/index.html`.
+  - `"actual"` (hoy): el cotizador de siempre.
+  - `"3pasos"`: el flujo nuevo.
+  - `?flujo=3pasos` o `?flujo=actual` en el enlace fuerzan uno u otro.
+  - Para que el nuevo sea el predeterminado, cambia **solo esa constante**.
+- **Archivos:**
+  - `cotiza/flujo3.js` y `cotiza/flujo3.css`.
+  - Fotos en `cotiza/img/`: `antes_despues.jpg` (Color) y `brillo_antes_despues.jpg` (Brillo).
+  - `cotiza/aviso-privacidad/` (borrador, `noindex`).
+- **Pasos:**
+  1. Color o Brillo. Color = opción `color` (Renovación de piso estampado - Color). Brillo = `estampado-brillo` (Renovación de piso estampado - Brillo).
+  2. m², o un tamaño aproximado (los mismos de `TAMANOS_APROX`).
+  3. Nombre, WhatsApp, colonia opcional (se guarda en `direccion`) y promociones. Ya no se pide calle.
+  4. Monto, nivel de interés (1-4), WhatsApp (`wa.me/526861754812`) o "Por ahora no, gracias".
+  - Menos de 10 m²: se guarda el lead (`accion: "pequeno"`) y se ofrece WhatsApp con un asesor.
+- **Parámetros del anuncio:** `origen`, `utm_source`, `utm_campaign`, `utm_medium` y `fbclid`.
+  - Se guardan en la pestaña (`sessionStorage` `cw3_params`) y siguen en la dirección en todos los pasos.
+  - Van al lead como `origenTrafico` (igual que hoy), `utm_campaign`, `utm_source`, `utm_medium` y `fbclid`.
+- **Campos nuevos (lead; `flujo` y `servicio_tipo` también en la cotización):**
+  - `flujo: "3pasos"`
+  - `servicio_tipo`: `"color"` o `"brillo"`
+  - `interes_nivel` (1-4): se actualiza en el mismo lead, con merge.
+  - `whatsapp_tocado` y `whatsapp_tocado_en`
+  - `rechazo_cotizacion` y `rechazo_cotizacion_en`
+- **Interés en Leads HOME** (`interes_nivel` → `interesWeb.clave`):
+
+  | Nivel | Clave | Etiqueta en el CRM |
+  |---|---|---|
+  | 1 | `idea` | "Solo quería idea" |
+  | 2 | `lo_comparando` | "Lo está comparando" (nueva) |
+  | 3 | `interesado` | "🔥 Interesado" (la que ya existía) |
+  | 4 | `agendar_visita` | "📅 Quiere agendar visita" (nueva; resaltada en el tablero) |
+
+  - "Por ahora no" → `despues` ("Más adelante").
+  - Al crear la cotización el interés queda "Solo cotizó" hasta que la persona cambia la barra o toca WhatsApp.
+- **Servidor:**
+  - `cotizadorHomeCrear` acepta `flujo: "3pasos"`: colonia opcional, solo Color o Brillo.
+  - La acción `flujo3` (con el código de la cotización) registra `interes`, `whatsapp` o `rechazo`. Tiene un máximo de 60 eventos por cotización.
+- **Meta Pixel** (solo se agregan eventos):
+  - `Lead` al crear la cotización, con `eventID` `lead-<código>`.
+  - `Contact` al tocar WhatsApp.
+  - `InteresAlto` (personalizado) cuando el nivel es 3 o 4, al cambiarlo o al tocar WhatsApp.
+  - Si el Pixel está bloqueado, el flujo funciona igual.
+- **PDF:** el PDF y las hojas se arman cuando alguien abre `/c/#código`, igual que hoy. El flujo de 3 pasos no abre esa página.
+- **Prueba:** `docs/pruebas/cotizador-web/prueba_flujo_3pasos.js`, con emuladores.

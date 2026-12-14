@@ -18,6 +18,22 @@
 <meta name="theme-color" content="#0B1F3A">
 <link rel="icon" href="/favicon-32x32.png">
 <script>
+// ── Qué flujo se muestra ──
+// "actual": el cotizador de siempre (predeterminado).
+// "3pasos": flujo nuevo de 4 pantallas para celular (cotiza/flujo3.js).
+// Con ?flujo=3pasos o ?flujo=actual en el enlace se fuerza uno u otro.
+// Para que el nuevo sea el predeterminado, cambia solo esta constante.
+window.DEFAULT_FLOW = "actual";
+(function(){
+  var f = ""; try{ f = new URLSearchParams(location.search).get("flujo") || ""; }catch(e){}
+  window.FLUJO_COTIZADOR = (f === "3pasos" || f === "actual") ? f : window.DEFAULT_FLOW;
+  if(window.FLUJO_COTIZADOR === "3pasos"){
+    document.documentElement.classList.add("flujo-3pasos");
+    var l = document.createElement("link"); l.rel = "stylesheet"; l.href = "/cotiza/flujo3.css?v=1"; document.head.appendChild(l);
+  }
+})();
+</script>
+<script>
 // ── Meta Pixel ──
 // Pon aquí el ID del pixel (solo números). Vacío = no se carga el pixel.
 // PageView al abrir; "Lead" cuando el lead se guarda con éxito (ver pixelLead).
@@ -118,6 +134,8 @@ if(/^\d{6,20}$/.test(window.META_PIXEL_ID)){
   @keyframes g{ to{ transform:rotate(360deg); } }
   @media (prefers-reduced-motion: reduce){ .espera .giro{ animation:none; } }
   @media (min-width:600px){ .op-tit{ font-size:17px; } }
+  /* Flujo de 3 pasos: la página de siempre no se muestra */
+  html.flujo-3pasos body > :not(#f3){ display:none !important; }
 </style>
 </head>
 <body>
@@ -215,6 +233,11 @@ if(/^\d{6,20}$/.test(window.META_PIXEL_ID)){
   var elegida = "";
 
   var app = firebase.initializeApp(CFG);
+  // Flujo de 3 pasos: lo maneja cotiza/flujo3.js (usa esta misma app de Firebase)
+  if(window.FLUJO_COTIZADOR === "3pasos"){
+    var s3 = document.createElement("script"); s3.src = "/cotiza/flujo3.js?v=1"; document.body.appendChild(s3);
+    return;
+  }
   var fs = app.firestore();
   var fns = app.functions("us-central1");
   var crear = fns.httpsCallable("cotizadorHomeCrear", { timeout: 60000 });
