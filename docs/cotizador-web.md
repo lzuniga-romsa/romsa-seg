@@ -378,10 +378,11 @@ Liga para compartir: **https://romsaindustrial-obras.com/cotiza/**
 Flujo nuevo para celular (tráfico de anuncios de Meta). Mismo cálculo de precio, mismo folio y mismas colecciones que el cotizador de siempre.
 
 - **Cuál se muestra:** `window.DEFAULT_FLOW` en `cotiza/index.html`.
-  - `"actual"` (hoy): el cotizador de siempre.
-  - `"3pasos"`: el flujo nuevo.
+  - `"3pasos"` (predeterminado desde diciembre de 2026): el flujo nuevo, también en los enlaces sin `flujo` (anuncios, reels, HOMEbyROMSA-Cotiza).
+  - `"actual"`: el cotizador de siempre, que sigue disponible con `?flujo=actual`.
   - `?flujo=3pasos` o `?flujo=actual` en el enlace fuerzan uno u otro.
-  - Para que el nuevo sea el predeterminado, cambia **solo esa constante**.
+  - Para regresar al de siempre como predeterminado, cambia **solo esa constante** a `"actual"`.
+  - En la cotización completa de una cotización hecha con el de siempre: "Modificar" lleva a `/cotiza/?flujo=actual` (sus datos). "Cotizar otro piso" abre el predeterminado, con nombre, WhatsApp y dirección.
 - **Archivos:**
   - `cotiza/flujo3.js` y `cotiza/flujo3.css`.
   - Fotos en `cotiza/img/`: `antes_despues.jpg` (Color) y `brillo_antes_despues.jpg` (Brillo).

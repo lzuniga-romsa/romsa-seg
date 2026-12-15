@@ -81,7 +81,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     await limpiarLimites();
     const ctx = await contexto(b, true);
     const p = await pagina(ctx);
-    await p.goto(BASE + '/cotiza/?origen=anuncio_trafico&utm_campaign=promo_dic'); await p.waitForSelector('.op', { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(500);
+    await p.goto(BASE + '/cotiza/?flujo=actual&origen=anuncio_trafico&utm_campaign=promo_dic'); await p.waitForSelector('.op', { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(500);
     { const q0 = await p.evaluate(() => (window.fbq && window.fbq.queue || []).map(x => Array.from(x).slice(0, 2).join(':')));
       ok(q0.join() === 'init:652726222185289,track:PageView' && FB.some(u => /connect\.facebook\.net\/.+fbevents\.js/.test(u)), 'Meta Pixel 652726222185289: se carga y manda PageView al abrir (' + q0.join() + ')'); }
     ok((await p.$$('.op')).length === 4, 'Página /cotiza/ (sin configuración guardada): 4 opciones');
@@ -318,7 +318,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     await a.screenshot({ path: path.join(OUT, 'cotizador-6-editor.png') });
     // La página pública lo refleja
     const p2 = await pagina(ctx);
-    await p2.goto(BASE + '/cotiza/'); await p2.waitForSelector('.op', { timeout: 15000 }).catch(() => {}); await p2.waitForTimeout(800);
+    await p2.goto(BASE + '/cotiza/?flujo=actual'); await p2.waitForSelector('.op', { timeout: 15000 }).catch(() => {}); await p2.waitForTimeout(800);
     const pub = await p2.evaluate(() => ({ n: document.querySelectorAll('.op').length, ids: Array.from(document.querySelectorAll('.op')).map(e => e.dataset.op),
       t1: document.querySelector('.op').textContent, srcs: Array.from(document.querySelectorAll('.op[data-op="brillo"] img')).map(i => i.getAttribute('src').slice(0, 40)) }));
     ok(pub.n === 3 && !pub.ids.includes('grind-seal') && /mi piso se ve opaco y sin vida/.test(pub.t1), 'Página pública: 3 opciones (concreto oculta) y el texto nuevo');
@@ -430,7 +430,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     // ═══ Mismo teléfono → mismo lead; otro sistema ═══
     await limpiarLimites();
     const llamar = (fn, d) => p.evaluate(async ([fn, d]) => { try{ const r = await firebase.app().functions('us-central1').httpsCallable(fn)(d); return { ok: true, d: r.data }; }catch(e){ return { ok: false, code: e.code, msg: e.message }; } }, [fn, d]);
-    await p.goto(BASE + '/cotiza/'); await p.waitForTimeout(600);
+    await p.goto(BASE + '/cotiza/?flujo=actual'); await p.waitForTimeout(600);
     const r2 = await llamar('cotizadorHomeCrear', { opcion: 'grind-seal', nombre: 'Ana López', direccion: 'Av. Reforma 123', telefono: '+52 686 555 1234', m2: 30 });
     const priv2 = r2.ok && await leer(a, 'cotizador_web', r2.d.codigo);
     const lead4 = await leer(a, 'home_leads', priv.leadId);
@@ -598,7 +598,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     // ═══ Navegación: ← Modificar, Cotizar otro piso, ✕ Salir, ← Paso 1 ═══
     await limpiarLimites();
     { const c6 = await contexto(b, true); const n = await pagina(c6);
-      await n.goto(BASE + '/cotiza/'); await n.waitForSelector('.op[data-op="color"]', { timeout: 20000 });
+      await n.goto(BASE + '/cotiza/?flujo=actual'); await n.waitForSelector('.op[data-op="color"]', { timeout: 20000 });
       await n.click('.op[data-op="color"]'); await n.fill('#nombre', 'Pedro Navarro'); await n.fill('#direccion', 'Calle Olmo 5, Col. Centro'); await n.fill('#telefono', '686 777 0001');
       await n.click('.tam[data-tam="cochera2"]');
       await n.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await n.click('#volver-paso1');
@@ -612,23 +612,23 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
       await n.screenshot({ path: path.join(OUT, 'nav-2-barra.png') });
       const nCot = async () => a.evaluate(async () => (await db.collection('cotizaciones').where('atencion', '==', 'Pedro Navarro').get()).size);
       await n.waitForFunction(() => document.querySelectorAll('#hojas-img img').length >= 1, null, { timeout: 60000 }).catch(() => {});
-      await n.click('#b-modificar'); await n.waitForURL(/\/cotiza\/$/, { timeout: 15000 }).catch(() => {});
+      await n.click('#b-modificar'); await n.waitForURL(/\/cotiza\/\?flujo=actual$/, { timeout: 15000 }).catch(() => {});
       await n.waitForSelector('.op.sel', { timeout: 20000 }).catch(() => {});
       const lleno = await n.evaluate(() => ({ op: (document.querySelector('.op.sel') || {}).dataset ? document.querySelector('.op.sel').dataset.op : '', nom: nombre.value, dir: direccion.value, tel: telefono.value, m2: document.getElementById('m2').value, tam: !!document.querySelector('.tam.sel[data-tam="cochera2"]') }));
       ok(lleno.op === 'color' && lleno.nom === 'Pedro Navarro' && lleno.dir === 'Calle Olmo 5, Col. Centro' && lleno.tel === '686 777 0001' && lleno.m2 === '30' && lleno.tam, '"← Modificar": regresa al formulario con todo lleno ' + JSON.stringify(lleno));
       await n.click('#enviar'); await n.waitForURL(/\/c\/#HOME-/, { timeout: 30000 }).catch(() => {});
       ok(decodeURIComponent(n.url().split('#')[1] || '') === cod6 && await nCot() === 1, 'Sin cambios: abre la misma cotización (no crea otra)');
       await n.waitForSelector('#ok:not(.oculto)', { timeout: 20000 }).catch(() => {});
-      await n.click('#b-modificar'); await n.waitForURL(/\/cotiza\/$/, { timeout: 15000 }).catch(() => {});
+      await n.click('#b-modificar'); await n.waitForURL(/\/cotiza\/\?flujo=actual$/, { timeout: 15000 }).catch(() => {});
       await n.waitForSelector('.op.sel', { timeout: 20000 }).catch(() => {});
       await n.fill('#m2', '45'); await n.dispatchEvent('#m2', 'input');
       await n.click('#enviar'); await n.waitForURL(u => /\/c\/#HOME-/.test(u.toString()) && !u.toString().includes(cod6), { timeout: 120000 }).catch(() => {});
       ok(/\/c\/#HOME-/.test(n.url()) && !n.url().includes(cod6) && await nCot() === 2, 'Con un cambio (45 m²): cotización nueva');
       await n.waitForSelector('#ok:not(.oculto)', { timeout: 20000 }).catch(() => {});
-      await n.click('#b-nuevo'); await n.waitForURL(/\/cotiza\/$/, { timeout: 15000 }).catch(() => {});
-      await n.waitForSelector('.op', { timeout: 20000 }).catch(() => {}); await n.waitForTimeout(800);
-      const otro = await n.evaluate(() => ({ url: location.pathname + location.search, sel: !!document.querySelector('.op.sel'), nom: nombre.value, dir: direccion.value, tel: telefono.value, m2: document.getElementById('m2').value, tam: !!document.querySelector('.tam.sel') }));
-      ok(otro.url === '/cotiza/' && !otro.sel && otro.nom === 'Pedro Navarro' && otro.tel === '686 777 0001' && otro.dir === 'Calle Olmo 5, Col. Centro' && !otro.m2 && !otro.tam, '"Cotizar otro piso": conserva nombre, dirección y WhatsApp; opción y m² en blanco ' + JSON.stringify(otro));
+      // "Cotizar otro piso" abre el predeterminado (flujo de 3 pasos) con nombre, WhatsApp y dirección
+      await n.click('#b-nuevo'); await n.waitForSelector('#f3 h1', { timeout: 20000 }).catch(() => {}); await n.waitForTimeout(500);
+      const otro = await n.evaluate(() => { const st = JSON.parse(sessionStorage.getItem('cw3_form') || '{}'); return { url: location.pathname + location.search, h1: (document.querySelector('#f3 h1') || {}).textContent, nom: st.nombre, dir: st.colonia, tel: st.tel, m2: st.m2, res: st.res }; });
+      ok(otro.url === '/cotiza/' && otro.h1 === '¿Qué quieres para tu piso?' && otro.nom === 'Pedro Navarro' && otro.tel === '686 777 0001' && otro.dir === 'Calle Olmo 5, Col. Centro' && !otro.m2 && !otro.res, '"Cotizar otro piso": conserva nombre, dirección y WhatsApp; opción y m² en blanco ' + JSON.stringify(otro));
       await c6.close();
       // Desde un enlace (otra pestaña, sin formulario): sin "← Modificar"; ✕ y Cotizar otro piso
       const c7 = await contexto(b, true); const m = await pagina(c7);
@@ -639,9 +639,8 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
       await m.screenshot({ path: path.join(OUT, 'nav-3-salir.png') });
       await m.click('#salida-volver');
       ok(!(await m.isVisible('#salida')) && await m.isVisible('#cta'), '"Volver a mi cotización" quita la pantalla de salida');
-      await m.click('#b-nuevo'); await m.waitForURL(/\/cotiza\/$/, { timeout: 15000 }).catch(() => {});
-      await m.waitForSelector('.op', { timeout: 20000 }).catch(() => {}); await m.waitForTimeout(600);
-      const desdeEnl = await m.evaluate(() => ({ nom: nombre.value, dir: direccion.value, tel: telefono.value }));
+      await m.click('#b-nuevo'); await m.waitForSelector('#f3 h1', { timeout: 20000 }).catch(() => {}); await m.waitForTimeout(500);
+      const desdeEnl = await m.evaluate(() => { const st = JSON.parse(sessionStorage.getItem('cw3_form') || '{}'); return { nom: st.nombre, dir: st.colonia, tel: st.tel }; });
       ok(desdeEnl.nom === 'Pedro Navarro' && desdeEnl.dir === 'Calle Olmo 5, Col. Centro' && !desdeEnl.tel, 'Desde un enlace, "Cotizar otro piso" lleva nombre y dirección (el WhatsApp no está en el enlace)');
       ok(!n.errs.length && !m.errs.length, 'Navegación sin errores de JavaScript ' + n.errs.concat(m.errs).join(' | ').slice(0, 200));
       await c7.close(); }
@@ -665,7 +664,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
       // ID de prueba: se fija antes de que cargue la página (la línea META_PIXEL_ID = "" de la página no lo cambia)
       await px.addInitScript(() => { Object.defineProperty(window, 'META_PIXEL_ID', { configurable: true, get(){ return '123456789012345'; }, set(){} }); });
       await px.route('https://connect.facebook.net/**', rt => { FB.push(rt.request().url()); return rt.fulfill({ body: 'window.__fbeventsCargado = true;', contentType: 'application/javascript' }); });
-      await px.goto(BASE + '/cotiza/'); await px.waitForSelector('.op', { timeout: 15000 }).catch(() => {}); await px.waitForTimeout(500);
+      await px.goto(BASE + '/cotiza/?flujo=actual'); await px.waitForSelector('.op', { timeout: 15000 }).catch(() => {}); await px.waitForTimeout(500);
       const cola = () => px.evaluate(() => (window.fbq && window.fbq.queue || []).map(x => Array.from(x).slice(0, 2).join(':')));
       const c0 = await cola();
       ok(c0.join() === 'init:123456789012345,track:PageView' && await px.evaluate(() => window.__fbeventsCargado === true), 'Meta Pixel con ID: se carga y manda PageView al abrir (' + c0.join() + ')');
@@ -682,7 +681,7 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     { const ctxSin = await contexto(b, true); const ps = await pagina(ctxSin);
       await ps.addInitScript(() => { Object.defineProperty(window, 'META_PIXEL_ID', { configurable: true, get(){ return ''; }, set(){} }); });
       const antes = FB.length;
-      await ps.goto(BASE + '/cotiza/'); await ps.waitForSelector('.op', { timeout: 15000 }).catch(() => {}); await ps.waitForTimeout(500);
+      await ps.goto(BASE + '/cotiza/?flujo=actual'); await ps.waitForSelector('.op', { timeout: 15000 }).catch(() => {}); await ps.waitForTimeout(500);
       ok(await ps.evaluate(() => typeof window.fbq === 'undefined') && FB.length === antes, 'Meta Pixel sin ID: no se carga (sin fbq ni peticiones a Facebook)');
       await ctxSin.close(); }
 
