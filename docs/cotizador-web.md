@@ -373,13 +373,30 @@ automática del CRM.
 
 Liga para compartir: **https://romsaindustrial-obras.com/cotiza/**
 
+## Origen corto `?o=` (los dos cotizadores)
+
+Para enlaces cortos en anuncios, bio y estados: `romsaindustrial-obras.com/cotiza/?o=fr`.
+
+| Sigla | Origen guardado en el lead (`origenTrafico`) |
+|---|---|
+| `fr` | `anuncio_fracc` |
+| `tr` | `anuncio_trafico` |
+| `ms` | `anuncio_mensajes` |
+| `rl` | `reel_organico` |
+| `ig` | `bio_instagram` |
+| `es` | `estado_whatsapp` |
+
+- Una sigla que no está en el mapa se guarda tal cual (limpia de símbolos). Se aceptan mayúsculas.
+- Prioridad: `?origen=` manda sobre `?o=`, y `?o=` sobre `?utm_source=`. `utm_campaign`, `utm_source` y `utm_medium` siguen igual.
+- El mapa está en `cotiza/index.html` (`window.ORIGEN_SIGLAS`). Para agregar una sigla, se agrega ahí.
+
 ## Flujo de 3 pasos (`/cotiza/?flujo=3pasos`)
 
 Flujo nuevo para celular (tráfico de anuncios de Meta). Mismo cálculo de precio, mismo folio y mismas colecciones que el cotizador de siempre.
 
 - **Cuál se muestra:** `window.DEFAULT_FLOW` en `cotiza/index.html`.
   - `"3pasos"` (predeterminado desde diciembre de 2026): el flujo nuevo, también en los enlaces sin `flujo` (anuncios, reels, HOMEbyROMSA-Cotiza).
-  - `"actual"`: el cotizador de siempre, que sigue disponible con `?flujo=actual`.
+  - `"actual"`: el cotizador de siempre, que sigue disponible con `?flujo=viejo` (o `?flujo=actual`).
   - `?flujo=3pasos` o `?flujo=actual` en el enlace fuerzan uno u otro.
   - Para regresar al de siempre como predeterminado, cambia **solo esa constante** a `"actual"`.
   - En la cotización completa de una cotización hecha con el de siempre: "Modificar" lleva a `/cotiza/?flujo=actual` (sus datos). "Cotizar otro piso" abre el predeterminado, con nombre, WhatsApp y dirección.

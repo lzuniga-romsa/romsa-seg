@@ -20,12 +20,25 @@
 <script>
 // ── Qué flujo se muestra ──
 // "3pasos": flujo nuevo de 4 pantallas para celular (cotiza/flujo3.js) · predeterminado.
-// "actual": el cotizador de siempre (sigue disponible con ?flujo=actual).
-// Con ?flujo=3pasos o ?flujo=actual en el enlace se fuerza uno u otro.
+// "actual": el cotizador de siempre (sigue disponible con ?flujo=viejo o ?flujo=actual).
+// Con ?flujo=3pasos o ?flujo=viejo (igual que ?flujo=actual) en el enlace se fuerza uno u otro.
 // Para regresar al cotizador de siempre como predeterminado, cambia solo esta constante a "actual".
 window.DEFAULT_FLOW = "3pasos";
+// ── Origen corto para enlaces: ?o=XX → origen del lead (en los dos cotizadores) ──
+// ?origen= manda sobre ?o=, y ?o= sobre ?utm_source=. Una sigla que no está aquí se guarda tal cual.
+window.ORIGEN_SIGLAS = {
+  fr: "anuncio_fracc", tr: "anuncio_trafico", ms: "anuncio_mensajes",
+  rl: "reel_organico", ig: "bio_instagram", es: "estado_whatsapp"
+};
+window.origenDeSigla = function(o){
+  o = String(o || "").trim();
+  if(!o) return "";
+  var k = o.toLowerCase();
+  return Object.prototype.hasOwnProperty.call(window.ORIGEN_SIGLAS, k) ? window.ORIGEN_SIGLAS[k] : o;
+};
 (function(){
   var f = ""; try{ f = new URLSearchParams(location.search).get("flujo") || ""; }catch(e){}
+  if(f === "viejo") f = "actual";
   window.FLUJO_COTIZADOR = (f === "3pasos" || f === "actual") ? f : window.DEFAULT_FLOW;
   if(window.FLUJO_COTIZADOR === "3pasos"){
     document.documentElement.classList.add("flujo-3pasos");
@@ -250,7 +263,7 @@ if(/^\d{6,20}$/.test(window.META_PIXEL_ID)){
   var trafico = (function(){
     var vacio = { origen: "", utm_campaign: "" };
     var p = null; try{ p = new URLSearchParams(location.search); }catch(e){}
-    var o = p ? limpiarParam(p.get("origen") || p.get("utm_source")) : "", c = p ? limpiarParam(p.get("utm_campaign")) : "";
+    var o = p ? limpiarParam(p.get("origen") || window.origenDeSigla(p.get("o")) || p.get("utm_source")) : "", c = p ? limpiarParam(p.get("utm_campaign")) : "";
     if(o || c){ try{ sessionStorage.setItem("cw_origen", JSON.stringify({ origen: o, utm_campaign: c })); }catch(e){} return { origen: o, utm_campaign: c }; }
     try{ var g = JSON.parse(sessionStorage.getItem("cw_origen") || "null"); if(g) return { origen: limpiarParam(g.origen), utm_campaign: limpiarParam(g.utm_campaign) }; }catch(e){}
     return vacio;
