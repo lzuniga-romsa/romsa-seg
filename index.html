@@ -943,6 +943,11 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
 .lh-canal{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;color:#0B1F3A;background:#F7F3EE;border:1px solid rgba(11,31,58,.12);padding:2px 7px;border-radius:10px;white-space:nowrap;}
 .lh-canal svg{width:12px;height:12px;}
 .lh-card{background:#fff;border:1px solid rgba(11,31,58,.1);border-radius:10px;padding:10px;margin-bottom:8px;cursor:pointer;}
+.lh-volvio{display:inline-block;margin-top:3px;font-size:10.5px;font-weight:800;color:#1E5BA8;background:#E0ECFB;border:1px solid rgba(30,91,168,.3);padding:2px 7px;border-radius:8px;white-space:nowrap;}
+.lh-tabla tr.lh-fila-reinc td{background:#F3F8FF;}
+.lh-tabla tr.lh-fila-reinc td:first-child{box-shadow:inset 4px 0 0 #1E5BA8;}
+.lh-card.lh-card-reinc{border-left:4px solid #1E5BA8;background:#F7FAFF;}
+.lh-chip-cot{background:#EEF2F7;color:#0B1F3A;border:1px solid rgba(11,31,58,.15);}
 .lh-card.lh-card-n4{border:2px solid #B5532F;box-shadow:0 0 0 3px rgba(181,83,47,.14);background:#FFF8F4;}
 .lh-card:hover{border-color:rgba(11,31,58,.3);}
 .lh-card-alerta{box-shadow:inset 3px 0 0 #C36F4A;}
@@ -39011,6 +39016,20 @@ function _lhEstiloEtapa(etapa){
   const alfa = [0.06, 0.12, 0.2, 0.3, 0.45, 0.62][Math.max(0, i)] || 0.06;
   return "background:rgba(11,31,58," + alfa + ");color:" + (alfa >= 0.45 ? "#fff" : "#0B1F3A") + ";border:1px solid rgba(11,31,58," + Math.min(1, alfa + 0.1) + ");";
 }
+// Orden de la tabla y el tablero: última actividad (volvió a cotizar, etc.);
+// si no hay, la fecha de contacto. Así los que vuelven a cotizar suben.
+function _lhActividad(l){
+  const t = Date.parse(l && l.ultima_actividad_en || "");
+  if(!isNaN(t)) return t;
+  const f = Date.parse(((l && l.fechaContacto) || "") + "T00:00:00");
+  return isNaN(f) ? 0 : f;
+}
+// Volvió a cotizar: cotizaciones_count ≥ 2 (etiqueta); ≥ 3, resaltado
+function _lhVecesCot(l){ return Number(l && l.cotizaciones_count) || 0; }
+function _lhChipVolvio(l){
+  const n = _lhVecesCot(l);
+  return n >= 2 ? '<span class="lh-volvio" title="Cotizó ' + n + ' veces; última actividad: ' + _lhEsc(l.ultima_actividad_en ? new Date(l.ultima_actividad_en).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "") + '">🔁 Volvió a cotizar (' + n + ')</span>' : '';
+}
 function _lhChipEtapa(etapa){ return '<span class="lh-chip" style="' + _lhEstiloEtapa(etapa) + '">' + _lhEsc(etapa) + '</span>'; }
 
 // Íconos de canal en un solo color (sin logos de terceros a color)
@@ -39120,7 +39139,7 @@ function _lhFiltrados(){
     if(f.hasta && (l.fechaContacto || "") > f.hasta) return false;
     if(f.sinSeguimiento && !_lhSinSeguimiento(l)) return false;
     return true;
-  }).sort(function(a, b){ return String(b.fechaContacto || "").localeCompare(String(a.fechaContacto || "")) || String(b.creadoEn || "").localeCompare(String(a.creadoEn || "")); });
+  }).sort(function(a, b){ return _lhActividad(b) - _lhActividad(a) || String(b.creadoEn || "").localeCompare(String(a.creadoEn || "")); });
 }
 
 // ── Render ──────────────────────────────────────────────────────────────
@@ -39177,8 +39196,8 @@ function _lhHtmlTarjeta(l){
   const alerta = _lhSinSeguimiento(l);
   const wa = _lhWaUrl(l.telefono);
   const n4 = l.interes_nivel === 4 && _lhInteresClave(l) === "agendar_visita";   // flujo de 3 pasos: quiere agendar visita
-  return '<div class="lh-card' + (alerta ? ' lh-card-alerta' : '') + (n4 ? ' lh-card-n4' : '') + '" draggable="true" data-lh-id="' + _lhEsc(l.id) + '" ondragstart="_lhDragStart(event,\'' + _lhEsc(l.id) + '\')" ondragend="_lhDragEnd()" onclick="lhAbrirDetalle(\'' + _lhEsc(l.id) + '\')">'
-    + '<div class="lh-card-top"><div class="lh-card-nombre">' + _lhEsc(l.nombre) + '</div>' + _lhChipCanal(l.canal) + '</div>'
+  return '<div class="lh-card' + (alerta ? ' lh-card-alerta' : '') + (n4 ? ' lh-card-n4' : '') + (_lhVecesCot(l) >= 3 ? ' lh-card-reinc' : '') + '" draggable="true" data-lh-id="' + _lhEsc(l.id) + '" ondragstart="_lhDragStart(event,\'' + _lhEsc(l.id) + '\')" ondragend="_lhDragEnd()" onclick="lhAbrirDetalle(\'' + _lhEsc(l.id) + '\')">'
+    + '<div class="lh-card-top"><div class="lh-card-nombre">' + _lhEsc(l.nombre) + (_lhVecesCot(l) >= 2 ? '<div>' + _lhChipVolvio(l) + '</div>' : '') + '</div>' + _lhChipCanal(l.canal) + '</div>'
     + '<div class="lh-card-serv">' + _lhEsc(l.servicio || "Sin servicio") + '</div>'
     + (_lhInteresClave(l) ? '<div style="margin:4px 0 2px;">' + _lhChipInteres(l) + '</div>' : '')
     + '<div class="lh-card-meta">'
@@ -39211,9 +39230,9 @@ function _lhHtmlTabla(lista){
       const dias = _lhDiasEntre(l.fechaContacto);
       const venc = l.proximoSeguimiento && l.proximoSeguimiento < _lhHoy();
       const wa = _lhWaUrl(l.telefono);
-      return '<tr class="' + (_lhSinSeguimiento(l) ? 'lh-fila-alerta' : '') + '" data-lh-id="' + _lhEsc(l.id) + '" onclick="lhAbrirDetalle(\'' + _lhEsc(l.id) + '\')">'
+      return '<tr class="' + (_lhSinSeguimiento(l) ? 'lh-fila-alerta' : '') + (_lhVecesCot(l) >= 3 ? ' lh-fila-reinc' : '') + '" data-lh-id="' + _lhEsc(l.id) + '" onclick="lhAbrirDetalle(\'' + _lhEsc(l.id) + '\')">'
         + '<td class="lh-td-sel" onclick="event.stopPropagation()"><input type="checkbox" data-lh-sel="' + _lhEsc(l.id) + '"' + (_lhSel.has(l.id) ? ' checked' : '') + ' onchange="lhSelUno(\'' + _lhEsc(l.id) + '\', this.checked)"></td>'
-        + '<td class="lh-td-nombre">' + _lhEsc(l.nombre) + '</td>'
+        + '<td class="lh-td-nombre">' + _lhEsc(l.nombre) + (_lhVecesCot(l) >= 2 ? '<div>' + _lhChipVolvio(l) + '</div>' : '') + '</td>'
         + '<td>' + _lhEsc(_lhTelBonito(l.telefono)) + '</td>'
         + '<td class="lh-td-dir">' + _lhEsc(l.direccion || "") + '</td>'
         + '<td>' + _lhChipCanal(l.canal) + '</td>'
@@ -40385,7 +40404,7 @@ function lhAbrirDetalle(id){
       + '<label class="lh-lbl">Notas</label><textarea id="lh-d-notas" class="lh-input" rows="3">' + _lhEsc(l.notas || "") + '</textarea>'
       + '<div id="lh-d-dup" class="lh-aviso" style="display:none;"></div>'
       + '<label class="lh-lbl">Historial</label><div class="lh-historial">'
-        + (Array.isArray(l.historial) && l.historial.length ? l.historial.slice().reverse().map(h => '<div>' + _lhChipEtapa(h.etapa) + ' <span>' + _lhEsc(new Date(h.fecha).toLocaleString("es-MX", { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" })) + (h.usuario ? ' · ' + _lhEsc(h.usuario) : '') + '</span></div>').join("") : '<div>Sin movimientos.</div>')
+        + (Array.isArray(l.historial) && l.historial.length ? l.historial.slice().reverse().map(h => '<div>' + (h.tipo === "cotizacion" ? '<span class="lh-chip lh-chip-cot">📄 ' + (h.folio ? 'Cotización ' + _lhEsc(h.folio) : 'Pidió cotizar') + (h.m2 ? ' · ' + _lhEsc(h.m2) + ' m²' : '') + (h.pequeno ? ' (menos de 10 m²)' : '') + '</span>' + (h.origen ? ' <span class="lh-td-sub">origen: ' + _lhEsc(h.origen) + '</span>' : '') : _lhChipEtapa(h.etapa)) + ' <span>' + _lhEsc(new Date(h.fecha).toLocaleString("es-MX", { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" })) + (h.usuario ? ' · ' + _lhEsc(h.usuario) : '') + '</span></div>').join("") : '<div>Sin movimientos.</div>')
       + '</div>'
       + '<div class="lh-meta-pie">Creado por ' + _lhEsc(l.creadoPor || "—") + '</div>'
     + '</div>'

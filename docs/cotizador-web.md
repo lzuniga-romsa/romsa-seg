@@ -445,3 +445,25 @@ Flujo nuevo para celular (tráfico de anuncios de Meta). Mismo cálculo de preci
   - Si el Pixel está bloqueado, el flujo funciona igual.
 - **PDF:** se arma al abrir `/c/#código` con "Ver y descargar mi cotización (PDF)", con el mismo token de un solo uso que el cotizador de siempre (guardado en la pestaña).
 - **Prueba:** `docs/pruebas/cotizador-web/prueba_flujo_3pasos.js`, con emuladores.
+
+## Leads que vuelven a cotizar (mismo teléfono)
+
+Aplica a los dos cotizadores y a "menos de 10 m²".
+
+- **Búsqueda:** el lead se busca por los últimos 10 dígitos del teléfono, en los formatos en que se ha guardado (`6865557777`, `52…`, `+52 686 555 7777`, `686-555-7777`…).
+  - Primero se usa un lead abierto; si no hay, el cerrado más reciente. No se crea un duplicado.
+  - Un **Perdido** se reabre: pasa a "Cotización enviada", o a "Nuevo" en menos de 10 m². Un **Ganado** no cambia de etapa.
+- **Se actualiza en el lead:**
+  - `ultima_actividad_en` = ahora.
+  - `cotizaciones_count` + 1. Los leads anteriores sin el campo cuentan su cotización previa.
+  - El resumen de la última cotización: `servicio`, m², `totalWeb`, `sistemaWeb`, folio y medida aproximada.
+  - `proximoSeguimiento` = hoy, solo si estaba vencido o vacío.
+  - Una nota "🔁 Volvió a cotizar".
+- **No cambian:** `fechaContacto`, `origenTrafico` ni `utm_campaign` originales. El origen de cada visita queda en el **Historial**, con una entrada `{ tipo: "cotizacion", fecha, folio, origen, m2, total }` por cotización.
+- **Interés:** se conserva el más alto. Si ya tenía nivel (idea, comparando, interesado, agendar visita), no regresa a "Solo cotizó". En el flujo de 3 pasos, `interes_nivel_previo` impide que la barra lo baje.
+- **Leads nuevos:** igual que antes, con `cotizaciones_count: 1`, `ultima_actividad_en` y la entrada en el Historial.
+- **Aviso (correo y WhatsApp):** el mismo de siempre, con "🔁 Volvió a cotizar (N cotizaciones)".
+- **Leads HOME:**
+  - La tabla y el tablero se ordenan por `ultima_actividad_en` (si no hay, por `fechaContacto`).
+  - Con 2 o más cotizaciones se ve la etiqueta "🔁 Volvió a cotizar (N)".
+  - Con 3 o más, la fila o tarjeta se resalta en azul.

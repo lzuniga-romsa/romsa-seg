@@ -322,11 +322,40 @@ async function siguienteFolio(tx) {
   return (n) => prefijo + String(max + n).padStart(3, "0");
 }
 
-// Lead abierto con el mismo teléfono → se actualiza; si no, uno nuevo
+// Lead que ya existe con ese teléfono (últimos 10 dígitos, en los formatos en
+// que se ha guardado). Primero uno abierto; si no hay, el cerrado más reciente
+// (no se crea un duplicado). Entre varios, el de actividad más reciente.
+function variantesTel(t) {
+  const a = t.slice(0, 3), b = t.slice(3, 6), c = t.slice(6);
+  return [t, "52" + t, "521" + t, "+52" + t, "+521" + t, a + " " + b + " " + c, "+52 " + a + " " + b + " " + c, "52 " + a + " " + b + " " + c,
+    "+52 1 " + a + " " + b + " " + c, a + "-" + b + "-" + c, "(" + a + ") " + b + "-" + c, "(" + a + ") " + b + " " + c, "+52 (" + a + ") " + b + "-" + c];
+}
+function actividadDe(l) { return String(l.ultima_actividad_en || (l.fechaContacto ? l.fechaContacto + "T00:00:00" : "") || l.creadoEn || ""); }
 async function leadExistente(tel10) {
-  const snap = await db().collection("home_leads").where("telefono", "in", [tel10, "52" + tel10, "521" + tel10]).get();
-  const abiertos = snap.docs.filter((d) => !["Ganado", "Perdido"].includes(d.data().etapa));
-  return abiertos.length ? abiertos[0] : null;
+  const snap = await db().collection("home_leads").where("telefono", "in", variantesTel(tel10)).get();
+  const docs = snap.docs.filter((d) => telefonoMx(d.data().telefono) === tel10)
+    .sort((x, y) => actividadDe(y.data()).localeCompare(actividadDe(x.data())));
+  const abiertos = docs.filter((d) => !["Ganado", "Perdido"].includes(d.data().etapa));
+  return abiertos[0] || docs[0] || null;
+}
+// ── Lead que vuelve a cotizar (mismo teléfono) ──
+// Sube en Leads HOME (ultima_actividad_en), cuenta sus cotizaciones y conserva
+// lo que ya tenía: fecha de contacto, origen y el interés más alto.
+const NIVEL_INTERES = { idea: 1, comparando: 2, lo_comparando: 2, interesado: 3, agendar_visita: 4 };
+function cotizacionesPrevias(l) { return Number(l.cotizaciones_count) || (l.cotizacionId || l.totalWeb || l.ultimaCotizacionWeb ? 1 : 0); }
+function cambiosReincidente(l, iso, hoy) {
+  const c = { ultima_actividad_en: iso, cotizaciones_count: cotizacionesPrevias(l) + 1 };
+  if (!l.proximoSeguimiento || l.proximoSeguimiento < hoy) c.proximoSeguimiento = hoy;
+  // El interés no baja: el de esta cotización (flujo de 3 pasos) nunca queda por debajo del anterior
+  c.interes_nivel_previo = Math.max(Number(l.interes_nivel) || 0, Number(l.interes_nivel_previo) || 0);
+  const clave = l.interesWeb && l.interesWeb.clave;
+  if (!(NIVEL_INTERES[clave] > 0)) c.interesWeb = { clave: "solo", ts: iso };
+  return c;
+}
+// datosWeb sin interesWeb: al volver a cotizar, el interés lo decide cambiosReincidente
+function sinInteres(o) { const c = Object.assign({}, o); delete c.interesWeb; return c; }
+function entradaHistorial(iso, folio, trafico, extra) {
+  return Object.assign({ tipo: "cotizacion", fecha: iso, folio: folio || "", origen: (trafico && trafico.origenTrafico) || "", usuario: ORIGEN }, extra || {});
 }
 
 const ETAPAS = ["Nuevo", "Info enviada", "Visita agendada", "Visita realizada", "Cotización enviada", "En seguimiento", "Ganado", "Perdido"];
@@ -451,23 +480,30 @@ async function crear(request) {
     const notaLead = hoy + " · " + ORIGEN + ": " + folio + " · " + titulo + " · " + m2 + " m²" + (aprox ? " (aprox.: " + aprox + ")" : "") + " · $" + c.totales.total.toLocaleString("es-MX", { minimumFractionDigits: 2 })
       + (c.fuera ? " · ⚠️ más de 149 m²: revisar el costeo" : "");
     let lead;
+    const hCot = entradaHistorial(iso, folio, trafico, { m2, total: c.totales.total, servicio: titulo });
     if (leadPrevio) {
-      const l = leadPrevio.data();
-      lead = { cotizacionId: cotId, cotizacionFolio: folio, actualizadoEn: iso, notas: (l.notas ? l.notas + "\n" : "") + notaLead,
-               proximoSeguimiento: hoy, ...datosWeb, ...traficoPrevio(l, trafico), ...(f3 || {}) };
+      // Volvió a cotizar: se actualiza su lead (sin duplicar). Fecha de contacto y origen originales no cambian;
+      // el origen de esta visita queda en el historial.
+      const l = (await tx.get(leadRef)).data() || leadPrevio.data();
+      lead = { cotizacionId: cotId, cotizacionFolio: folio, actualizadoEn: iso, notas: (l.notas ? l.notas + "\n" : "") + "🔁 Volvió a cotizar · " + notaLead,
+               ...sinInteres(datosWeb), servicio: opcion.servicioLead, ...cambiosReincidente(l, iso, hoy), ...traficoPrevio(l, trafico), ...(f3 || {}) };
       if (!l.promociones && promociones) lead.promociones = true;   // un "sí" no se quita con otra cotización
       if (!l.direccion) lead.direccion = direccion;
-      if (ETAPAS.indexOf(l.etapa) < ETAPAS.indexOf("Cotización enviada")) {
-        lead.etapa = "Cotización enviada";
-        lead.historial = FieldValue.arrayUnion({ etapa: "Cotización enviada", fecha: iso, usuario: ORIGEN });
+      const entradas = [hCot];
+      if (l.etapa === "Perdido" || ETAPAS.indexOf(l.etapa) < ETAPAS.indexOf("Cotización enviada")) {
+        lead.etapa = "Cotización enviada";   // un perdido que vuelve a cotizar se reabre (un Ganado no cambia de etapa)
+        entradas.unshift({ etapa: "Cotización enviada", fecha: iso, usuario: ORIGEN });
       }
+      lead.historial = FieldValue.arrayUnion(...entradas);
+      leadPrevio.vuelta = lead.cotizaciones_count;
       tx.set(leadRef, lead, { merge: true });
     } else {
       lead = {
         nombre, telefono: tel, canal: ORIGEN, servicio: opcion.servicioLead, direccion, notas: notaLead, fechaContacto: hoy,
         etapa: "Cotización enviada", fechaVisita: "", proximoSeguimiento: hoy, cotizacionId: cotId, cotizacionFolio: folio, motivoPerdida: "",
-        historial: [{ etapa: "Cotización enviada", fecha: iso, usuario: ORIGEN }],
+        historial: [{ etapa: "Cotización enviada", fecha: iso, usuario: ORIGEN }, hCot],
         creadoPor: ORIGEN, creadoPorUid: "", creadoEn: iso, actualizadoEn: iso, origen: "web",
+        ultima_actividad_en: iso, cotizaciones_count: 1,
         promociones, ...datosWeb, ...trafico, ...(f3 || {}),
       };
       tx.set(leadRef, lead);
@@ -487,7 +523,7 @@ async function crear(request) {
   // Aviso a ROMSA (correo + WhatsApp). Máximo 4 s: si tarda más, la
   // cotización sigue y el error queda anotado en cotizador_web/{código}.
   await Promise.race([
-    avisar({ codigo: res.codigo, cot: res.cot, nombre, tel, direccion: direccion || "(no la dio)", titulo, m2, aprox, total: c.totales.total, fuera: c.fuera, leadPrevio: !!leadPrevio }),
+    avisar({ codigo: res.codigo, cot: res.cot, nombre, tel, direccion: direccion || "(no la dio)", titulo, m2, aprox, total: c.totales.total, fuera: c.fuera, leadPrevio: !!leadPrevio, vuelta: leadPrevio ? leadPrevio.vuelta : 0 }),
     new Promise((r) => setTimeout(r, 4000)),
   ]).catch((e) => logger.warn("[Cotizador web] Aviso:", e.message));
   // Lo que necesita el generador de PDF (lo mismo que imprime la cotización)
@@ -526,19 +562,19 @@ async function avisar(d) {
   const enlace = "https://romsaindustrial-obras.com/c/#" + d.codigo;
   const telBonito = d.tel.slice(0, 3) + " " + d.tel.slice(3, 6) + " " + d.tel.slice(6);
   const lineas = [
-    "🏠 Nueva cotización web " + d.cot.folio,
+    (d.leadPrevio ? "🔁 Volvió a cotizar · 🏠 Cotización web " : "🏠 Nueva cotización web ") + d.cot.folio,
     d.titulo + " · " + d.m2 + " m²" + (d.aprox ? " (aprox.: " + d.aprox + ")" : "") + " · " + peso(d.total),
     "Cliente: " + d.nombre,
     "WhatsApp: " + telBonito + " (wa.me/52" + d.tel + ")",
     "Dirección: " + d.direccion,
     d.fuera ? "⚠️ Más de 149 m²: revisar el costeo" : "",
-    d.leadPrevio ? "Ya estaba en Leads HOME (se actualizó su lead)" : "Lead nuevo en Leads HOME",
+    d.leadPrevio ? "🔁 Volvió a cotizar" + (d.vuelta ? " (" + d.vuelta + " cotizaciones)" : "") + " · Ya estaba en Leads HOME (se actualizó su lead)" : "Lead nuevo en Leads HOME",
     "Ver cotización: " + enlace,
   ].filter(Boolean);
   const texto = lineas.join("\n");
-  const asunto = "🏠 Cotización web " + d.cot.folio + " · " + d.nombre + " · " + peso(d.total);
+  const asunto = (d.leadPrevio ? "🔁 Volvió a cotizar · " : "") + "🏠 Cotización web " + d.cot.folio + " · " + d.nombre + " · " + peso(d.total);
   const html = '<div style="font-family:Arial,sans-serif;font-size:15px;color:#1B2430;max-width:560px;">'
-    + '<div style="background:#0B1F3A;color:#fff;padding:16px 18px;border-radius:12px 12px 0 0;"><b style="font-size:17px;">Nueva cotización web</b><br><span style="opacity:.8;">' + escHtml(d.cot.folio) + "</span></div>"
+    + '<div style="background:#0B1F3A;color:#fff;padding:16px 18px;border-radius:12px 12px 0 0;"><b style="font-size:17px;">' + (d.leadPrevio ? "🔁 Volvió a cotizar" : "Nueva cotización web") + '</b><br><span style="opacity:.8;">' + escHtml(d.cot.folio) + "</span></div>"
     + '<div style="border:1px solid #E3E8EF;border-top:0;padding:16px 18px;border-radius:0 0 12px 12px;">'
     + '<p style="margin:0 0 6px;font-size:13px;color:#5B6672;">' + escHtml(d.titulo) + " · " + d.m2 + " m²" + (d.aprox ? " <b>(medida aproximada: " + escHtml(d.aprox) + ")</b>" : "") + "</p>"
     + '<p style="margin:0 0 14px;font-size:24px;font-weight:bold;color:#0B1F3A;">' + peso(d.total) + "</p>"
@@ -546,7 +582,7 @@ async function avisar(d) {
     + "<p style=\"margin:0 0 4px;\"><b>WhatsApp:</b> " + escHtml(telBonito) + "</p>"
     + "<p style=\"margin:0 0 12px;\"><b>Dirección:</b> " + escHtml(d.direccion) + "</p>"
     + (d.fuera ? '<p style="margin:0 0 12px;color:#92400E;">⚠️ Más de 149 m²: revisar el costeo.</p>' : "")
-    + '<p style="margin:0 0 12px;color:#5B6672;font-size:13px;">' + (d.leadPrevio ? "Ya estaba en Leads HOME (se actualizó su lead)." : "Lead nuevo en Leads HOME.") + "</p>"
+    + '<p style="margin:0 0 12px;color:#5B6672;font-size:13px;">' + (d.leadPrevio ? "<b>🔁 Volvió a cotizar" + (d.vuelta ? " (" + d.vuelta + " cotizaciones)" : "") + ".</b> Ya estaba en Leads HOME (se actualizó su lead)." : "Lead nuevo en Leads HOME.") + "</p>"
     + '<a href="https://wa.me/52' + d.tel + '" style="display:inline-block;background:#1DA851;color:#fff;text-decoration:none;font-weight:bold;padding:11px 16px;border-radius:10px;margin:0 8px 8px 0;">Escribirle por WhatsApp</a>'
     + '<a href="' + enlace + '" style="display:inline-block;background:#0B1F3A;color:#fff;text-decoration:none;font-weight:bold;padding:11px 16px;border-radius:10px;margin:0 0 8px;">Ver su cotización</a>'
     + "</div></div>";
@@ -652,7 +688,9 @@ async function flujo3Evento(request) {
       const l = lead.data();
       const nota = (t) => (l.notas ? l.notas + "\n" : "") + hoy + " · " + ORIGEN + " (" + p.folio + "): " + t;
       const cambio = { actualizadoEn: iso };
-      if (evento !== "rechazo") Object.assign(cambio, { interes_nivel: nivel, interesWeb: { clave: FLUJO3_INTERES[nivel].clave, ts: iso } });
+      // Si volvió a cotizar, el interés no baja del que tenía antes (interes_nivel_previo)
+      const nivelLead = Math.max(nivel, Number(l.interes_nivel_previo) || 0);
+      if (evento !== "rechazo") Object.assign(cambio, { interes_nivel: nivelLead, interesWeb: { clave: FLUJO3_INTERES[nivelLead].clave, ts: iso } });
       if (evento === "whatsapp") {
         Object.assign(cambio, { whatsapp_tocado: true, whatsapp_tocado_en: iso, proximoSeguimiento: hoy,
           notas: nota("Tocó «Sí, me interesa mi presupuesto» (se abrió WhatsApp) · interés: " + FLUJO3_INTERES[nivel].txt) });
@@ -765,29 +803,36 @@ async function pequeno(request) {
   const promociones = d.promociones === true;
   const trafico = traficoDe(d);
   const datosWeb = { m2, sistemaWeb: titulo, totalWeb: null, ultimaCotizacionWeb: hoy, interesWeb: { clave: "pequeno", ts: iso } };
+  const hPeq = entradaHistorial(iso, "", trafico, { m2, servicio: titulo, pequeno: true });
+  let vuelta = 0;
   if (leadPrevio) {
     const l = leadPrevio.data();
-    const cambio = { notas: (l.notas ? l.notas + "\n" : "") + nota, proximoSeguimiento: hoy, actualizadoEn: iso };
+    const cambio = { notas: (l.notas ? l.notas + "\n" : "") + "🔁 Volvió a cotizar · " + nota, actualizadoEn: iso, ...cambiosReincidente(l, iso, hoy) };
     // Si ya tiene una cotización web, se conservan sus datos (m², total…);
     // lo de menos de 10 m² queda en las notas
-    if (!l.totalWeb) Object.assign(cambio, datosWeb);
+    if (!l.totalWeb){ Object.assign(cambio, sinInteres(datosWeb)); if (cambio.interesWeb) cambio.interesWeb = datosWeb.interesWeb; }
     if (!l.direccion) cambio.direccion = direccion;
     if (!l.promociones && promociones) cambio.promociones = true;
     Object.assign(cambio, traficoPrevio(l, trafico), f3 || {});
+    const entradas = [hPeq];
+    if (l.etapa === "Perdido") { cambio.etapa = "Nuevo"; entradas.unshift({ etapa: "Nuevo", fecha: iso, usuario: ORIGEN }); }
+    cambio.historial = FieldValue.arrayUnion(...entradas);
+    vuelta = cambio.cotizaciones_count;
     await leadPrevio.ref.set(cambio, { merge: true });
   } else {
     await db().collection("home_leads").add({
       nombre, telefono: tel, canal: ORIGEN, servicio: opcion.servicioLead, direccion, notas: nota, fechaContacto: hoy,
       etapa: "Nuevo", fechaVisita: "", proximoSeguimiento: hoy, cotizacionId: "", cotizacionFolio: "", motivoPerdida: "",
-      historial: [{ etapa: "Nuevo", fecha: iso, usuario: ORIGEN }],
-      creadoPor: ORIGEN, creadoPorUid: "", creadoEn: iso, actualizadoEn: iso, origen: "web", promociones, ...datosWeb, ...trafico, ...(f3 || {}),
+      historial: [{ etapa: "Nuevo", fecha: iso, usuario: ORIGEN }, hPeq],
+      creadoPor: ORIGEN, creadoPorUid: "", creadoEn: iso, actualizadoEn: iso, origen: "web", ultima_actividad_en: iso, cotizaciones_count: 1,
+      promociones, ...datosWeb, ...trafico, ...(f3 || {}),
     });
   }
   const telBonito = tel.slice(0, 3) + " " + tel.slice(3, 6) + " " + tel.slice(6);
   await AVISO_TIEMPO(enviarAviso({
-    asunto: "📏 Menos de 10 m² · " + nombre + " · " + m2 + " m²",
-    texto: "📏 Pidió cotizar menos de 10 m² (lo atiende un asesor)\n" + titulo + " · " + m2 + " m²\nCliente: " + nombre + "\nWhatsApp: " + telBonito + " (wa.me/52" + tel + ")\nDirección: " + (direccion || "(no la dio)"),
-    html: avisoCorto("Menos de 10 m² · lo atiende un asesor", [escHtml(titulo) + " · <b>" + m2 + " m²</b>", "<b>Cliente:</b> " + escHtml(nombre),
+    asunto: (vuelta ? "🔁 Volvió a cotizar · " : "") + "📏 Menos de 10 m² · " + nombre + " · " + m2 + " m²",
+    texto: (vuelta ? "🔁 Volvió a cotizar (" + vuelta + " cotizaciones)\n" : "") + "📏 Pidió cotizar menos de 10 m² (lo atiende un asesor)\n" + titulo + " · " + m2 + " m²\nCliente: " + nombre + "\nWhatsApp: " + telBonito + " (wa.me/52" + tel + ")\nDirección: " + (direccion || "(no la dio)"),
+    html: avisoCorto((vuelta ? "Volvió a cotizar · " : "") + "Menos de 10 m² · lo atiende un asesor", [escHtml(titulo) + " · <b>" + m2 + " m²</b>", "<b>Cliente:</b> " + escHtml(nombre),
       "<b>WhatsApp:</b> " + escHtml(telBonito), "<b>Dirección:</b> " + escHtml(direccion || "(no la dio)")],
       '<a href="https://wa.me/52' + tel + '" style="display:inline-block;background:#1DA851;color:#fff;text-decoration:none;font-weight:bold;padding:11px 16px;border-radius:10px;margin-top:6px;">Escribirle por WhatsApp</a>'),
     archivo: "pequeno-" + tel,
