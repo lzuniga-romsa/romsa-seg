@@ -275,6 +275,80 @@ const enPaso4 = (x, t) => x.waitForFunction(() => /Tu cotización está lista/.t
       ok(!v1.f3 && v1.ops === 4 && v1.origen === 'estado_whatsapp' && v2.origen === 'anuncio_trafico' && v2.camp === 'trafico_dic' && v3.origen === 'facebook', '?flujo=viejo abre el cotizador anterior; ahí también ?o=es → estado_whatsapp y los parámetros de antes funcionan igual');
       await cs.close(); }
 
+    // ═══ Leads que vuelven a cotizar (mismo teléfono) ═══
+    { const hoyTj = await a.evaluate(() => _lhHoy());
+      // Lead que ya existía: teléfono con espacios, origen bio_instagram, interés 4, seguimiento vencido
+      const idR = await a.evaluate(async () => { const r = await db.collection('home_leads').add({ nombre: 'PRUEBA Reincidente', telefono: '686 555 7777', canal: 'Cotizador web', servicio: 'Piso estampado', direccion: 'Col. Prueba',
+        etapa: 'Cotización enviada', fechaContacto: '2026-11-01', proximoSeguimiento: '2026-11-05', creadoEn: '2026-11-01T18:00:00.000Z', origen: 'web', origenTrafico: 'bio_instagram', utm_campaign: 'nov',
+        interes_nivel: 4, interesWeb: { clave: 'agendar_visita', ts: '2026-11-01T18:00:00.000Z' }, cotizacionId: 'cot_vieja', cotizacionFolio: 'HOME-20261101-001', m2: 20, totalWeb: 9999, sistemaWeb: 'Viejo', notas: 'nota vieja',
+        historial: [{ etapa: 'Cotización enviada', fecha: '2026-11-01T18:00:00.000Z', usuario: 'Cotizador web' }] }); return r.id; });
+      await limpiarLimites();
+      // Vuelve por el flujo nuevo con ?o=fr y 40 m²
+      const cr = await contexto(b, true, 390); const x = await pagina(cr);
+      await x.goto(BASE + '/cotiza/?o=fr'); await x.waitForSelector('#f3 h1');
+      await x.click('#f3-seguir'); await x.click('.f3-tam[data-tam="patio"]'); await x.click('#f3-seguir');
+      await x.fill('#f3-nombre', 'PRUEBA Reincidente'); await x.fill('#f3-tel', '6865557777'); await x.click('#f3-enviar'); await enPaso4(x);
+      const folioR = await x.evaluate(() => JSON.parse(sessionStorage.getItem('cw3_form')).res.folio);
+      const dupl = await a.evaluate(async () => (await db.collection('home_leads').get()).docs.map(d => d.data()).filter(l => String(l.telefono).replace(/\D/g, '').slice(-10) === '6865557777').length);
+      let lr = await leer(a, 'home_leads', idR);
+      ok(dupl === 1 && lr.cotizacionFolio === folioR && lr.cotizaciones_count === 2, 'Reincidente (teléfono guardado con espacios): se actualiza su lead, sin duplicar; cotizaciones_count 2 (' + dupl + ' lead)');
+      ok(lr.fechaContacto === '2026-11-01' && lr.origenTrafico === 'bio_instagram' && lr.utm_campaign === 'nov' && lr.creadoEn === '2026-11-01T18:00:00.000Z', 'Conserva la fecha de contacto y el origen original (bio_instagram)');
+      const hc = (lr.historial || []).filter(h => h.tipo === 'cotizacion');
+      ok(hc.length === 1 && hc[0].folio === folioR && hc[0].origen === 'anuncio_fracc' && /^\d{4}-\d\d-\d\dT/.test(hc[0].fecha), 'Historial: la cotización con fecha, folio y el origen nuevo (anuncio_fracc)');
+      ok(lr.m2 === 40 && lr.totalWeb > 0 && lr.totalWeb !== 9999 && /Renovación de Piso Estampado/.test(lr.sistemaWeb) && lr.medidaAprox === 'Patio o terraza mediana', 'Resumen de la última cotización: servicio, 40 m², monto y folio');
+      ok(lr.proximoSeguimiento === hoyTj && /^\d{4}-\d\d-\d\dT/.test(lr.ultima_actividad_en) && /Volvió a cotizar/.test(lr.notas) && /nota vieja/.test(lr.notas), 'Seguimiento vencido → hoy; ultima_actividad_en; nota "Volvió a cotizar" sin perder las anteriores');
+      ok(lr.interes_nivel === 4 && lr.interesWeb.clave === 'agendar_visita', 'Interés: conserva "Quiere agendar visita" (nivel 4) al volver a cotizar');
+      await x.click('.f3-nivel[data-nivel="2"]'); await x.waitForTimeout(1500);
+      lr = await leer(a, 'home_leads', idR);
+      ok(lr.interes_nivel === 4 && lr.interesWeb.clave === 'agendar_visita', 'Si en la nueva cotización elige un nivel menor (2), el lead conserva el más alto (4)');
+      await cr.close();
+      // Tercera vez (cotizador anterior), con seguimiento a futuro: no se mueve; el aviso dice "Volvió a cotizar"
+      await a.evaluate(async id => { await db.collection('home_leads').doc(id).set({ proximoSeguimiento: '2099-01-01' }, { merge: true }); }, idR);
+      await limpiarLimites();
+      const cv3 = await contexto(b, true, 390); const v3 = await pagina(cv3);
+      await v3.goto(BASE + '/cotiza/?flujo=viejo'); await v3.waitForSelector('.op');
+      const r3 = await v3.evaluate(async () => { try{ const r = await firebase.app().functions('us-central1').httpsCallable('cotizadorHomeCrear')({ opcion: 'color', nombre: 'PRUEBA Reincidente', direccion: 'Calle Reincidente 3', telefono: '+52 686 555 7777', m2: 25 }); return r.data; }catch(e){ return { error: e.message }; } });
+      await cv3.close();
+      lr = await leer(a, 'home_leads', idR);
+      ok(r3.cot && lr.cotizaciones_count === 3 && lr.cotizacionFolio === r3.cot.folio && lr.proximoSeguimiento === '2099-01-01' && (lr.historial || []).filter(h => h.tipo === 'cotizacion').length === 2, 'Tercera cotización: cotizaciones_count 3; el seguimiento a futuro no se mueve; 2 cotizaciones en el historial');
+      const av = path.join(process.env.AVISO_PRUEBA_DIR, 'correo-' + (r3.cot && r3.cot.folio) + '.json');
+      const avW = path.join(process.env.AVISO_PRUEBA_DIR, 'whatsapp-' + (r3.cot && r3.cot.folio) + '.json');
+      const avc = fs.existsSync(av) ? JSON.parse(fs.readFileSync(av, 'utf8')) : null, avw = fs.existsSync(avW) ? JSON.parse(fs.readFileSync(avW, 'utf8')) : null;
+      ok(avc && /^🔁 Volvió a cotizar · 🏠 Cotización web/.test(avc.asunto) && /Volvió a cotizar \(3 cotizaciones\)/.test(avc.texto) && /Volvió a cotizar/.test(avc.html) && avw && /^🔁 Volvió a cotizar/.test(avw.texto), 'Aviso (correo y WhatsApp): "Volvió a cotizar (3 cotizaciones)"');
+      // CRM: arriba en la tabla, etiqueta y resaltado (3+)
+      await a.evaluate(() => { selectModule('leadshome'); }); await a.waitForTimeout(1200);
+      await a.evaluate(() => { lhLimpiarFiltros(); lhSetVista('tabla'); }); await a.waitForTimeout(400);
+      const tabla = await a.evaluate(id => { const filas = Array.from(document.querySelectorAll('.lh-tabla tbody tr')); const tr = document.querySelector('.lh-tabla tr[data-lh-id="' + id + '"]');
+        return { primero: filas[0] && filas[0].getAttribute('data-lh-id') === id, txt: tr ? tr.innerText : '', reinc: tr && tr.classList.contains('lh-fila-reinc') }; }, idR);
+      ok(tabla.primero && /Volvió a cotizar \(3\)/.test(tabla.txt) && tabla.reinc, 'Tabla: el reincidente sube al primer lugar (aunque su contacto fue el 1 de nov), con "Volvió a cotizar (3)" y resaltado');
+      ok(/bio_instagram/.test(tabla.txt), 'Tabla: la columna Origen conserva el origen original');
+      await a.screenshot({ path: path.join(OUT, 'reincidente-tabla.png') });
+      await a.evaluate(() => lhSetVista('tablero')); await a.waitForTimeout(300);
+      const card = await a.evaluate(id => { const c = document.querySelector('.lh-card[data-lh-id="' + id + '"]'); const col = c && c.closest('.lh-col-body'); return { ok: !!c && c.classList.contains('lh-card-reinc') && /Volvió a cotizar \(3\)/.test(c.innerText), primero: col && col.querySelector('.lh-card') === c }; }, idR);
+      ok(card.ok && card.primero, 'Tablero: tarjeta resaltada con "Volvió a cotizar (3)", primera de su columna');
+      await a.evaluate(id => lhAbrirDetalle(id), idR); await a.waitForTimeout(300);
+      const det = await a.evaluate(() => (document.querySelector('#lh-detalle .lh-historial') || {}).innerText || '');
+      ok(new RegExp('Cotización ' + folioR).test(det) && /origen: anuncio_fracc/.test(det) && new RegExp('Cotización ' + (r3.cot && r3.cot.folio)).test(det), 'Detalle: el Historial muestra cada cotización con su folio y origen');
+      await a.screenshot({ path: path.join(OUT, 'reincidente-historial.png') });
+      await a.evaluate(() => { document.getElementById('lh-detalle')?.remove(); lhSetVista('tabla'); });
+      // Perdido que vuelve: se reabre (mismo lead)
+      const idP = await a.evaluate(async () => (await db.collection('home_leads').add({ nombre: 'PRUEBA Perdido', telefono: '6865558888', canal: 'WhatsApp', etapa: 'Perdido', fechaContacto: '2026-10-01', creadoEn: '2026-10-01T18:00:00.000Z', historial: [] })).id);
+      await limpiarLimites();
+      const cp = await contexto(b, true, 390); const pp = await pagina(cp);
+      await pp.goto(BASE + '/cotiza/?flujo=viejo'); await pp.waitForSelector('.op');
+      await pp.evaluate(async () => { await firebase.app().functions('us-central1').httpsCallable('cotizadorHomeCrear')({ opcion: 'color', nombre: 'PRUEBA Perdido', direccion: 'Calle Perdido 1', telefono: '6865558888', m2: 20 }); });
+      await cp.close();
+      const lp = await leer(a, 'home_leads', idP);
+      const nP = await a.evaluate(async () => (await db.collection('home_leads').where('telefono', '==', '6865558888').get()).size);
+      ok(nP === 1 && lp.etapa === 'Cotización enviada' && lp.cotizaciones_count === 1 && lp.fechaContacto === '2026-10-01' && lp.canal === 'WhatsApp', 'Un lead Perdido que vuelve a cotizar se reabre (mismo lead, sin duplicar)');
+      // Lead nuevo: igual que antes (más su conteo y actividad)
+      const nuevoL = (await a.evaluate(async () => (await db.collection('home_leads').where('telefono', '==', '6869990039').get()).docs.map(d => d.data())))[0];
+      const avN = path.join(process.env.AVISO_PRUEBA_DIR, 'correo-' + (nuevoL && nuevoL.cotizacionFolio) + '.json');
+      ok(nuevoL && nuevoL.cotizaciones_count === 1 && /^\d{4}-\d\d-\d\dT/.test(nuevoL.ultima_actividad_en) && nuevoL.etapa === 'Cotización enviada' && nuevoL.interesWeb.clave === 'solo'
+        && (nuevoL.historial || []).filter(h => h.tipo === 'cotizacion').length === 1 && (!fs.existsSync(avN) || !/Volvió a cotizar/.test(fs.readFileSync(avN, 'utf8'))), 'Lead nuevo: igual que antes (Solo cotizó, Cotización enviada), con cotizaciones_count 1, sin "Volvió a cotizar"');
+      ok(!/Volvió a cotizar/.test(await a.evaluate(() => { const l = _lhLeads.find(x => x.telefono === '6869990039'); const tr = l && document.querySelector('.lh-tabla tr[data-lh-id="' + l.id + '"]'); return tr ? tr.innerText : 'x'; })), 'Tabla: un lead con una sola cotización no lleva la etiqueta');
+    }
+
     // Predeterminado: /cotiza/ sin "flujo" abre el flujo nuevo (también el enlace del reel); ?flujo=actual, el de siempre
     { const cv = await contexto(b, true, 390); const v = await pagina(cv);
       await v.goto(BASE + '/cotiza/?origen=reel_organico&fbclid=IwY2xjawWNd2Zl'); await v.waitForSelector('#f3 h1', { timeout: 15000 }).catch(() => {});
