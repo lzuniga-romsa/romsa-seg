@@ -19,11 +19,11 @@
 <link rel="icon" href="/favicon-32x32.png">
 <script>
 // ── Qué flujo se muestra ──
-// "actual": el cotizador de siempre (predeterminado).
-// "3pasos": flujo nuevo de 4 pantallas para celular (cotiza/flujo3.js).
+// "3pasos": flujo nuevo de 4 pantallas para celular (cotiza/flujo3.js) · predeterminado.
+// "actual": el cotizador de siempre (sigue disponible con ?flujo=actual).
 // Con ?flujo=3pasos o ?flujo=actual en el enlace se fuerza uno u otro.
-// Para que el nuevo sea el predeterminado, cambia solo esta constante.
-window.DEFAULT_FLOW = "actual";
+// Para regresar al cotizador de siempre como predeterminado, cambia solo esta constante a "actual".
+window.DEFAULT_FLOW = "3pasos";
 (function(){
   var f = ""; try{ f = new URLSearchParams(location.search).get("flujo") || ""; }catch(e){}
   window.FLUJO_COTIZADOR = (f === "3pasos" || f === "actual") ? f : window.DEFAULT_FLOW;
@@ -486,7 +486,8 @@ if(/^\d{6,20}$/.test(window.META_PIXEL_ID)){
     var g0 = leerForma();
     try{
       if(g0) sessionStorage.setItem("cw_form", JSON.stringify({ nombre: g0.nombre || "", direccion: g0.direccion || "", telefono: g0.telefono || "", promociones: !!g0.promociones }));
-      history.replaceState(null, "", "/cotiza/");
+      // Sin "nuevo=1"; si se llegó con ?flujo=actual, se conserva para seguir en este cotizador
+      history.replaceState(null, "", window.FLUJO_COTIZADOR !== window.DEFAULT_FLOW ? "/cotiza/?flujo=" + window.FLUJO_COTIZADOR : "/cotiza/");
     }catch(e){}
   }
   (function restaurarCampos(){

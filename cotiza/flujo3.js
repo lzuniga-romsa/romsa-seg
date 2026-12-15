@@ -102,7 +102,8 @@
 
   // ── Navegación (el botón Atrás del celular regresa un paso; la dirección
   //    conserva los parámetros del anuncio) ──
-  function urlPaso(n){ return location.pathname + location.search + "#paso-" + n; }
+  // El paso 1 sin "#paso-1" (la dirección queda igual que la del enlace)
+  function urlPaso(n){ return location.pathname + location.search + (n > 1 ? "#paso-" + n : ""); }
   function ir(n, reemplazar){
     st.paso = n; persistir();
     try{ history[reemplazar ? "replaceState" : "pushState"]({ f3: n }, "", urlPaso(n)); }catch(e){}
@@ -417,7 +418,9 @@
   // conserva nombre, WhatsApp, colonia y promociones; el servicio y los m² empiezan de nuevo
   var nuevo = /[?&]nuevo=1\b/.test(location.search);
   if(nuevo){
-    st = Object.assign(limpio(), { nombre: st.nombre || "", tel: st.tel || "", colonia: st.colonia || "", promos: !!st.promos });
+    // Si viene de una cotización del cotizador de siempre (o de un enlace), toma nombre, WhatsApp y dirección de ahí
+    var g = leer("cw_form") || {};
+    st = Object.assign(limpio(), { nombre: st.nombre || g.nombre || "", tel: st.tel || g.telefono || "", colonia: st.colonia || g.direccion || "", promos: !!(st.promos || g.promociones) });
     persistir();
     try{ history.replaceState(null, "", location.pathname + location.search.replace(/([?&])nuevo=1(&|$)/, function(m, a, b){ return b ? a : ""; })); }catch(e){}
   }

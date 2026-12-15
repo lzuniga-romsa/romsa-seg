@@ -272,7 +272,8 @@
   var DATOS_FORMA = null;
   try{ DATOS_FORMA = JSON.parse(sessionStorage.getItem("cw_form") || "null"); }catch(e){}
   // Solo si esta cotización se hizo en esta misma pestaña desde /cotiza/
-  if(DATOS_FORMA && DATOS_FORMA.codigo && DATOS_FORMA.codigo === codigo) $("b-modificar").classList.remove("oculto");
+  // (con ?flujo=actual: ahí están sus datos, aunque el predeterminado sea el flujo de 3 pasos)
+  if(DATOS_FORMA && DATOS_FORMA.codigo && DATOS_FORMA.codigo === codigo){ $("b-modificar").href = "/cotiza/?flujo=actual"; $("b-modificar").classList.remove("oculto"); }
   // Cotización hecha en el flujo de 3 pasos (/cotiza/?flujo=3pasos) en esta pestaña:
   // "Modificar" regresa a sus datos (paso 3) y "Cotizar otro piso" empieza el mismo flujo
   var F3 = null;

@@ -252,11 +252,15 @@ const enPaso4 = (x, t) => x.waitForFunction(() => /Tu cotización está lista/.t
       await cx.close();
     }
 
-    // /cotiza/ sin parámetros: el cotizador de siempre
-    const cv = await contexto(b, true, 390); const v = await pagina(cv);
-    await v.goto(BASE + '/cotiza/'); await v.waitForSelector('.op', { timeout: 15000 }).catch(() => {});
-    ok((await v.$$('.op')).length === 4 && !(await v.$('#f3')) && await v.isVisible('#forma'), '/cotiza/ sin parámetros: el cotizador de siempre (4 opciones, sin el flujo nuevo)');
-    await cv.close();
+    // Predeterminado: /cotiza/ sin "flujo" abre el flujo nuevo (también el enlace del reel); ?flujo=actual, el de siempre
+    { const cv = await contexto(b, true, 390); const v = await pagina(cv);
+      await v.goto(BASE + '/cotiza/?origen=reel_organico&fbclid=IwY2xjawWNd2Zl'); await v.waitForSelector('#f3 h1', { timeout: 15000 }).catch(() => {});
+      ok(await v.evaluate(() => window.DEFAULT_FLOW === '3pasos' && !!document.querySelector('#f3 h1') && getComputedStyle(document.querySelector('header.hero')).display === 'none'), '/cotiza/ sin "flujo" (enlace del reel): abre el flujo nuevo');
+      ok(await v.evaluate(() => JSON.parse(sessionStorage.getItem('cw3_params')).origen === 'reel_organico'), 'Y guarda el origen reel_organico');
+      const v2 = await pagina(cv);
+      await v2.goto(BASE + '/cotiza/?flujo=actual'); await v2.waitForSelector('.op', { timeout: 15000 }).catch(() => {});
+      ok((await v2.$$('.op')).length === 4 && !(await v2.$('#f3')) && await v2.isVisible('#forma'), '/cotiza/?flujo=actual: el cotizador de siempre (4 opciones, sin el flujo nuevo)');
+      await cv.close(); }
     // Pixel bloqueado (adblock): el flujo funciona igual
     await limpiarLimites();
     const cb = await contexto(b, true, 390); const bl = await pagina(cb);
