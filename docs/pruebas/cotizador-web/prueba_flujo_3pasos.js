@@ -237,20 +237,43 @@ const enPaso4 = (x, t) => x.waitForFunction(() => /Tu cotización está lista/.t
     ok(lpq && lpq.flujo === '3pasos' && lpq.m2 === 8 && lpq.origenTrafico === 'anuncio_trafico' && (await cola(pq)).filter(x => /^track:Lead/.test(x)).length === 1 && await pq.isVisible('#f3-wa'), 'Menos de 10 m²: queda el lead (con origen) y un Lead del Pixel; se ofrece WhatsApp');
     await ctxP.close();
 
-    // Anchos 360 y 430 (pasos 1 a 4)
-    for (const w of [360, 430]) {
+    // ?o=fr (enlace corto, sin "flujo") en 360, 390 y 430 px: flujo nuevo y origen anuncio_fracc en el lead
+    const telAncho = { 360: '6869990060', 390: '6869990039', 430: '6869990043' };
+    for (const w of [360, 390, 430]) {
       await limpiarLimites();
       const cx = await contexto(b, true, w); const x = await pagina(cx);
-      await x.goto(URL3); await x.waitForSelector('#f3 h1');
+      await x.goto(BASE + '/cotiza/?o=fr'); await x.waitForSelector('#f3 h1');
       const r1 = await sinScroll(x); await x.screenshot({ path: path.join(OUT, 'flujo3-' + w + '-1.png') });
       await x.click('#f3-seguir'); await x.click('.f3-tam[data-tam="patio"]'); const r2 = await sinScroll(x); await x.click('#f3-seguir');
-      await x.fill('#f3-nombre', 'PRUEBA Ancho ' + w); await x.fill('#f3-tel', '68699900' + (w === 360 ? '60' : '43')); const r3 = await sinScroll(x);
+      await x.fill('#f3-nombre', 'PRUEBA Ancho ' + w); await x.fill('#f3-tel', telAncho[w]); const r3 = await sinScroll(x);
       await x.click('#f3-enviar'); await enPaso4(x);
       const r4 = await sinScroll(x); await x.screenshot({ path: path.join(OUT, 'flujo3-' + w + '-4.png'), fullPage: true });
       const chicos = await x.evaluate(() => Array.from(document.querySelectorAll('#f3 button, #f3 a')).filter(e => e.offsetParent && e.getBoundingClientRect().height < 44).map(e => e.id || e.className));
-      ok(r1 && r2 && r3 && r4 && !chicos.length, 'Celular ' + w + ' px: los 4 pasos sin desplazamiento lateral y botones de al menos 44 px ' + chicos.join());
+      const lw = (await a.evaluate(async t => (await db.collection('home_leads').where('telefono', '==', t).get()).docs.map(d => d.data()), telAncho[w]))[0];
+      ok(r1 && r2 && r3 && r4 && !chicos.length && lw && lw.origenTrafico === 'anuncio_fracc' && lw.flujo === '3pasos',
+        '/cotiza/?o=fr a ' + w + ' px: flujo nuevo, los 4 pasos sin desplazamiento lateral, botones de 44 px y el lead con origen anuncio_fracc (' + (lw && lw.origenTrafico) + ') ' + chicos.join());
       await cx.close();
     }
+    // Columna Origen del CRM
+    await a.evaluate(() => { selectModule('leadshome'); }); await a.waitForTimeout(1200);
+    await a.evaluate(() => { lhSetFiltro('interes', []); lhSetVista('tabla'); }); await a.waitForTimeout(400);
+    const filaFr = await a.evaluate(() => { const l = _lhLeads.find(x => x.telefono === '6869990039'); const tr = l && document.querySelector('.lh-tabla tr[data-lh-id="' + l.id + '"]'); return tr ? tr.innerText : ''; });
+    ok(/anuncio_fracc/.test(filaFr), 'Leads HOME: la columna Origen muestra anuncio_fracc');
+    // Mapa de siglas y prioridad (sin crear leads)
+    { const cs = await contexto(b, true, 390);
+      const origenDe = async (q, viejo) => { const y = await pagina(cs); await y.goto(BASE + '/cotiza/' + q); await y.waitForSelector(viejo ? '.op' : '#f3 h1', { timeout: 15000 }).catch(() => {});
+        const r = await y.evaluate(v => { const k = v ? 'cw_origen' : 'cw3_params'; const o = JSON.parse(sessionStorage.getItem(k) || '{}'); return { origen: o.origen, camp: o.utm_campaign, f3: !!document.querySelector('#f3'), ops: document.querySelectorAll('.op').length }; }, viejo);
+        await y.close(); return r; };
+      const mapa = { fr: 'anuncio_fracc', tr: 'anuncio_trafico', ms: 'anuncio_mensajes', rl: 'reel_organico', ig: 'bio_instagram', es: 'estado_whatsapp' };
+      const res = {};
+      for (const k of Object.keys(mapa)) res[k] = (await origenDe('?o=' + k)).origen;
+      ok(Object.keys(mapa).every(k => res[k] === mapa[k]), 'Siglas ?o=: ' + Object.keys(mapa).map(k => k + '→' + res[k]).join(', '));
+      ok((await origenDe('?o=FR')).origen === 'anuncio_fracc' && (await origenDe('?o=zz_nuevo')).origen === 'zz_nuevo', 'Mayúsculas también; una sigla que no está en el mapa se guarda tal cual (zz_nuevo)');
+      const prio = await origenDe('?origen=manual&o=fr'), prio2 = await origenDe('?o=rl&utm_source=facebook'), viejoUtm = await origenDe('?utm_source=facebook&utm_campaign=dic');
+      ok(prio.origen === 'manual' && prio2.origen === 'reel_organico' && viejoUtm.origen === '' && viejoUtm.camp === 'dic', 'Prioridad: ?origen= manda sobre ?o=, y ?o= sobre utm_source; los parámetros de antes siguen igual');
+      const v1 = await origenDe('?flujo=viejo&o=es', true), v2 = await origenDe('?flujo=viejo&origen=anuncio_trafico&utm_campaign=trafico_dic', true), v3 = await origenDe('?flujo=viejo&utm_source=facebook', true);
+      ok(!v1.f3 && v1.ops === 4 && v1.origen === 'estado_whatsapp' && v2.origen === 'anuncio_trafico' && v2.camp === 'trafico_dic' && v3.origen === 'facebook', '?flujo=viejo abre el cotizador anterior; ahí también ?o=es → estado_whatsapp y los parámetros de antes funcionan igual');
+      await cs.close(); }
 
     // Predeterminado: /cotiza/ sin "flujo" abre el flujo nuevo (también el enlace del reel); ?flujo=actual, el de siempre
     { const cv = await contexto(b, true, 390); const v = await pagina(cv);

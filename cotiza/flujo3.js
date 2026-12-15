@@ -60,7 +60,9 @@
   var params = (function(){
     var p = null; try{ p = new URLSearchParams(location.search); }catch(e){}
     var g = function(k){ return p ? p.get(k) : ""; };
-    var u = { origen: limpiar(g("origen")), utm_source: limpiar(g("utm_source")), utm_campaign: limpiar(g("utm_campaign")),
+    // ?origen= manda; si no viene, la sigla corta ?o= (mapa en cotiza/index.html: fr → anuncio_fracc…)
+    var sigla = typeof window.origenDeSigla === "function" ? window.origenDeSigla(g("o")) : String(g("o") || "");
+    var u = { origen: limpiar(g("origen") || sigla), utm_source: limpiar(g("utm_source")), utm_campaign: limpiar(g("utm_campaign")),
               utm_medium: limpiar(g("utm_medium")), fbclid: String(g("fbclid") || "").replace(/[^\w-]/g, "").slice(0, 255) };
     var hay = Object.keys(u).some(function(k){ return u[k]; });
     if(hay){ guardar("cw3_params", u); return u; }
