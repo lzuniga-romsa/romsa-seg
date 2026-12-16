@@ -13,8 +13,8 @@ const R = []; const ok = (c, l) => { R.push((c ? 'PASS' : 'FAIL') + ' - ' + l); 
 const WA = [];
 const FB = [];   // peticiones al Meta Pixel (connect.facebook.net)
 
-async function contexto(b, movil){
-  const ctx = await b.newContext(movil ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { viewport: { width: 1280, height: 900 } });
+async function contexto(b, movil, ua){
+  const ctx = await b.newContext(Object.assign(movil ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { viewport: { width: 1280, height: 900 } }, ua ? { userAgent: ua } : {}));
   await ctx.route('**/*', r => { const u = r.request().url(); const m = u.match(/gstatic\.com\/firebasejs\/[\d.]+\/(firebase-[\w-]+\.js)/);
     if (m) return r.fulfill({ path: path.join(SDK, m[1]), contentType: 'application/javascript' });
     const lib = Object.keys(LIBS).find(k => u.includes('cdnjs.cloudflare.com') && u.endsWith(k));
@@ -161,6 +161,61 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     { const c = await p.evaluate(() => window.__compartido);
       ok(c && c.text.includes('/c/#' + codigo) && !/firebasestorage|9199/.test(c.text) && c.files.length === 1 && /\.pdf\|application\/pdf$/.test(c.files[0]), '"📤 Compartir mi cotización": manda el enlace de romsaindustrial-obras.com/c/ y el PDF (' + (c ? c.text : '') + ')'); }
     await p.waitForTimeout(500);
+
+    // ═══ PDF en el celular: el enlace de los anuncios abre dentro de la app de Facebook / Instagram ═══
+    {
+      const listoPdf = async (q) => { await q.waitForFunction(() => document.querySelectorAll('#hojas-img img').length > 0 && !document.getElementById('pdf').hasAttribute('aria-disabled'), null, { timeout: 60000 }).catch(() => {}); await q.waitForTimeout(3500); };
+      const sinFirebase = q => q.evaluate(() => !Array.from(document.querySelectorAll('a[href]')).some(x => /firebasestorage|:9199\/|\/v0\/b\//.test(x.href)));
+      // Android, navegador de la app de Facebook
+      const UA_FB = 'Mozilla/5.0 (Linux; Android 13; SM-A135M Build/TP1A.220624.014; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.6099.230 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/447.0.0.40.111;]';
+      for (const ancho of [360, 390, 430]) {
+        const ctxF = await contexto(b, true, UA_FB); const f = await pagina(ctxF); await f.setViewportSize({ width: ancho, height: 800 });
+        let bajadas = 0; f.on('download', () => bajadas++);
+        await f.goto(BASE + '/c/#' + codigo); await listoPdf(f);
+        await f.click('#pdf'); await f.waitForTimeout(1500);
+        const st = await f.evaluate(() => ({ vis: !document.getElementById('ayuda-pdf').classList.contains('oculto'), abrir: document.getElementById('abrir-nav').getAttribute('href'), abrirVis: !document.getElementById('abrir-nav').classList.contains('oculto'),
+          wa: document.getElementById('pdf-wa').href, txt: document.getElementById('pdf').textContent, desborde: document.documentElement.scrollWidth > window.innerWidth }));
+        const waTxt = decodeURIComponent(st.wa.split('text=')[1] || '');
+        if (ancho === 390) {
+          ok(bajadas === 0 && st.vis && st.txt === '⬇️ Descargar PDF', 'Android en la app de Facebook: "Descargar PDF" muestra el aviso "Para guardar el PDF, ábrelo en tu navegador" (no se queda sin hacer nada)');
+          ok(st.abrirVis && st.abrir === 'intent://127.0.0.1:8765/c/?c=' + codigo + '#Intent;scheme=https;package=com.android.chrome;end', '"Abrir en mi navegador" abre la misma cotización en Chrome (' + st.abrir + ')');
+          ok(/^https:\/\/wa\.me\/52\d{10}\?/.test(st.wa) && waTxt.includes('PDF de mi cotización HOME-'), '"Recibir el PDF por WhatsApp" con el folio');
+          ok(await sinFirebase(f), 'El aviso no muestra la dirección de Firebase');
+          await f.screenshot({ path: path.join(OUT, 'pdf-app-facebook-android.png') });
+          await f.click('#pdf2'); await f.waitForTimeout(800);
+          ok(await f.evaluate(() => document.getElementById('pdf2').nextElementSibling === document.getElementById('ayuda-pdf') && !document.getElementById('ayuda-pdf').classList.contains('oculto')), 'El "Descargar PDF" de abajo muestra el aviso bajo ese mismo botón');
+          await f.screenshot({ path: path.join(OUT, 'pdf-app-facebook-android-abajo.png') });
+        }
+        ok(!st.desborde && st.vis, 'Aviso del PDF en la app a ' + ancho + ' px, sin desbordar');
+        ok(!f.errs.length, 'Sin errores de JavaScript (' + ancho + ' px) ' + f.errs.join(' | ').slice(0, 200));
+        await ctxF.close();
+      }
+      // iPhone, navegador de la app de Instagram: la hoja de Compartir con el PDF ("Guardar en Archivos")
+      const UA_IG = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 340.0.0.22.109 (iPhone14,5; iOS 17_5; es_MX; es; scale=3.00; 1170x2532; 615478744)';
+      const ctxI = await contexto(b, true, UA_IG);
+      await ctxI.addInitScript(() => { window.__compartido = []; window.__rechazo = ''; navigator.canShare = d => !!(d && d.files); navigator.share = d => { if (window.__rechazo){ const e = new Error('x'); e.name = window.__rechazo; window.__rechazo = ''; return Promise.reject(e); } window.__compartido.push((d.files || []).map(x => x.name + '|' + x.type).join(',')); return Promise.resolve(); }; });
+      const ip = await pagina(ctxI); let bajadasI = 0; ip.on('download', () => bajadasI++);
+      await ip.goto(BASE + '/c/#' + codigo); await listoPdf(ip);
+      await ip.click('#pdf'); await ip.waitForTimeout(800);
+      { const c = await ip.evaluate(() => ({ sh: window.__compartido, ayuda: !document.getElementById('ayuda-pdf').classList.contains('oculto') }));
+        ok(bajadasI === 0 && c.sh.length === 1 && /^Cotizacion HOME-\d{8}-\d{3} - Ana Lopez\.pdf\|application\/pdf$/.test(c.sh[0]) && !c.ayuda, 'iPhone en la app de Instagram: "Descargar PDF" abre Compartir con el archivo PDF (' + c.sh[0] + ')'); }
+      await ip.evaluate(() => { window.__rechazo = 'NotAllowedError'; }); await ip.click('#pdf2'); await ip.waitForTimeout(500);
+      ok(/toca otra vez/.test(await ip.textContent('#pdf2')), 'Si el teléfono pide otro toque: "Listo: toca otra vez para guardar el PDF"');
+      await ip.click('#pdf2'); await ip.waitForTimeout(500);
+      ok((await ip.evaluate(() => window.__compartido.length)) === 2 && (await ip.textContent('#pdf2')) === '⬇️ Descargar PDF', 'Con el segundo toque se abre Compartir');
+      ok(!ip.errs.length, 'Sin errores de JavaScript (iPhone) ' + ip.errs.join(' | ').slice(0, 200));
+      await ctxI.close();
+      // Chrome en Android (fuera de la app): se baja como siempre
+      const ctxC = await contexto(b, true, 'Mozilla/5.0 (Linux; Android 13; SM-A135M) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36');
+      const cp = await pagina(ctxC);
+      // Llega desde "Abrir en mi navegador": /c/?c=CÓDIGO
+      await cp.goto(BASE + '/c/?c=' + codigo); await listoPdf(cp);
+      ok(await cp.evaluate(c => location.pathname === '/c/' && location.search === '' && location.hash === '#' + c, codigo) && /\$/.test(await cp.textContent('#total')), '/c/?c=CÓDIGO abre la cotización y queda como /c/#CÓDIGO');
+      { const [dl] = await Promise.all([cp.waitForEvent('download', { timeout: 20000 }).catch(() => null), cp.click('#pdf')]);
+        ok(dl && /^Cotizacion HOME-\d{8}-\d{3} - Ana Lopez\.pdf$/.test(dl.suggestedFilename()) && await cp.evaluate(() => document.getElementById('ayuda-pdf').classList.contains('oculto')), 'Chrome en Android: "Descargar PDF" baja el archivo, sin aviso (' + (dl ? dl.suggestedFilename() : 'sin descarga') + ')'); }
+      ok(!cp.errs.length, 'Sin errores de JavaScript (Chrome Android) ' + cp.errs.join(' | ').slice(0, 200));
+      await ctxC.close();
+    }
 
     // ═══ Lo que guardó la función vs. la Cotización automática del CRM ═══
     const enl = await leer(a, 'enlaces_cotizacion', codigo);

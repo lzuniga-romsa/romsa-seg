@@ -467,3 +467,18 @@ Aplica a los dos cotizadores y a "menos de 10 m²".
   - La tabla y el tablero se ordenan por `ultima_actividad_en` (si no hay, por `fechaContacto`).
   - Con 2 o más cotizaciones se ve la etiqueta "🔁 Volvió a cotizar (N)".
   - Con 3 o más, la fila o tarjeta se resalta en azul.
+
+## PDF en el celular (navegador de Facebook / Instagram)
+
+El enlace de los anuncios abre dentro de la app de Facebook o Instagram, y su
+navegador no baja archivos: antes, "Descargar PDF" no hacía nada. Ahora, en `/c/`:
+
+- **iPhone fuera de Safari** (apps, Chrome…): "Descargar PDF" abre la hoja de
+  Compartir del teléfono con el archivo PDF ("Guardar en Archivos", WhatsApp…).
+  Si el teléfono pide otro toque, el botón dice "Listo: toca otra vez para guardar el PDF".
+- **Android dentro de la app**: aparece el aviso "Para guardar el PDF, ábrelo en
+  tu navegador" con "Abrir en mi navegador" (abre la misma cotización en Chrome
+  con `/c/?c=CÓDIGO`) y "Recibir el PDF por WhatsApp" (con el folio).
+- **Chrome / Safari normales**: se baja como siempre, con su nombre.
+- `/c/?c=CÓDIGO` abre la cotización y queda como `/c/#CÓDIGO`.
+
