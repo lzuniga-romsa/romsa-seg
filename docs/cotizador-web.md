@@ -482,3 +482,23 @@ navegador no baja archivos: antes, "Descargar PDF" no hacía nada. Ahora, en `/c
 - **Chrome / Safari normales**: se baja como siempre, con su nombre.
 - `/c/?c=CÓDIGO` abre la cotización y queda como `/c/#CÓDIGO`.
 
+
+## Candado de WhatsApp (números inventados)
+
+`/cotiza/` (los dos flujos) y la función `cotizadorHomeCrear` (cotizar y
+"menos de 10 m²") rechazan los números inventados con el mensaje "Revisa tu
+WhatsApp: ese número no parece real…" y no crean lead. Se rechaza un número de
+10 dígitos (sin el 52 / 521) si:
+
+- empieza con 0 o 1 (ninguna lada de México empieza así);
+- tiene todos los dígitos iguales (5555555555) o alternados (6868686868);
+- es una escalera (1234567890, 9876543210);
+- sus 7 últimos dígitos son iguales o en escalera (686 000 0000, 686 123 4567).
+
+No hay código de verificación: un número inventado que parezca real pasa.
+
+En Leads HOME (tabla y tablero), junto al teléfono:
+
+- **⚠️ Número falso**: cumple la regla de arriba (sirve para los leads que ya estaban);
+- **⚠️ Revisar número**: posible pero raro (los 7 últimos con solo 2 dígitos
+  distintos o 5 iguales seguidos, p. ej. 686 100 0001).

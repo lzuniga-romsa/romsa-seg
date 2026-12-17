@@ -110,6 +110,15 @@ const leer = (p, col, id) => p.evaluate(async ([col, id]) => { const s = await d
     ok(await p.inputValue('#m2') === '68', 'Largo × ancho: 8.5 × 8 = 68 m²');
     await p.fill('#telefono', '555'); await p.click('#enviar'); await p.waitForTimeout(200);
     ok(/WhatsApp de 10 dígitos/.test(await p.textContent('#error')), 'Teléfono incompleto: lo marca');
+    for (const falso of ['686 123 4567', '0000000000']) {
+      await p.fill('#telefono', falso); await p.click('#enviar'); await p.waitForTimeout(200);
+      ok(/no parece real/.test(await p.textContent('#error')) && /\/cotiza\//.test(p.url()) && !/\/c\//.test(p.url()), 'Cotizador de siempre: WhatsApp inventado (' + falso + ') no pasa');
+      const w = await p.evaluate(() => ({ vis: !document.getElementById('tel-falso').hidden && document.getElementById('tel-wa').offsetHeight >= 44, href: document.getElementById('tel-wa').href }));
+      const t = decodeURIComponent(w.href.split('text=')[1] || '');
+      ok(w.vis && /^https:\/\/wa\.me\/526861754812\?/.test(w.href) && /no aceptó mi número/.test(t) && /Ana López/.test(t) && /68 m²/.test(t), 'Cotizador de siempre: botón "Escribir al 686 175 4812" con m² y nombre (' + t.replace(/\n/g, ' / ') + ')'); }
+    await p.screenshot({ path: path.join(OUT, 'cotizador-tel-falso.png') });
+    await p.fill('#telefono', '555'); await p.click('#enviar'); await p.waitForTimeout(200);
+    ok(await p.evaluate(() => document.getElementById('tel-falso').hidden), 'Con otro error, el botón de WhatsApp directo se quita');
     await p.fill('#telefono', '686 555 1234');
     // ¿No tienes las medidas? → tamaños aproximados
     ok((await p.$$('.tam')).length === 4 && /¿No tienes las medidas\?/.test(await p.textContent('.bloque:has(#m2)')), '"¿No tienes las medidas?": 4 tamaños aproximados');

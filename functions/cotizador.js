@@ -184,6 +184,17 @@ function telefonoMx(t) {
   if (d.length === 13 && d.startsWith("521")) d = d.slice(3);
   return d.length === 10 ? d : "";
 }
+// Números inventados (misma regla que /cotiza/): todos iguales o en escalera,
+// con 0 o 1 al inicio (ninguna lada de México) o con los 7 finales repetidos
+// o en escalera (686 000 0000, 686 123 4567)
+function telefonoFalso(t10) {
+  if (!/^[2-9]\d{9}$/.test(t10)) return true;
+  const esc = "01234567890123456789", inv = "98765432109876543210", fin = t10.slice(3);
+  const rep = (s, p) => { for (let i = p; i < s.length; i++) if (s[i] !== s[i - p]) return false; return true; };
+  return rep(t10, 1) || rep(t10, 2) || esc.includes(t10) || inv.includes(t10)
+    || rep(fin, 1) || esc.includes(fin) || inv.includes(fin);
+}
+const MSG_TEL_FALSO = "Revisa tu WhatsApp: ese número no parece real. Ahí te damos seguimiento a tu cotización. Si es correcto, escríbenos al 686 175 4812.";
 
 // ── Receta (misma lógica que _recetaLinea / _cotAutoSistema) ──
 function tramo(m2) {
@@ -417,6 +428,7 @@ async function crear(request) {
   if (!tel) faltan.push("un WhatsApp de 10 dígitos");
   if (!(m2 >= M2_MIN && m2 <= M2_MAX)) faltan.push("los m² (de " + M2_MIN + " a " + M2_MAX + ")");
   if (faltan.length) throw new HttpsError("invalid-argument", "Revisa " + faltan.join(", ") + ".");
+  if (telefonoFalso(tel)) throw new HttpsError("invalid-argument", MSG_TEL_FALSO);
   // Tamaño aproximado: solo si los m² son los del tamaño elegido
   const aprox = TAMANOS_APROX[d.aprox] && TAMANOS_APROX[d.aprox].m2 === m2 ? TAMANOS_APROX[d.aprox].txt : "";
 
@@ -795,6 +807,7 @@ async function pequeno(request) {
   const m2 = Math.round((parseFloat(String(d.m2 || "").replace(",", ".")) || 0) * 100) / 100;
   const f3 = flujo3De(d);
   if (!opcion || nombre.length < 2 || (!f3 && direccion.length < 4) || !tel || !(m2 > 0 && m2 < M2_MIN)) throw new HttpsError("invalid-argument", "Datos incompletos.");
+  if (telefonoFalso(tel)) throw new HttpsError("invalid-argument", MSG_TEL_FALSO);
   const ipHash = hash("cotizador|" + ipDe(request)).slice(0, 32);
   const [, leadPrevio] = await Promise.all([revisarLimite(ipHash), leadExistente(tel)]);
   const hoy = fechaZona(), iso = new Date().toISOString();
@@ -1190,4 +1203,4 @@ exports.agendaRecordatorios = onSchedule({ schedule: "every 15 minutes", timeZon
   async () => { const r = await revisarRecordatorios(); if (r.length) logger.info("[Agenda] Recordatorios:", r); });
 
 // Para la prueba (mismo cálculo sin escribir)
-exports._interno = { revisarRecordatorios, msZona, momentosRecordatorio, pdfDeJpegs, jpegTam, calcularCotizacion, OPCIONES_WEB, RECETAS_HOME, CONDICIONES_HOME, NOTA_WEB, telefonoMx };
+exports._interno = { revisarRecordatorios, msZona, momentosRecordatorio, pdfDeJpegs, jpegTam, calcularCotizacion, OPCIONES_WEB, RECETAS_HOME, CONDICIONES_HOME, NOTA_WEB, telefonoMx, telefonoFalso };
