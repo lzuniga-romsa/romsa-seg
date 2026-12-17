@@ -84,6 +84,7 @@ h1.f3-tit{ font-size:24px; line-height:1.2; font-weight:800; color:var(--navy); 
 .f3-promo{ display:flex; gap:12px; align-items:flex-start; font-size:15px; color:var(--tx); margin:6px 0 16px; cursor:pointer; min-height:44px; }
 .f3-promo input{ width:24px; height:24px; flex:0 0 24px; margin:0; accent-color:var(--azul); }
 .f3-promo small{ display:block; font-size:13px; color:var(--tx2); }
+.f3-wa-tel{ margin:0 0 14px; }
 .f3-error{ background:#FEF3F2; color:var(--error); border:1px solid #FECDCA; border-radius:12px; padding:10px 12px; font-size:15px; margin:0 0 14px; }
 .f3-legal a{ color:var(--azul); font-weight:700; }
 .f3-trampa{ position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }

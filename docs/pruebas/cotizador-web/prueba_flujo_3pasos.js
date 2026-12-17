@@ -117,6 +117,10 @@ const enPaso4 = (x, t) => x.waitForFunction(() => /Tu cotización está lista/.t
       const e = await p.evaluate(() => ({ err: document.getElementById('f3-err').textContent, h1: document.querySelector('#f3 h1').textContent, inv: document.getElementById('f3-tel').getAttribute('aria-invalid') }));
       ok(/no parece real/.test(e.err) && /686 175 4812/.test(e.err) && /Casi listo/.test(e.h1) && e.inv === 'true', 'WhatsApp inventado (' + falso + '): no avanza y dice "' + e.err + '"');
     }
+    { const w = await p.evaluate(() => { const a = document.getElementById('f3-tel-wa'); return a ? { href: a.href, txt: a.textContent, alto: a.getBoundingClientRect().height, blank: a.target } : null; });
+      const t = w ? decodeURIComponent(w.href.split('text=')[1] || '') : '';
+      ok(w && /^https:\/\/wa\.me\/526861754812\?/.test(w.href) && /Escribir al 686 175 4812/.test(w.txt) && w.alto >= 44 && w.blank === '_blank' && /no aceptó mi número/.test(t) && /PRUEBA Rosa Flujo/.test(t) && /30 m²/.test(t),
+        'Número bloqueado: botón verde "Escribir al 686 175 4812" directo al WhatsApp de HOME by ROMSA con servicio, m² y nombre (' + t.replace(/\n/g, ' / ') + ')'); }
     await p.screenshot({ path: path.join(OUT, 'flujo3-3-tel-falso.png') });
     ok(!(await cola(p)).some(x => /^track:Lead/.test(x)), 'Con número inventado no sale el evento Lead del Pixel');
     await p.fill('#f3-tel', '686 999 0001');
@@ -265,6 +269,7 @@ const enPaso4 = (x, t) => x.waitForFunction(() => /Tu cotización está lista/.t
       const fx = /no parece real/.test(await x.textContent('#f3-err')) && /Casi listo/.test(await x.textContent('#f3 h1')) && await sinScroll(x);
       ok(fx, 'A ' + w + ' px: el aviso de número inventado se ve sin desplazamiento lateral');
       await x.screenshot({ path: path.join(OUT, 'flujo3-' + w + '-tel-falso.png') });
+      ok(await x.evaluate(() => { const a = document.getElementById('f3-tel-wa'); const r = a && a.getBoundingClientRect(); return !!r && r.width > 200 && r.right <= window.innerWidth; }), 'A ' + w + ' px: el botón de WhatsApp directo se ve completo');
       await x.fill('#f3-tel', telAncho[w]); const r3 = await sinScroll(x);
       await x.click('#f3-enviar'); await enPaso4(x);
       const r4 = await sinScroll(x); await x.screenshot({ path: path.join(OUT, 'flujo3-' + w + '-4.png'), fullPage: true });

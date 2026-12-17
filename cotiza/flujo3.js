@@ -60,7 +60,7 @@
     return rep(t10, 1) || rep(t10, 2) || esc.indexOf(t10) >= 0 || inv.indexOf(t10) >= 0
       || rep(fin, 1) || esc.indexOf(fin) >= 0 || inv.indexOf(fin) >= 0;
   }
-  var MSG_TEL_FALSO = "Revisa tu WhatsApp: ese número no parece real. Ahí te damos seguimiento a tu cotización. Si es correcto, escríbenos al 686 175 4812.";
+  var MSG_TEL_FALSO = "Revisa tu WhatsApp: ese número no parece real. Ahí te damos seguimiento a tu cotización. Si es correcto, escríbenos directo y te atendemos.";
   function pesos(n){ return "$" + Number(n || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function m2Txt(n){ return String(Math.round(n * 100) / 100); }
   function leer(k){ try{ return JSON.parse(sessionStorage.getItem(k) || "null"); }catch(e){ return null; } }
@@ -249,6 +249,16 @@
   }
 
   function error3(txt){ var el = document.getElementById("f3-err"); if(el) el.innerHTML = txt ? '<p class="f3-error">' + esc(txt) + '</p>' : ""; }
+  // Número bloqueado por parecer inventado: botón directo al WhatsApp de HOME by ROMSA
+  // (escribe desde su WhatsApp, así llega su número real)
+  function errorTel(){
+    var el = document.getElementById("f3-err"); if(!el) return;
+    var s = SERVICIOS[st.servicio], m2 = num(st.m2);
+    var txt = "Hola, quiero cotizar " + (s ? s.tit + " (" + s.sub + ")" : "mi piso") + (m2 ? " · ≈" + m2Txt(m2) + " m²" : "")
+      + " con HOME by ROMSA. El cotizador no aceptó mi número de WhatsApp." + (st.nombre ? "\nMi nombre es " + st.nombre + "." : "");
+    el.innerHTML = '<p class="f3-error">' + esc(MSG_TEL_FALSO) + '</p>'
+      + '<a class="f3-btn f3-wa f3-wa-tel" id="f3-tel-wa" href="' + esc("https://wa.me/" + WA_HOME + "?text=" + encodeURIComponent(txt)) + '" target="_blank" rel="noopener">' + ICO_WA + '<span>Escribir al 686 175 4812</span></a>';
+  }
   var enviando = false;
   function enviar(){
     if(enviando) return;
@@ -262,7 +272,7 @@
     if(!okNombre) faltan.push("tu nombre");
     if(!okTel) faltan.push("tu WhatsApp de 10 dígitos");
     if(faltan.length){ error3("Falta " + faltan.join(" y ") + "."); (okNombre ? tel : nombre).focus(); return; }
-    if(telefonoFalso(telefono10(st.tel))){ tel.setAttribute("aria-invalid", "true"); error3(MSG_TEL_FALSO); tel.focus(); return; }
+    if(telefonoFalso(telefono10(st.tel))){ tel.setAttribute("aria-invalid", "true"); errorTel(); tel.focus(); return; }
     var m2 = num(st.m2);
     if(!(m2 > 0 && m2 <= M2_MAX)){ ir(2); return; }
     error3("");
@@ -301,7 +311,7 @@
       btn.disabled = false; btn.textContent = "Ver mi cotización";
       var msg = err && err.code && /invalid-argument|resource-exhausted/.test(err.code) && err.message ? err.message
         : "No pudimos generar tu cotización. Revisa tu conexión e inténtalo de nuevo, o escríbenos al 686 175 4812.";
-      error3(msg);
+      if(/no parece real/.test(msg)) errorTel(); else error3(msg);
     });
   }
 
