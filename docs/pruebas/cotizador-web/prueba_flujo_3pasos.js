@@ -110,7 +110,16 @@ const enPaso4 = (x, t) => x.waitForFunction(() => /Tu cotización está lista/.t
       'Paso 3: campos con <label>, promociones sin marcar, aviso de privacidad y nota legal; ya no pide calle');
     await p.click('#f3-enviar'); await p.waitForTimeout(200);
     ok(/Falta tu nombre y tu WhatsApp de 10 dígitos/.test(await p.textContent('#f3-err')), 'Paso 3: valida nombre y WhatsApp');
-    await p.fill('#f3-nombre', 'PRUEBA Rosa Flujo'); await p.fill('#f3-tel', '686 999 0001'); await p.fill('#f3-col', 'Fracc. Los Pinos');
+    // Candado: números inventados no pasan (ni crean lead)
+    await p.fill('#f3-nombre', 'PRUEBA Rosa Flujo'); await p.fill('#f3-col', 'Fracc. Los Pinos');
+    for (const falso of ['686 123 4567', '5555555555', '1234567890', '686 000 0000']) {
+      await p.fill('#f3-tel', falso); await p.click('#f3-enviar'); await p.waitForTimeout(250);
+      const e = await p.evaluate(() => ({ err: document.getElementById('f3-err').textContent, h1: document.querySelector('#f3 h1').textContent, inv: document.getElementById('f3-tel').getAttribute('aria-invalid') }));
+      ok(/no parece real/.test(e.err) && /686 175 4812/.test(e.err) && /Casi listo/.test(e.h1) && e.inv === 'true', 'WhatsApp inventado (' + falso + '): no avanza y dice "' + e.err + '"');
+    }
+    await p.screenshot({ path: path.join(OUT, 'flujo3-3-tel-falso.png') });
+    ok(!(await cola(p)).some(x => /^track:Lead/.test(x)), 'Con número inventado no sale el evento Lead del Pixel');
+    await p.fill('#f3-tel', '686 999 0001');
     await p.screenshot({ path: path.join(OUT, 'flujo3-3-datos.png') });
     ok(await sinScroll(p), 'Paso 3 a 390 px: sin desplazamiento lateral');
     const antesLead = (await cola(p)).filter(x => /^track:Lead/.test(x)).length;
@@ -143,6 +152,13 @@ const enPaso4 = (x, t) => x.waitForFunction(() => /Tu cotización está lista/.t
     const llamar = (fn, d) => p.evaluate(async ([fn, d]) => { try{ const r = await firebase.app().functions('us-central1').httpsCallable(fn)(d); return { ok: true, d: r.data }; }catch(e){ return { ok: false, code: e.code, msg: e.message }; } }, [fn, d]);
     const viejo = await llamar('cotizadorHomeCrear', { opcion: 'color', nombre: 'PRUEBA Comparar', direccion: 'Calle Prueba 1', telefono: '6869990002', m2: 30, aprox: 'cochera2' });
     ok(viejo.ok && Math.abs(viejo.d.cot.granTotal - cot.granTotal) < 1e-6 && JSON.stringify(viejo.d.cot.partidas[0].precio) === JSON.stringify(cot.partidas[0].precio), 'Precio igual al cotizador de siempre (Color, 30 m²): ' + (viejo.ok && viejo.d.cot.granTotal) + ' = ' + cot.granTotal);
+    // Candado también en la función (aunque se salten la página)
+    { const r = [];
+      for (const [acc, tel, m2] of [['', '1234567890', 30], ['', '+52 686 123 4567', 30], ['', '0686555123', 30], ['pequeno', '6865555555', 8], ['', '6868686868', 30]]) {
+        const d = Object.assign({ opcion: 'color', nombre: 'PRUEBA Falso', direccion: 'Calle Falsa 1', telefono: tel, m2, flujo: '3pasos' }, acc ? { accion: acc } : {});
+        r.push(await llamar('cotizadorHomeCrear', d)); }
+      const nF = await a.evaluate(async () => (await db.collection('home_leads').where('nombre', '==', 'PRUEBA Falso').get()).size);
+      ok(r.every(x => !x.ok && /invalid-argument/.test(x.code) && /no parece real/.test(x.msg)) && nF === 0, 'La función rechaza números inventados (cotizar y menos de 10 m²) y no crea lead: ' + r.map(x => x.ok ? 'ok' : x.code).join(', ')); }
 
     // Interés: cambiarlo actualiza el mismo lead (merge)
     await p.click('.f3-nivel[data-nivel="2"]'); await p.waitForTimeout(1500);
@@ -245,7 +261,11 @@ const enPaso4 = (x, t) => x.waitForFunction(() => /Tu cotización está lista/.t
       await x.goto(BASE + '/cotiza/?o=fr'); await x.waitForSelector('#f3 h1');
       const r1 = await sinScroll(x); await x.screenshot({ path: path.join(OUT, 'flujo3-' + w + '-1.png') });
       await x.click('#f3-seguir'); await x.click('.f3-tam[data-tam="patio"]'); const r2 = await sinScroll(x); await x.click('#f3-seguir');
-      await x.fill('#f3-nombre', 'PRUEBA Ancho ' + w); await x.fill('#f3-tel', telAncho[w]); const r3 = await sinScroll(x);
+      await x.fill('#f3-nombre', 'PRUEBA Ancho ' + w); await x.fill('#f3-tel', '6860000000'); await x.click('#f3-enviar'); await x.waitForTimeout(250);
+      const fx = /no parece real/.test(await x.textContent('#f3-err')) && /Casi listo/.test(await x.textContent('#f3 h1')) && await sinScroll(x);
+      ok(fx, 'A ' + w + ' px: el aviso de número inventado se ve sin desplazamiento lateral');
+      await x.screenshot({ path: path.join(OUT, 'flujo3-' + w + '-tel-falso.png') });
+      await x.fill('#f3-tel', telAncho[w]); const r3 = await sinScroll(x);
       await x.click('#f3-enviar'); await enPaso4(x);
       const r4 = await sinScroll(x); await x.screenshot({ path: path.join(OUT, 'flujo3-' + w + '-4.png'), fullPage: true });
       const chicos = await x.evaluate(() => Array.from(document.querySelectorAll('#f3 button, #f3 a')).filter(e => e.offsetParent && e.getBoundingClientRect().height < 44).map(e => e.id || e.className));
@@ -348,6 +368,22 @@ const enPaso4 = (x, t) => x.waitForFunction(() => /Tu cotización está lista/.t
         && (nuevoL.historial || []).filter(h => h.tipo === 'cotizacion').length === 1 && (!fs.existsSync(avN) || !/Volvió a cotizar/.test(fs.readFileSync(avN, 'utf8'))), 'Lead nuevo: igual que antes (Solo cotizó, Cotización enviada), con cotizaciones_count 1, sin "Volvió a cotizar"');
       ok(!/Volvió a cotizar/.test(await a.evaluate(() => { const l = _lhLeads.find(x => x.telefono === '6869990039'); const tr = l && document.querySelector('.lh-tabla tr[data-lh-id="' + l.id + '"]'); return tr ? tr.innerText : 'x'; })), 'Tabla: un lead con una sola cotización no lleva la etiqueta');
     }
+
+    // Leads HOME: aviso en números inventados o raros (también los que ya estaban)
+    { const ids = await a.evaluate(async () => { const add = (n, t) => db.collection('home_leads').add({ nombre: n, telefono: t, canal: 'Cotizador web', etapa: 'Nuevo', fechaContacto: '2026-12-01', creadoEn: '2026-12-01T18:00:00.000Z', historial: [] }).then(r => r.id);
+        return { falso: await add('PRUEBA Tel Falso', '6861234567'), dudoso: await add('PRUEBA Tel Dudoso', '6861000001'), real: await add('PRUEBA Tel Real', '6864829173'), vacio: await add('PRUEBA Sin Tel', '') }; });
+      await a.evaluate(() => { selectModule('leadshome'); }); await a.waitForTimeout(1500);
+      await a.evaluate(() => { lhLimpiarFiltros(); lhSetVista('tabla'); }); await a.waitForTimeout(500);
+      const fila = id => a.evaluate(id => { const tr = document.querySelector('.lh-tabla tr[data-lh-id="' + id + '"]'); return tr ? tr.innerText : 'SIN FILA'; }, id);
+      const [tf, td, tr, tv] = [await fila(ids.falso), await fila(ids.dudoso), await fila(ids.real), await fila(ids.vacio)];
+      ok(/Número falso/.test(tf) && /Revisar número/.test(td) && !/Número falso|Revisar número/.test(tr) && !/Número falso|Revisar número/.test(tv) && tv !== 'SIN FILA',
+        'Tabla: "⚠️ Número falso" (686 123 4567), "⚠️ Revisar número" (686 100 0001); nada en un número normal ni sin teléfono');
+      await a.evaluate(id => document.querySelector('.lh-tabla tr[data-lh-id="' + id + '"]').scrollIntoView({ block: 'center' }), ids.falso);
+      await a.screenshot({ path: path.join(OUT, 'leads-tel-falso.png') });
+      await a.evaluate(() => lhSetVista('tablero')); await a.waitForTimeout(400);
+      ok(await a.evaluate(id => /Número falso/.test((document.querySelector('.lh-card[data-lh-id="' + id + '"]') || {}).innerText || ''), ids.falso), 'Tablero: la tarjeta también lleva "⚠️ Número falso"');
+      await a.evaluate(ids => Promise.all(Object.values(ids).map(id => db.collection('home_leads').doc(id).delete())), ids);
+      await a.evaluate(() => lhSetVista('tabla')); }
 
     // Predeterminado: /cotiza/ sin "flujo" abre el flujo nuevo (también el enlace del reel); ?flujo=actual, el de siempre
     { const cv = await contexto(b, true, 390); const v = await pagina(cv);

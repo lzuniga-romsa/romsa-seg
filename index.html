@@ -943,6 +943,8 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
 .lh-canal{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;color:#0B1F3A;background:#F7F3EE;border:1px solid rgba(11,31,58,.12);padding:2px 7px;border-radius:10px;white-space:nowrap;}
 .lh-canal svg{width:12px;height:12px;}
 .lh-card{background:#fff;border:1px solid rgba(11,31,58,.1);border-radius:10px;padding:10px;margin-bottom:8px;cursor:pointer;}
+.lh-tel-falso{display:inline-block;margin-top:3px;font-size:10.5px;font-weight:800;color:#B42318;background:#FEE4E2;border:1px solid rgba(180,35,24,.3);padding:2px 7px;border-radius:8px;white-space:nowrap;}
+.lh-tel-dudoso{display:inline-block;margin-top:3px;font-size:10.5px;font-weight:800;color:#93370D;background:#FEF0C7;border:1px solid rgba(147,55,13,.3);padding:2px 7px;border-radius:8px;white-space:nowrap;}
 .lh-volvio{display:inline-block;margin-top:3px;font-size:10.5px;font-weight:800;color:#1E5BA8;background:#E0ECFB;border:1px solid rgba(30,91,168,.3);padding:2px 7px;border-radius:8px;white-space:nowrap;}
 .lh-tabla tr.lh-fila-reinc td{background:#F3F8FF;}
 .lh-tabla tr.lh-fila-reinc td:first-child{box-shadow:inset 4px 0 0 #1E5BA8;}
@@ -39030,6 +39032,22 @@ function _lhChipVolvio(l){
   const n = _lhVecesCot(l);
   return n >= 2 ? '<span class="lh-volvio" title="Cotizó ' + n + ' veces; última actividad: ' + _lhEsc(l.ultima_actividad_en ? new Date(l.ultima_actividad_en).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "") + '">🔁 Volvió a cotizar (' + n + ')</span>' : '';
 }
+// WhatsApp inventado (misma regla que el cotizador web) o raro: aviso junto al teléfono
+function _lhTel10(t){ let d = String(t || "").replace(/\D/g, ""); if(d.length === 12 && d.startsWith("52")) d = d.slice(2); if(d.length === 13 && d.startsWith("521")) d = d.slice(3); return d.length === 10 ? d : ""; }
+function _lhTelFalso(t10){
+  if(!/^[2-9]\d{9}$/.test(t10)) return true;
+  const esc = "01234567890123456789", inv = "98765432109876543210", fin = t10.slice(3);
+  const rep = (x, p) => { for(let i = p; i < x.length; i++) if(x[i] !== x[i - p]) return false; return true; };
+  return rep(t10, 1) || rep(t10, 2) || esc.includes(t10) || inv.includes(t10) || rep(fin, 1) || esc.includes(fin) || inv.includes(fin);
+}
+function _lhChipTel(l){
+  const t = _lhTel10(l && l.telefono);
+  if(!t) return '';
+  const fin = t.slice(3);
+  if(_lhTelFalso(t)) return '<span class="lh-tel-falso" title="Parece un número inventado (repetido o en escalera)">⚠️ Número falso</span>';
+  if(new Set(fin).size <= 2 || /(\d)\1{4}/.test(fin)) return '<span class="lh-tel-dudoso" title="Número poco común: confirma que tenga WhatsApp">⚠️ Revisar número</span>';
+  return '';
+}
 function _lhChipEtapa(etapa){ return '<span class="lh-chip" style="' + _lhEstiloEtapa(etapa) + '">' + _lhEsc(etapa) + '</span>'; }
 
 // Íconos de canal en un solo color (sin logos de terceros a color)
@@ -39198,6 +39216,7 @@ function _lhHtmlTarjeta(l){
   const n4 = l.interes_nivel === 4 && _lhInteresClave(l) === "agendar_visita";   // flujo de 3 pasos: quiere agendar visita
   return '<div class="lh-card' + (alerta ? ' lh-card-alerta' : '') + (n4 ? ' lh-card-n4' : '') + (_lhVecesCot(l) >= 3 ? ' lh-card-reinc' : '') + '" draggable="true" data-lh-id="' + _lhEsc(l.id) + '" ondragstart="_lhDragStart(event,\'' + _lhEsc(l.id) + '\')" ondragend="_lhDragEnd()" onclick="lhAbrirDetalle(\'' + _lhEsc(l.id) + '\')">'
     + '<div class="lh-card-top"><div class="lh-card-nombre">' + _lhEsc(l.nombre) + (_lhVecesCot(l) >= 2 ? '<div>' + _lhChipVolvio(l) + '</div>' : '') + '</div>' + _lhChipCanal(l.canal) + '</div>'
+    + (_lhChipTel(l) ? '<div style="margin:2px 0 4px;">' + _lhChipTel(l) + '</div>' : '')
     + '<div class="lh-card-serv">' + _lhEsc(l.servicio || "Sin servicio") + '</div>'
     + (_lhInteresClave(l) ? '<div style="margin:4px 0 2px;">' + _lhChipInteres(l) + '</div>' : '')
     + '<div class="lh-card-meta">'
@@ -39233,7 +39252,7 @@ function _lhHtmlTabla(lista){
       return '<tr class="' + (_lhSinSeguimiento(l) ? 'lh-fila-alerta' : '') + (_lhVecesCot(l) >= 3 ? ' lh-fila-reinc' : '') + '" data-lh-id="' + _lhEsc(l.id) + '" onclick="lhAbrirDetalle(\'' + _lhEsc(l.id) + '\')">'
         + '<td class="lh-td-sel" onclick="event.stopPropagation()"><input type="checkbox" data-lh-sel="' + _lhEsc(l.id) + '"' + (_lhSel.has(l.id) ? ' checked' : '') + ' onchange="lhSelUno(\'' + _lhEsc(l.id) + '\', this.checked)"></td>'
         + '<td class="lh-td-nombre">' + _lhEsc(l.nombre) + (_lhVecesCot(l) >= 2 ? '<div>' + _lhChipVolvio(l) + '</div>' : '') + '</td>'
-        + '<td>' + _lhEsc(_lhTelBonito(l.telefono)) + '</td>'
+        + '<td>' + _lhEsc(_lhTelBonito(l.telefono)) + (_lhChipTel(l) ? '<div>' + _lhChipTel(l) + '</div>' : '') + '</td>'
         + '<td class="lh-td-dir">' + _lhEsc(l.direccion || "") + '</td>'
         + '<td>' + _lhChipCanal(l.canal) + '</td>'
         + '<td>' + (l.origenTrafico ? _lhEsc(l.origenTrafico) : '<span class="lh-td-sub">—</span>') + (l.utm_campaign ? '<div class="lh-td-sub">' + _lhEsc(l.utm_campaign) + '</div>' : '') + '</td>'

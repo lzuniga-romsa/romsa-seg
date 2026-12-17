@@ -248,7 +248,7 @@ if(/^\d{6,20}$/.test(window.META_PIXEL_ID)){
   var app = firebase.initializeApp(CFG);
   // Flujo de 3 pasos: lo maneja cotiza/flujo3.js (usa esta misma app de Firebase)
   if(window.FLUJO_COTIZADOR === "3pasos"){
-    var s3 = document.createElement("script"); s3.src = "/cotiza/flujo3.js?v=1"; document.body.appendChild(s3);
+    var s3 = document.createElement("script"); s3.src = "/cotiza/flujo3.js?v=2"; document.body.appendChild(s3);
     return;
   }
   var fs = app.firestore();
@@ -383,6 +383,17 @@ if(/^\d{6,20}$/.test(window.META_PIXEL_ID)){
     if(d.length === 13 && d.indexOf("521") === 0) d = d.slice(3);
     return d.length === 10 ? d : "";
   }
+  // Números inventados: todos iguales o en escalera (5555555555, 1234567890),
+  // con 0 o 1 al inicio (ninguna lada de México empieza así) o con los 7
+  // finales repetidos o en escalera (686 000 0000, 686 123 4567)
+  function telefonoFalso(t10){
+    if(!/^[2-9]\d{9}$/.test(t10)) return true;
+    var esc = "01234567890123456789", inv = "98765432109876543210", fin = t10.slice(3);
+    var rep = function(s, p){ for(var i = p; i < s.length; i++) if(s[i] !== s[i - p]) return false; return true; };
+    return rep(t10, 1) || rep(t10, 2) || esc.indexOf(t10) >= 0 || inv.indexOf(t10) >= 0
+      || rep(fin, 1) || esc.indexOf(fin) >= 0 || inv.indexOf(fin) >= 0;
+  }
+  var MSG_TEL_FALSO = "Revisa tu WhatsApp: ese número no parece real. Ahí te damos seguimiento a tu cotización. Si es correcto, escríbenos al 686 175 4812.";
   function ocultarError(){ $("error").hidden = true; $("pequeno").hidden = true; }
   var pequenoEnviado = "";
   function pequeno(datos){
@@ -450,6 +461,7 @@ if(/^\d{6,20}$/.test(window.META_PIXEL_ID)){
       return;
     }
     if(faltan.length){ mostrarError("Falta " + faltan.join(", ") + "."); return; }
+    if(telefonoFalso(telefono10(datos.telefono))){ marcar("telefono", true); mostrarError(MSG_TEL_FALSO); $("telefono").focus(); return; }
     // Menos de 10 m²: no se cotiza en automático; lo atiende un asesor por WhatsApp
     if(datos.m2 < 10){ pequeno(datos); return; }
     ocultarError();

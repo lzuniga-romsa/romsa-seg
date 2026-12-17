@@ -50,6 +50,17 @@
     if(d.length === 13 && d.indexOf("521") === 0) d = d.slice(3);
     return d.length === 10 ? d : "";
   }
+  // Números inventados: todos iguales o en escalera (5555555555, 1234567890),
+  // con 0 o 1 al inicio (ninguna lada de México empieza así) o con los 7
+  // finales repetidos o en escalera (686 000 0000, 686 123 4567)
+  function telefonoFalso(t10){
+    if(!/^[2-9]\d{9}$/.test(t10)) return true;
+    var esc = "01234567890123456789", inv = "98765432109876543210", fin = t10.slice(3);
+    var rep = function(s, p){ for(var i = p; i < s.length; i++) if(s[i] !== s[i - p]) return false; return true; };
+    return rep(t10, 1) || rep(t10, 2) || esc.indexOf(t10) >= 0 || inv.indexOf(t10) >= 0
+      || rep(fin, 1) || esc.indexOf(fin) >= 0 || inv.indexOf(fin) >= 0;
+  }
+  var MSG_TEL_FALSO = "Revisa tu WhatsApp: ese número no parece real. Ahí te damos seguimiento a tu cotización. Si es correcto, escríbenos al 686 175 4812.";
   function pesos(n){ return "$" + Number(n || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function m2Txt(n){ return String(Math.round(n * 100) / 100); }
   function leer(k){ try{ return JSON.parse(sessionStorage.getItem(k) || "null"); }catch(e){ return null; } }
@@ -251,6 +262,7 @@
     if(!okNombre) faltan.push("tu nombre");
     if(!okTel) faltan.push("tu WhatsApp de 10 dígitos");
     if(faltan.length){ error3("Falta " + faltan.join(" y ") + "."); (okNombre ? tel : nombre).focus(); return; }
+    if(telefonoFalso(telefono10(st.tel))){ tel.setAttribute("aria-invalid", "true"); error3(MSG_TEL_FALSO); tel.focus(); return; }
     var m2 = num(st.m2);
     if(!(m2 > 0 && m2 <= M2_MAX)){ ir(2); return; }
     error3("");
