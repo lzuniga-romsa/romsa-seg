@@ -1976,6 +1976,61 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
 .firma-resumen-row:last-child{border-bottom:none;}
 .firma-resumen-label{font-size:10px;font-weight:700;color:#7090B8;text-transform:uppercase;letter-spacing:.5px;}
 .firma-resumen-val{font-size:12px;font-weight:600;color:#0B1F3A;}
+
+/* ═══ Inicio (diciembre 2026): Dashboard General + Leads HOME, agenda y
+   módulos en dos columnas, sin riel lateral ═══ */
+#module-selector{padding-left:0;}
+.sel-header-avatar,.sel-welcome-stat{display:none;}
+.sel-header-uname{color:var(--sel-tx2);}
+.sel-top{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-bottom:22px;}
+@media (min-width:860px){ .sel-top.con-leads{grid-template-columns:minmax(0,1fr) minmax(0,1fr);} }
+.sel-top .sel-hero{margin:0;display:flex;flex-direction:column;align-items:stretch;gap:0;background:#13264A;border:1px solid rgba(124,169,232,.22);}
+.sel-top .sel-hero-desc{max-width:none;}
+.sel-top .sel-hero-kpis{flex:none;min-width:0;margin:4px 0 22px;}
+.sel-top .sel-hero-actions{margin-top:auto;}
+.sel-leads{background:linear-gradient(135deg,#3B2016 0%,#5C2F1D 100%);border:1px solid rgba(224,121,76,.55);border-radius:16px;padding:20px;cursor:pointer;display:flex;flex-direction:column;min-width:0;}
+.sel-leads .sel-hero-title span{margin-right:2px;}
+.sel-leads .sel-hero-desc{max-width:none;color:rgba(255,255,255,.72);}
+.sel-lh-kpis{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:0 0 16px;}
+.sel-lh-kpi{appearance:none;-webkit-appearance:none;border:none;margin:0;font:inherit;text-align:left;cursor:pointer;background:#0E1B33;color:#fff;border-radius:12px;padding:12px 14px;box-shadow:inset 4px 0 0 var(--k);display:flex;flex-direction:column;gap:4px;min-width:0;min-height:76px;-webkit-tap-highlight-color:transparent;}
+.sel-lh-kpi:hover{background:#13234A;}
+.sel-lh-kpi:focus-visible{outline:2px solid var(--k);outline-offset:2px;}
+.sel-lh-kpi b{font-family:var(--ds-font-title);font-size:24px;font-weight:700;line-height:1;color:var(--k);}
+.sel-lh-kpi span{font-family:var(--ds-font-body);font-size:12px;font-weight:500;color:rgba(255,255,255,.82);line-height:1.25;}
+.sel-leads .sel-hero-actions{margin-top:auto;}
+.sel-agenda{margin:0 0 26px;background:#13264A;border-color:rgba(124,169,232,.22);}
+.sel-ag-head .sel-hero-icon,#sel-agenda-resumen{display:none;}
+.sel-ag-head .sel-hero-title{margin:0;}
+.mod-icon,.mod-meta{display:none;}
+.mod-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+.mod-name{overflow-wrap:anywhere;}
+.mod-card{background:#13264A;border:1px solid rgba(124,169,232,.2);border-radius:14px;}
+.mod-name{font-size:14px;}
+.mod-desc{font-size:12px;color:rgba(255,255,255,.55);}
+.mod-dato{font-family:var(--ds-font-body);font-size:12px;color:rgba(255,255,255,.55);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.mod-card.con-dato .mod-desc{display:none;}
+.sel-pie{margin-top:26px;padding-top:20px;border-top:1px solid rgba(255,255,255,.08);text-align:center;font-family:var(--ds-font-body);font-size:12.5px;color:rgba(255,255,255,.5);}
+.sel-pie-link{appearance:none;border:none;background:none;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;}
+.sel-pie-link::before{content:" · ";}
+.sel-pie-link:hover{color:#fff;text-decoration:underline;}
+@media (min-width:1100px){
+  .sel-top{gap:20px;margin-bottom:28px;}
+  .sel-leads{padding:30px 34px;border-radius:20px;}
+  .sel-lh-kpis{gap:14px;margin-bottom:20px;}
+  .sel-lh-kpi{padding:16px 20px;min-height:96px;border-radius:14px;}
+  .sel-lh-kpi b{font-size:34px;}
+  .sel-top .sel-hero-kpi-val{font-size:34px;}
+  .sel-lh-kpi span{font-size:14px;}
+  .sel-agenda{padding:24px 28px;border-radius:20px;}
+  .mod-name{font-size:16px;}
+  .mod-desc,.mod-dato{font-size:13.5px;}
+  .sel-pie{font-size:13.5px;}
+}
+@media (max-width:420px){
+  .sel-lh-kpi{padding:10px 12px;min-height:70px;}
+  .sel-lh-kpi b{font-size:22px;}
+  .sel-lh-kpi span{font-size:11.5px;}
+}
 </style>
 <style id="css-cot-auto">
 /* ── Cotización automática HOME (Cotizaciones → 🏠 Cotización automática) ── */
@@ -2098,16 +2153,6 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
 <!-- SELECTOR DE MÓDULO / DASHBOARD -->
 <div id="module-selector" class="hidden">
 
-  <!-- Riel lateral (decorativo, sin acción propia) -->
-  <div class="sel-rail">
-    <div class="sel-rail-logo">R</div>
-    <div class="sel-rail-btn" title="Buscar (próximamente)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>
-    <div class="sel-rail-btn" title="Notificaciones (próximamente)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></div>
-    <div class="sel-rail-btn" title="Documentos (próximamente)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg></div>
-    <div class="sel-rail-btn" title="Perfil (próximamente)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
-    <div class="sel-rail-btn" title="Configuración (próximamente)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></div>
-  </div>
-
   <div class="sel-main">
 
     <!-- Header superior -->
@@ -2132,17 +2177,11 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
       <div class="sel-welcome-stat"><span id="sel-mod-count">— módulos</span> · <span id="sel-tareas-count">— tareas abiertas</span></div>
     </div>
 
-    <!-- Tarjeta destacada (Dashboard General) -->
+    <!-- Fila superior: Dashboard General + Leads HOME (solo con acceso a Leads HOME) -->
+    <div class="sel-top" id="sel-top">
     <div class="sel-hero" onclick="selectModule('dashboardgeneral')">
-      <div class="sel-hero-left">
-        <div class="sel-hero-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></div>
-        <div class="sel-hero-title">Dashboard General</div>
-        <div class="sel-hero-desc">Estado consolidado de obras, cotizaciones y auditorías en un solo tablero.</div>
-        <div class="sel-hero-actions">
-          <button type="button" class="ds-btn ds-btn-primary" onclick="event.stopPropagation();selectModule('dashboardgeneral')">Abrir tablero</button>
-          <button type="button" class="ds-btn ds-btn-secondary" onclick="event.stopPropagation();_irADashboardGeneralAlertas()">Ver alertas</button>
-        </div>
-      </div>
+      <div class="sel-hero-title">Dashboard General</div>
+      <div class="sel-hero-desc">Estado consolidado de obras, cotizaciones y auditorías.</div>
       <div class="sel-hero-kpis">
         <div>
           <div class="sel-hero-kpi-label">Obras activas</div>
@@ -2157,10 +2196,29 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
           <div class="sel-hero-kpi-val" id="sel-kpi-hallazgos">—</div>
         </div>
         <div>
-          <div class="sel-hero-kpi-label">Cotizaciones por vencer</div>
+          <div class="sel-hero-kpi-label">Cotiz. por vencer</div>
           <div class="sel-hero-kpi-val" id="sel-kpi-porvencer">—</div>
         </div>
       </div>
+      <div class="sel-hero-actions">
+        <button type="button" class="ds-btn ds-btn-primary" onclick="event.stopPropagation();selectModule('dashboardgeneral')">Abrir tablero</button>
+        <button type="button" class="ds-btn ds-btn-secondary" onclick="event.stopPropagation();_irADashboardGeneralAlertas()">Ver alertas</button>
+      </div>
+    </div>
+
+    <div class="sel-leads" id="sel-leads" style="display:none;" onclick="_inicioAbrirLeads('')">
+      <div class="sel-hero-title"><span aria-hidden="true">🏠</span> Leads HOME</div>
+      <div class="sel-hero-desc">Cotizaciones y prospectos de pisos residenciales</div>
+      <div class="sel-lh-kpis">
+        <button type="button" class="sel-lh-kpi" style="--k:#7CA9E8;" onclick="event.stopPropagation();_inicioAbrirLeads('nuevos')" title="Leads con fecha de contacto de hoy"><b id="sel-lh-nuevos">—</b><span>Nuevos hoy</span></button>
+        <button type="button" class="sel-lh-kpi" style="--k:#E0794C;" onclick="event.stopPropagation();_inicioAbrirLeads('vencidos')" title="Leads abiertos con el próximo seguimiento vencido"><b id="sel-lh-vencidos">—</b><span>Seguimientos vencidos</span></button>
+        <button type="button" class="sel-lh-kpi" style="--k:#4ADE80;" onclick="event.stopPropagation();_inicioAbrirLeads('volvio')" title="Volvieron a cotizar en los últimos 7 días"><b id="sel-lh-volvio">—</b><span>Volvieron a cotizar</span></button>
+        <button type="button" class="sel-lh-kpi" style="--k:#D4A72C;" onclick="event.stopPropagation();_inicioAbrirLeads('visita')" title="Leads abiertos que pidieron agendar visita"><b id="sel-lh-visita">—</b><span>Quieren visita</span></button>
+      </div>
+      <div class="sel-hero-actions">
+        <button type="button" class="ds-btn ds-btn-primary" onclick="event.stopPropagation();_inicioAbrirLeads('')">Abrir Leads HOME</button>
+      </div>
+    </div>
     </div>
 
     <!-- Agenda de obras (AG-14): esta semana a la vista -->
@@ -2188,7 +2246,7 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
         <div class="mod-icon mi-lv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 12.5 2-2a2.121 2.121 0 0 0-3-3l-2 2M8.5 19.5l-2-2a2.121 2.121 0 0 1 3-3l2 2"/><rect x="2.5" y="14.5" width="16" height="7" rx="1" transform="rotate(-45 10.5 18)"/><path d="m9 15 1.5 1.5M12 12l1.5 1.5M15 9l1.5 1.5"/></svg></div>
         <div class="mod-info">
           <div class="mod-name">Levantamientos</div>
-          <div class="mod-desc">Medición de áreas, reparaciones y reporte técnico</div>
+          <div class="mod-desc">Medición de áreas</div>
         </div>
         <div class="mod-meta"><span class="mod-code">LV-01</span></div>
       </div>
@@ -2201,7 +2259,7 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
         <div class="mod-icon mi-ad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></div>
         <div class="mod-info">
           <div class="mod-name">Admin</div>
-          <div class="mod-desc">Usuarios del sistema, accesos y roles</div>
+          <div class="mod-desc">Usuarios y roles</div>
         </div>
         <div class="mod-meta"><span class="mod-code">AD-00</span></div>
       </div>
@@ -2211,7 +2269,7 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
         <div class="mod-icon mi-au"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg></div>
         <div class="mod-info">
           <div class="mod-name">Auditoría Técnica</div>
-          <div class="mod-desc">Diagnóstico de piso, cortesía profesional al cliente</div>
+          <div class="mod-desc">Diagnóstico de piso</div>
         </div>
         <div class="mod-meta"><span class="mod-code">AU-02</span></div>
       </div>
@@ -2221,11 +2279,11 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
         <div class="mod-icon mi-co"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="8" y2="10.01"/><line x1="12" y1="10" x2="12" y2="10.01"/><line x1="16" y1="10" x2="16" y2="10.01"/><line x1="8" y1="14" x2="8" y2="14.01"/><line x1="12" y1="14" x2="12" y2="14.01"/><line x1="16" y1="14" x2="16" y2="17"/><line x1="8" y1="18" x2="12" y2="18"/></svg></div>
         <div class="mod-info">
           <div class="mod-name">Costeo</div>
-          <div class="mod-desc">Análisis de costos, materiales y utilidad</div>
+          <div class="mod-desc">Análisis de costos</div>
+          <div id="mod-badge-costeo" class="mod-dato" style="display:none;"></div>
         </div>
         <div class="mod-meta">
           <span class="mod-code">CO-03</span>
-          <span id="mod-badge-costeo" class="mod-badge ds-badge" style="display:none;"></span>
         </div>
       </div>
 
@@ -2234,11 +2292,11 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
         <div class="mod-icon mi-ct"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg></div>
         <div class="mod-info">
           <div class="mod-name">Cotizaciones</div>
-          <div class="mod-desc">Genera, personaliza y envía cotizaciones en PDF</div>
+          <div class="mod-desc">Cotizaciones en PDF</div>
+          <div id="mod-badge-cotizaciones" class="mod-dato" style="display:none;"></div>
         </div>
         <div class="mod-meta">
           <span class="mod-code">CT-04</span>
-          <span id="mod-badge-cotizaciones" class="mod-badge ds-badge" style="display:none;"></span>
         </div>
       </div>
 
@@ -2247,11 +2305,11 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
         <div class="mod-icon mi-ob"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v18"/><path d="M14 9h4a1 1 0 0 1 1 1v12"/><path d="M2 22h20"/><line x1="9" y1="6" x2="9" y2="6.01"/><line x1="9" y1="10" x2="9" y2="10.01"/><line x1="9" y1="14" x2="9" y2="14.01"/><line x1="9" y1="18" x2="9" y2="18.01"/></svg></div>
         <div class="mod-info">
           <div class="mod-name">Seguimiento de Obras</div>
-          <div class="mod-desc">Avance por etapa y bitácora</div>
+          <div class="mod-desc">Avance y bitácora</div>
+          <div id="mod-badge-obras" class="mod-dato" style="display:none;"></div>
         </div>
         <div class="mod-meta">
           <span class="mod-code">OB-05</span>
-          <span id="mod-badge-obras" class="mod-badge ds-badge" style="display:none;"></span>
         </div>
       </div>
 
@@ -2260,7 +2318,7 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
         <div class="mod-icon mi-pt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="7" y1="14" x2="10" y2="14"/><line x1="7" y1="18" x2="13" y2="18"/></svg></div>
         <div class="mod-info">
           <div class="mod-name">Plan de Trabajo</div>
-          <div class="mod-desc">Cronograma de ejecución por etapas, PDF de 3 hojas</div>
+          <div class="mod-desc">Cronograma por etapas</div>
         </div>
         <div class="mod-meta"><span class="mod-code">PT-11</span></div>
       </div>
@@ -2270,7 +2328,7 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
         <div class="mod-icon mi-rp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></div>
         <div class="mod-info">
           <div class="mod-name">Reportes de Obra</div>
-          <div class="mod-desc">Genera reportes finales, de avance y entregas</div>
+          <div class="mod-desc">Avance y entregas</div>
         </div>
         <div class="mod-meta"><span class="mod-code">RP-06</span></div>
       </div>
@@ -2280,7 +2338,7 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
         <div class="mod-icon mi-ft"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></div>
         <div class="mod-info">
           <div class="mod-name">Editor de Fotos</div>
-          <div class="mod-desc">Anotación y marcado de evidencia</div>
+          <div class="mod-desc">Marcado de evidencia</div>
         </div>
         <div class="mod-meta"><span class="mod-code">FT-07</span></div>
       </div>
@@ -2290,7 +2348,7 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
         <div class="mod-icon mi-cn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
         <div class="mod-info">
           <div class="mod-name">Contactos</div>
-          <div class="mod-desc">Directorio de clientes y obra</div>
+          <div class="mod-desc">Directorio de clientes</div>
         </div>
         <div class="mod-meta"><span class="mod-code">CN-08</span></div>
       </div>
@@ -2310,7 +2368,7 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
         <div class="mod-icon mi-ia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/><circle cx="12" cy="12" r="2.5"/></svg></div>
         <div class="mod-info">
           <div class="mod-name">Diagnóstico Visual con IA</div>
-          <div class="mod-desc">Detección de daños en fotografía</div>
+          <div class="mod-desc">Daños en fotografía</div>
         </div>
         <div class="mod-meta">
           <span class="mod-code">IA-10</span>
@@ -2323,7 +2381,7 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
         <div class="mod-icon mi-tr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15c0-5 4-9 9-9 3 0 5 2 5 4 0 3-3 5-7 5-4 0-7 3-7 6"/><path d="M6 18l2-2M9 20l2-2"/></svg></div>
         <div class="mod-info">
           <div class="mod-name">Carne Seca Taurina</div>
-          <div class="mod-desc">Plantillas de marca para redes sociales</div>
+          <div class="mod-desc">Plantillas para redes</div>
         </div>
         <div class="mod-meta">
           <span class="mod-code">TR-12</span>
@@ -2333,20 +2391,7 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
 
     </div>
 
-    <div class="mod-group-section">
-      <div class="mod-group-label">Grupo Industrial ROMSA</div>
-      <div class="mod-group-sub">Empresas asociadas</div>
-      <div class="mod-group-logos">
-        <div class="mod-group-logo-card">
-          <img class="mod-group-logo-img" id="mod-group-logo-rackline" alt="Rackline" src="">
-        </div>
-        <div class="mod-group-logo-card mod-group-logo-card-home">
-          <img class="mod-group-logo-img mod-group-logo-img-home" id="mod-group-logo-home" alt="Home by Romsa" src="">
-          <!-- Grupo HOME by ROMSA: Leads HOME (LD-13), solo admin -->
-          <button type="button" id="mod-home-leads" class="mod-home-link" style="display:none;" onclick="selectModule('leadshome')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>Leads HOME</button>
-        </div>
-      </div>
-    </div>
+    <div class="sel-pie">Empresas asociadas: RACKLINE<button type="button" id="mod-home-leads" class="sel-pie-link" style="display:none;" onclick="selectModule('leadshome')">Leads HOME</button></div>
   </div>
 </div>
 
@@ -11590,27 +11635,83 @@ function _actualizarBadgesMenu(){
   var bCot = document.getElementById("mod-badge-cotizaciones");
   if(bCot){
     var nPend = (typeof cotizaciones !== "undefined" ? cotizaciones : []).filter(function(c){return (c.estado||"pendiente")==="pendiente";}).length;
-    if(nPend > 0){ bCot.style.display = "inline"; bCot.textContent = nPend+" pendiente"+(nPend===1?"":"s"); }
+    if(nPend > 0){ bCot.style.display = "block"; bCot.textContent = nPend+" pendiente"+(nPend===1?"":"s"); }
     else bCot.style.display = "none";
+    bCot.closest(".mod-card").classList.toggle("con-dato", nPend > 0);
   }
   var bObras = document.getElementById("mod-badge-obras");
   if(bObras){
     var nAct = (typeof obras !== "undefined" ? obras : []).filter(function(o){return o.estado==="activa"||(o.pct>0&&o.pct<100);}).length;
-    if(nAct > 0){ bObras.style.display = "inline"; bObras.textContent = nAct+" activa"+(nAct===1?"":"s"); }
+    if(nAct > 0){ bObras.style.display = "block"; bObras.textContent = nAct+" activa"+(nAct===1?"":"s"); }
     else bObras.style.display = "none";
+    bObras.closest(".mod-card").classList.toggle("con-dato", nAct > 0);
   }
   var bCosteo = document.getElementById("mod-badge-costeo");
   if(bCosteo){
     if(window._costeoAcceso){
       var nBorr = (typeof _costeoCosteos !== "undefined" ? _costeoCosteos : []).filter(function(c){return c.estado==="borrador";}).length;
-      if(nBorr > 0){ bCosteo.style.display = "inline"; bCosteo.textContent = nBorr+" borrador"+(nBorr===1?"":"es"); }
+      if(nBorr > 0){ bCosteo.style.display = "block"; bCosteo.textContent = nBorr+" borrador"+(nBorr===1?"":"es"); }
       else bCosteo.style.display = "none";
     } else {
       bCosteo.style.display = "none";
     }
+    bCosteo.closest(".mod-card").classList.toggle("con-dato", bCosteo.style.display !== "none");
   }
 }
 window._actualizarBadgesMenu = _actualizarBadgesMenu;
+
+// ─── Inicio: tarjeta Leads HOME (solo con acceso a Leads HOME) ───
+// Escucha home_leads (misma consulta que el módulo: el SDK comparte la
+// conexión) y cuenta: nuevos hoy (fecha de contacto), seguimientos vencidos
+// (abiertos con próximo seguimiento antes de hoy), volvieron a cotizar
+// (2+ cotizaciones con actividad en los últimos 7 días) y quieren visita
+// (abiertos con interés "Quiere agendar visita").
+var _inicioLeadsUnsub = null, _inicioLeads = null;
+function _inicioLeadsConteos(lista){
+  var hoy = _lhHoy(), desde = Date.now() - 7 * 864e5;
+  var abiertos = lista.filter(function(l){ return LH_ABIERTAS.indexOf(l.etapa) !== -1; });
+  return {
+    nuevos: lista.filter(function(l){ return l.fechaContacto === hoy; }).length,
+    vencidos: abiertos.filter(function(l){ return l.proximoSeguimiento && l.proximoSeguimiento < hoy; }).length,
+    volvio: lista.filter(function(l){ return _lhVecesCot(l) >= 2 && (Date.parse(l.ultima_actividad_en || "") || 0) >= desde; }).length,
+    visita: abiertos.filter(function(l){ return _lhInteresClave(l) === "agendar_visita"; }).length
+  };
+}
+function _inicioLeadsPintar(){
+  if(!_inicioLeads) return;
+  var c = _inicioLeadsConteos(_inicioLeads);
+  ["nuevos", "vencidos", "volvio", "visita"].forEach(function(k){ var el = document.getElementById("sel-lh-" + k); if(el) el.textContent = c[k]; });
+}
+function _inicioLeadsIniciar(){
+  var ok = !!window._leadsAcceso;
+  var card = document.getElementById("sel-leads"), top = document.getElementById("sel-top");
+  if(card) card.style.display = ok ? "" : "none";
+  if(top) top.classList.toggle("con-leads", ok);
+  if(!ok){
+    if(_inicioLeadsUnsub){ try{ _inicioLeadsUnsub(); }catch(e){} _inicioLeadsUnsub = null; }
+    _inicioLeads = null;
+    return;
+  }
+  if(_inicioLeadsUnsub || typeof db === "undefined" || !db) return;
+  try {
+    _inicioLeadsUnsub = db.collection("home_leads").onSnapshot(function(snap){
+      _inicioLeads = (snap && snap.docs ? snap.docs : []).map(function(d){ return Object.assign({}, d.data(), { id: d.id }); });
+      _inicioLeadsPintar();
+    }, function(err){ console.warn("[Inicio] Leads HOME:", err); });
+  } catch(e){ console.warn("[Inicio] Leads HOME:", e); }
+}
+// Tocar un número abre Leads HOME con ese grupo a la vista
+function _inicioAbrirLeads(tipo){
+  selectModule("leadshome");
+  if(!tipo) return;
+  try {
+    if(typeof lhLimpiarFiltros === "function") lhLimpiarFiltros();
+    if(tipo === "vencidos" && typeof lhToggleSinSeguimiento === "function") lhToggleSinSeguimiento();
+    if(tipo === "visita" && typeof lhSetFiltro === "function") lhSetFiltro("interes", ["agendar_visita"]);
+  } catch(e){ console.warn("[Inicio] Filtro de Leads HOME:", e); }
+}
+window._inicioLeadsIniciar = _inicioLeadsIniciar;
+window._inicioAbrirLeads = _inicioAbrirLeads;
 
 // ─── Menú principal (rediseño): saludo dinámico, fecha/hora, avatar y
 // KPIs de la tarjeta destacada — reutiliza las mismas funciones ya
@@ -11703,6 +11804,7 @@ function _actualizarHeroSelector(){
   if(elHallazgos) elHallazgos.textContent = margenBajo.length;
   var elPorVencer = document.getElementById("sel-kpi-porvencer");
   if(elPorVencer) elPorVencer.textContent = porVencer.length;
+  if(typeof _inicioLeadsPintar === "function") _inicioLeadsPintar();
 }
 window._actualizarHeroSelector = _actualizarHeroSelector;
 
@@ -23660,6 +23762,7 @@ auth.onAuthStateChanged(async user => {
     window._leadsAcceso = _leadsAcceso;
     const modHomeLeads = document.getElementById("mod-home-leads");
     if(modHomeLeads) modHomeLeads.style.display = _leadsAcceso ? "" : "none";
+    if(typeof _inicioLeadsIniciar === "function") _inicioLeadsIniciar();
 
     // Logo en login
     const ll = document.getElementById("login-logo-img");
@@ -23700,6 +23803,7 @@ auth.onAuthStateChanged(async user => {
     window.isAdmin = false;
     window._leadsAcceso = false;
     var _mhl = document.getElementById("mod-home-leads"); if(_mhl) _mhl.style.display = "none";
+    if(typeof _inicioLeadsIniciar === "function") _inicioLeadsIniciar();
     // ⚠️ Si es vista pública del cliente (?obra=...) NO mostrar login
     const _isPublicView = new URLSearchParams(window.location.search).get("obra");
     window._esVistaPublica = !!_isPublicView;
