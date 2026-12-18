@@ -59,7 +59,7 @@ const sinScroll = p => p.evaluate(() => { const m = document.getElementById('mod
     }, [fecha(0), fecha(-1), fecha(-10), fecha(-20), ahora, hace10]);
     await a.evaluate(() => volverSelector()); await a.waitForTimeout(1200);
     const k = await kpis(a);
-    ok(k.nuevos === '2' && k.vencidos === '1' && k.volvio === '1' && k.visita === '1', 'Tarjeta Leads HOME: 2 nuevos hoy, 1 seguimiento vencido, 1 volvió a cotizar (7 días), 1 quiere visita ' + JSON.stringify(k));
+    ok(k.nuevos === '3' && k.vencidos === '1' && k.volvio === '1' && k.visita === '1', 'Tarjeta Leads HOME: 3 nuevos hoy (2 nuevos + 1 que volvió a cotizar hoy), 1 seguimiento vencido, 1 volvió a cotizar (7 días), 1 quiere visita ' + JSON.stringify(k));
     // Acomodo en escritorio: Dashboard y Leads HOME lado a lado; agenda y módulos debajo
     const lay = await a.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect();
       const h = r('.sel-hero'), l = r('#sel-leads'), ag = r('#sel-agenda'), m = r('.mod-grid'), cards = Array.from(document.querySelectorAll('.mod-grid .mod-card')).filter(c => c.offsetParent).map(c => c.getBoundingClientRect());
@@ -86,11 +86,25 @@ const sinScroll = p => p.evaluate(() => { const m = document.getElementById('mod
     await a.evaluate(() => volverSelector()); await a.waitForTimeout(500);
     await a.click('#sel-leads .ds-btn-primary'); await a.waitForTimeout(800);
     ok(await a.evaluate(() => getComputedStyle(document.getElementById('screen-leadshome')).display !== 'none'), '"Abrir Leads HOME" abre el módulo');
+    // Volvió a cotizar = cotización nueva: arriba, con la fecha de su última cotización
+    await a.evaluate(() => { lhLimpiarFiltros(); lhSetVista('tabla'); }); await a.waitForTimeout(400);
+    const tab = await a.evaluate(() => { const filas = Array.from(document.querySelectorAll('.lh-tabla tbody tr[data-lh-id]')); const ths = Array.from(document.querySelectorAll('.lh-tabla th')).map(t => t.textContent);
+      const fila = id => { const tr = document.querySelector('.lh-tabla tr[data-lh-id="' + id + '"]'); return tr ? tr.innerText.replace(/\s+/g, ' ') : ''; };
+      return { primero: filas[0] && filas[0].dataset.lhId, volvio: fila('pr_volvio'), nuevo: fila('pr_nuevo1'), fecha: ths.includes('Fecha') && !ths.includes('Contacto') }; });
+    ok(tab.primero === 'pr_volvio' && /hace 0 d · cotizó de nuevo/.test(tab.volvio) && /1\.er contacto:/.test(tab.volvio) && !/cotizó de nuevo|1\.er contacto/.test(tab.nuevo) && tab.fecha,
+      'Tabla: quien volvió a cotizar hoy va primero, con la fecha de hoy ("hace 0 d · cotizó de nuevo") y su 1.er contacto abajo; un lead nuevo se ve igual que antes ' + JSON.stringify(tab));
+    await a.evaluate(() => lhSetVista('tablero')); await a.waitForTimeout(400);
+    const tarj = await a.evaluate(() => { const t = id => ((document.querySelector('.lh-card[data-lh-id="' + id + '"]') || {}).innerText || '').replace(/\s+/g, ' '); return { hoy: t('pr_volvio'), viejo: t('pr_volvio_viejo') }; });
+    ok(/Cotizó de nuevo hoy/.test(tarj.hoy) && /Cotizó de nuevo hace 10 días/.test(tarj.viejo), 'Tablero: las tarjetas dicen "Cotizó de nuevo hoy" y "Cotizó de nuevo hace 10 días" ' + JSON.stringify(tarj));
+    // Filtro de fechas: entra por su primer contacto o por su última cotización
+    await a.evaluate(hoy => { lhSetVista('tabla'); document.getElementById('lh-f-desde').value = hoy; document.getElementById('lh-f-hasta').value = hoy; lhLeerFiltros(); }, fecha(0)); await a.waitForTimeout(400);
+    const ids = await a.evaluate(() => Array.from(document.querySelectorAll('.lh-tabla tbody tr[data-lh-id]')).map(t => t.dataset.lhId).sort());
+    ok(JSON.stringify(ids) === JSON.stringify(['pr_nuevo1', 'pr_nuevo2', 'pr_volvio']) && /Desde/.test(await a.textContent('label.lh-fecha')), 'Filtro "Desde / hasta" hoy: los 2 nuevos y el que volvió a cotizar hoy (no el que volvió hace 10 días) ' + JSON.stringify(ids));
     await a.evaluate(() => { lhLimpiarFiltros(); volverSelector(); }); await a.waitForTimeout(500);
     // En vivo: un lead nuevo hoy sube el número
     await a.evaluate(async hoy => db.collection('home_leads').doc('pr_nuevo3').set({ nombre: 'PRUEBA Nuevo 3', telefono: '6864829107', canal: 'Cotizador web', etapa: 'Nuevo', fechaContacto: hoy, creadoEn: new Date().toISOString(), historial: [] }), fecha(0));
     await a.waitForTimeout(1200);
-    ok((await kpis(a)).nuevos === '3', 'Se actualiza en vivo (llega otro lead hoy: 3 nuevos)');
+    ok((await kpis(a)).nuevos === '4', 'Se actualiza en vivo (llega otro lead hoy: 4 nuevos)');
     ok(!a.errs.length, 'Sin errores de JavaScript (admin) ' + a.errs.join(' | ').slice(0, 300));
 
     // Celular: tarjetas una debajo de otra, sin desplazamiento lateral
