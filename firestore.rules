@@ -102,6 +102,30 @@ service cloud.firestore {
       allow read, write: if esAdmin();
     }
 
+    // ── Reparto HOME (home_repartos) ─────────────────────────────────
+    // Utilidad de cada obra HOME y cuánto le toca a cada socio. Solo el
+    // dueño (correo fijo) y los correos que él agregue en
+    // home_reparto_acceso/{correo}. Los administradores NO entran si no
+    // están en esa lista (por eso también se excluye del catch-all).
+    function esDuenoReparto() {
+      return request.auth != null && "email" in request.auth.token &&
+        request.auth.token.email.lower() == "lzuniga@romsaindustrial.com";
+    }
+    function tieneReparto() {
+      return esDuenoReparto() || (request.auth != null && "email" in request.auth.token &&
+        exists(/databases/$(database)/documents/home_reparto_acceso/$(request.auth.token.email.lower())));
+    }
+    match /home_repartos/{repartoId} {
+      allow read, write: if tieneReparto();
+    }
+    // Lista de acceso: cada quien puede consultar SU propio correo (así el
+    // CRM sabe si mostrarle el módulo); solo el dueño la ve completa y la cambia.
+    match /home_reparto_acceso/{correo} {
+      allow get: if request.auth != null && "email" in request.auth.token &&
+        request.auth.token.email.lower() == correo;
+      allow read, write: if esDuenoReparto();
+    }
+
     // ── Enlaces cortos de cotizaciones HOME (romsaindustrial-obras.com/c/#CÓDIGO)
     // La página pública /c/ lee UN documento por su código, sin sesión: el
     // cliente abre su cotización desde WhatsApp. Solo "get" (con el código
@@ -187,12 +211,15 @@ service cloud.firestore {
     // el emulador antes de este ajuste). Por eso aquí se captura el
     // nombre de la colección de nivel superior como variable y se
     // excluyen esas colecciones por nombre (usuarios, checkins_login,
-    // home_leads, que es solo para admin, y crm_config, que tiene su bloque).
+    // home_leads, que es solo para admin, home_repartos/home_reparto_acceso,
+    // que son solo de los socios, y crm_config, que tiene su bloque).
     match /{coleccion}/{document=**} {
       allow read, write: if request.auth != null && !esSoloFotos()
         && coleccion != "usuarios"
         && coleccion != "checkins_login"
         && coleccion != "home_leads"
+        && coleccion != "home_repartos"
+        && coleccion != "home_reparto_acceso"
         && coleccion != "cotizador_web"
         && coleccion != "cotizador_web_limites"
         && coleccion != "cotizador_publico"

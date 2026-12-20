@@ -787,6 +787,201 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
   padding-bottom:0 !important;
 }
 
+/* ═══════════════ REPARTO HOME (RP-15) — utilidad por obra y socios ═══════════════ */
+#screen-repartohome{padding:0;overflow-y:auto;background:#F6F3EE;min-height:100vh;font-family:var(--font);color:#0B1F3A;}
+body.in-repartohome #topbar, body.in-repartohome #subnav, body.in-repartohome #navbar, body.in-repartohome .fab, body.in-repartohome #fab{display:none !important;}
+body.in-repartohome #app{padding-bottom:0 !important;}
+.rp-head{background:#0B1F3A;color:#fff;padding:16px 24px 18px;display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;}
+.rp-head-eyebrow{font-size:10.5px;letter-spacing:2px;font-weight:700;opacity:.65;margin-top:12px;text-transform:uppercase;}
+.rp-head-tit{font-size:21px;font-weight:800;margin:4px 0 2px;}
+.rp-head-desc{font-size:13px;opacity:.75;}
+.rp-head-acc{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;}
+.rp-btn{font-family:var(--font);font-size:12.5px;font-weight:700;padding:9px 14px;border-radius:9px;cursor:pointer;border:1px solid rgba(11,31,58,.16);background:#fff;color:#0B1F3A;line-height:1.1;}
+.rp-btn:disabled{opacity:.5;cursor:default;}
+.rp-btn-pri{background:#C36F4A;border-color:#C36F4A;color:#fff;}
+.rp-btn-osc{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.3);color:#fff;}
+.rp-btn-peligro{color:#B3412E;}
+.rp-wrap{max-width:1320px;margin:0 auto;padding:16px 24px 40px;}
+.rp-barra{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;}
+.rp-mes{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid rgba(11,31,58,.12);border-radius:10px;padding:4px;font-weight:800;}
+.rp-mes button{width:32px;height:32px;border:0;background:none;font-size:18px;color:rgba(11,31,58,.6);cursor:pointer;border-radius:8px;}
+.rp-mes span{min-width:140px;text-align:center;}
+.rp-seg{display:inline-flex;border:1px solid rgba(11,31,58,.12);border-radius:10px;overflow:hidden;background:#fff;}
+.rp-seg button{font-family:var(--font);border:0;background:none;padding:8px 12px;font-weight:700;font-size:12px;color:rgba(11,31,58,.6);cursor:pointer;}
+.rp-seg button.on{background:#0B1F3A;color:#fff;}
+.rp-seg.rp-seg-full{display:flex;}
+.rp-seg.rp-seg-full button{flex:1;padding:8px 6px;}
+.rp-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;}
+.rp-kpi{background:#fff;border:1px solid rgba(11,31,58,.12);border-radius:14px;padding:14px 16px;}
+.rp-kpi .l{font-size:10px;letter-spacing:1px;text-transform:uppercase;font-weight:700;color:rgba(11,31,58,.6);}
+.rp-kpi .v{font-size:23px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums;}
+.rp-kpi .n{font-size:12px;color:rgba(11,31,58,.6);margin-top:3px;}
+.rp-kpi.rp-c-sergio{border-top:4px solid #C36F4A;}
+.rp-kpi.rp-c-luis{border-top:4px solid #0B1F3A;}
+.rp-kpi.rp-c-romsa{border-top:4px solid #8A9BB3;}
+.rp-card{background:#fff;border:1px solid rgba(11,31,58,.12);border-radius:14px;}
+.rp-tabla-wrap{margin-top:14px;overflow:hidden;}
+.rp-tabla{width:100%;border-collapse:collapse;}
+.rp-tabla th{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:rgba(11,31,58,.6);text-align:left;font-weight:700;padding:10px 12px;border-bottom:1px solid rgba(11,31,58,.12);background:#FBFAF7;}
+.rp-tabla td{padding:12px;border-bottom:1px solid rgba(11,31,58,.06);}
+.rp-tabla tbody tr{cursor:pointer;}
+.rp-tabla tbody tr:hover{background:#FBFAF7;}
+.rp-tabla tfoot td{font-weight:800;background:#FBFAF7;}
+.rp-num{text-align:right !important;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.rp-ob{font-weight:700;}
+.rp-ob small{display:block;font-weight:500;color:rgba(11,31,58,.6);font-size:12px;margin-top:2px;}
+.rp-falta{font-size:11.5px;color:#9A5B00;margin-top:3px;}
+.rp-rojo{color:#B3412E;}
+.rp-chip{display:inline-block;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:700;white-space:nowrap;}
+.rp-e-abierto{background:#FFF4D6;color:#7A5A00;}
+.rp-e-cerrado{background:#E7EEF8;color:#1E5BA8;}
+.rp-e-pagado{background:#E3F2EA;color:#1F7A4D;}
+.rp-chip-azul{background:#E7EEF8;color:#1E5BA8;}
+.rp-chip-gris{background:rgba(11,31,58,.07);color:rgba(11,31,58,.6);}
+.rp-vacio{padding:36px 16px;text-align:center;color:rgba(11,31,58,.6);}
+.rp-vacio b{display:block;color:#0B1F3A;font-size:15px;margin-bottom:4px;}
+/* Detalle */
+.rp-det{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:16px;align-items:start;}
+.rp-det>*{min-width:0;}
+.rp-pad{padding:16px 18px;}
+.rp-obra{display:flex;gap:12px;align-items:center;flex-wrap:wrap;}
+.rp-obra .tit{font-weight:800;font-size:16px;}
+.rp-obra .sub{color:rgba(11,31,58,.6);font-size:12.5px;margin-top:2px;}
+.rp-sp{flex:1;}
+.rp-campo label,.rp-lbl{font-size:10px;letter-spacing:1px;text-transform:uppercase;font-weight:700;color:rgba(11,31,58,.6);display:block;margin-bottom:5px;}
+.rp-in{border:1px solid rgba(11,31,58,.16);border-radius:8px;padding:8px 10px;font-family:var(--font);font-size:13.5px;width:100%;background:#fff;color:#0B1F3A;box-sizing:border-box;}
+.rp-in:focus{outline:none;border-color:#C36F4A;}
+.rp-in:disabled{background:#F7F5F1;color:rgba(11,31,58,.8);}
+.rp-in.rp-num{text-align:right;}
+.rp-ingresos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px;}
+.rp-mini{border:1px solid rgba(11,31,58,.12);border-radius:10px;padding:10px 12px;}
+.rp-mini .v{font-size:19px;font-weight:800;margin-top:3px;font-variant-numeric:tabular-nums;}
+.rp-mini .n{font-size:11.5px;color:rgba(11,31,58,.6);margin-top:2px;}
+.rp-mini .rp-in{font-size:17px;font-weight:800;padding:5px 8px;margin-top:2px;}
+.rp-tabs{display:flex;gap:4px;margin-top:16px;border-bottom:1px solid rgba(11,31,58,.12);}
+.rp-tabs button{font-family:var(--font);background:none;border:0;padding:10px 14px;font-weight:700;font-size:13.5px;color:rgba(11,31,58,.6);border-bottom:3px solid transparent;margin-bottom:-1px;cursor:pointer;}
+.rp-tabs button.on{color:#0B1F3A;border-color:#C36F4A;}
+.rp-tabs b{font-size:11px;background:rgba(11,31,58,.07);border-radius:999px;padding:2px 7px;margin-left:6px;color:rgba(11,31,58,.6);}
+.rp-sec{margin-top:14px;}
+.rp-sec-h{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;}
+.rp-sec-h h3{margin:0;font-size:13px;letter-spacing:1.2px;text-transform:uppercase;}
+.rp-sec-h .est{font-size:11.5px;color:rgba(11,31,58,.6);font-weight:600;}
+.rp-sec-h .tot{margin-left:auto;font-weight:800;font-variant-numeric:tabular-nums;}
+.rp-cobro{border:1px solid rgba(11,31,58,.12);border-radius:12px;padding:14px;margin-top:10px;}
+.rp-cobro-h{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+.rp-cobro-h .rp-in{font-weight:800;font-size:15px;max-width:220px;}
+.rp-cobro-h .rp-chip{margin-left:auto;}
+.rp-cg{display:grid;grid-template-columns:150px 150px minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:end;}
+.rp-cg>*{min-width:0;}
+.rp-iva{display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-size:13px;line-height:1.4;}
+.rp-iva input{margin-top:3px;width:16px;height:16px;}
+.rp-iva small{display:block;color:rgba(11,31,58,.6);font-size:11.5px;}
+.rp-gt{width:100%;border-collapse:collapse;}
+.rp-gt th{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:rgba(11,31,58,.6);text-align:left;font-weight:700;padding:6px;border-bottom:1px solid rgba(11,31,58,.12);}
+.rp-gt td{padding:6px;border-bottom:1px solid rgba(11,31,58,.06);vertical-align:middle;}
+.rp-gt .rp-seg button{padding:7px 9px;font-size:11.5px;}
+.rp-x{border:0;background:none;color:rgba(11,31,58,.4);font-size:18px;cursor:pointer;padding:4px 6px;line-height:1;}
+.rp-x:hover{color:#B3412E;}
+.rp-add{font-family:var(--font);border:0;background:none;color:#C36F4A;font-weight:700;font-size:12.5px;padding:10px 6px 0;cursor:pointer;}
+.rp-est-linea{font-size:11px;color:rgba(11,31,58,.55);margin-top:3px;}
+.rp-res{position:sticky;top:12px;padding:16px 18px;}
+.rp-res h2{margin:0 0 10px;font-size:13px;letter-spacing:1.2px;text-transform:uppercase;}
+.rp-fila{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-variant-numeric:tabular-nums;}
+.rp-fila.menos span:last-child{color:#B3412E;}
+.rp-fila.total{border-top:1px solid rgba(11,31,58,.12);margin-top:4px;padding-top:10px;font-weight:800;font-size:16px;}
+.rp-margen{font-size:12px;color:rgba(11,31,58,.6);text-align:right;}
+.rp-caja{margin-top:12px;background:#F6F3EE;border-radius:12px;padding:12px;}
+.rp-pcts{display:flex;gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap;}
+.rp-pcts button{font-family:var(--font);border:1px solid rgba(11,31,58,.12);background:#fff;border-radius:8px;padding:6px 10px;font-weight:700;font-size:12.5px;cursor:pointer;color:#0B1F3A;}
+.rp-pcts button.on{background:#0B1F3A;color:#fff;border-color:#0B1F3A;}
+.rp-pcts .rp-in{width:78px;text-align:right;padding:6px 8px;}
+.rp-split{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;}
+.rp-split .rp-in{text-align:right;}
+.rp-emp{margin-top:10px;border:1px dashed rgba(11,31,58,.2);border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;}
+.rp-emp .m{font-weight:800;font-size:17px;font-variant-numeric:tabular-nums;}
+.rp-emp small{display:block;font-size:11.5px;color:rgba(11,31,58,.6);}
+.rp-socios{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;}
+.rp-socio{border-radius:12px;padding:12px;border:1px solid rgba(11,31,58,.12);min-width:0;}
+.rp-socio.sergio{border-top:4px solid #C36F4A;}
+.rp-socio.luis{border-top:4px solid #0B1F3A;}
+.rp-socio .nom{font-weight:800;}
+.rp-socio .pct{font-size:11.5px;color:rgba(11,31,58,.6);}
+.rp-socio .m{font-size:20px;font-weight:800;margin-top:6px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+.rp-socio .det{font-size:11.5px;color:rgba(11,31,58,.6);margin-top:4px;line-height:1.5;}
+.rp-cuentas{margin-top:14px;border-top:1px solid rgba(11,31,58,.12);padding-top:12px;}
+.rp-cuentas h4{margin:0 0 8px;font-size:12px;letter-spacing:1.2px;text-transform:uppercase;}
+.rp-tiene{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px;font-size:12.5px;font-variant-numeric:tabular-nums;}
+.rp-tiene .h{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:rgba(11,31,58,.6);font-weight:700;}
+.rp-tiene .r{text-align:right;}
+.rp-mov{display:flex;align-items:center;gap:8px;background:#E3F2EA;color:#14532D;border-radius:10px;padding:10px 12px;margin-top:8px;font-weight:700;font-size:13px;}
+.rp-mov .m{margin-left:auto;font-variant-numeric:tabular-nums;}
+.rp-mov.ok{background:#F6F3EE;color:rgba(11,31,58,.7);font-weight:600;}
+.rp-nota{font-size:11.5px;color:rgba(11,31,58,.6);margin-top:10px;line-height:1.5;}
+.rp-sub-pago{margin-top:6px;}
+.rp-sub-pago .rp-lbl{margin-bottom:3px;}
+.rp-sup-mes{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;background:#fff;border:1px solid rgba(11,31,58,.12);border-radius:12px;padding:10px 14px;margin-top:10px;font-size:13px;font-variant-numeric:tabular-nums;}
+.rp-sup-mes b{font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:rgba(11,31,58,.6);margin-right:4px;}
+.rp-aviso{background:#FFF4D6;color:#7A5A00;border-radius:10px;padding:9px 12px;font-size:12px;font-weight:600;margin-top:10px;line-height:1.45;}
+.rp-acc{display:flex;gap:8px;margin-top:14px;}
+.rp-acc .rp-btn{flex:1;}
+.rp-guardado{font-size:11.5px;color:rgba(11,31,58,.55);text-align:right;margin-top:8px;min-height:15px;}
+/* Modales */
+.rp-velo{position:fixed;inset:0;background:rgba(11,31,58,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9000;}
+.rp-modal{background:#fff;border-radius:16px;width:580px;max-width:100%;max-height:calc(100vh - 32px);overflow:auto;padding:20px;color:#0B1F3A;font-family:var(--font);box-sizing:border-box;}
+.rp-modal h2{margin:0;font-size:18px;}
+.rp-modal p{margin:4px 0 14px;color:rgba(11,31,58,.6);font-size:13px;}
+.rp-opc{display:flex;gap:12px;align-items:center;border:1px solid rgba(11,31,58,.12);border-radius:12px;padding:12px;margin-top:8px;cursor:pointer;width:100%;background:#fff;font-family:var(--font);text-align:left;color:#0B1F3A;}
+.rp-opc.on{border-color:#C36F4A;box-shadow:0 0 0 2px rgba(195,111,74,.2);}
+.rp-opc:disabled{opacity:.55;cursor:default;}
+.rp-opc .t{font-weight:700;}
+.rp-opc .s{font-size:12px;color:rgba(11,31,58,.6);margin-top:2px;}
+.rp-opc .m{margin-left:auto;font-weight:800;text-align:right;white-space:nowrap;}
+.rp-opc .m small{display:block;font-size:11px;font-weight:600;color:#1F7A4D;}
+.rp-lista-opc{max-height:340px;overflow:auto;}
+.rp-manual{display:block;margin:12px auto 0;border:0;background:none;color:#C36F4A;font-weight:700;font-size:13px;cursor:pointer;font-family:var(--font);}
+.rp-modal-acc{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;}
+.rp-acceso-fila{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(11,31,58,.08);font-size:13.5px;}
+.rp-acceso-fila span{flex:1;overflow-wrap:anywhere;}
+@media (max-width:1000px){
+  .rp-det{grid-template-columns:1fr;}
+  .rp-res{position:static;}
+}
+@media (max-width:720px){
+  .rp-head{padding:14px 16px;}
+  .rp-head-acc{margin-left:0;width:100%;}
+  .rp-head-acc .rp-btn-pri{margin-left:auto;}
+  .rp-wrap{padding:12px 16px 32px;}
+  .rp-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .rp-kpi .v{font-size:19px;}
+  .rp-tabla thead,.rp-tabla tfoot{display:none;}
+  .rp-tabla,.rp-tabla tbody{display:block;}
+  .rp-tabla tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px;padding:12px 14px;border-bottom:1px solid rgba(11,31,58,.08);}
+  .rp-tabla td{padding:0;border:0;}
+  .rp-tabla td.rp-m-x{display:none;}
+  .rp-tabla td.rp-ob{grid-column:1/3;}
+  .rp-tabla td.rp-m-est{grid-row:1;grid-column:3;justify-self:end;}
+  .rp-barra .rp-seg{display:flex;width:100%;}
+  .rp-barra .rp-seg button{flex:1;padding:8px 4px;}
+  .rp-tabla td.rp-m{text-align:left !important;font-weight:800;}
+  .rp-tabla td.rp-m::before{content:attr(data-l);display:block;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:rgba(11,31,58,.6);font-weight:700;}
+  .rp-ingresos{grid-template-columns:1fr 1fr;}
+  .rp-ingresos .rp-mini:last-child{grid-column:1/-1;}
+  .rp-cg{grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
+  .rp-cg .rp-seg button{padding:8px 4px;font-size:11px;}
+  .rp-gt thead{display:none;}
+  .rp-gt,.rp-gt tbody{display:block;}
+  .rp-gt tr{display:grid;grid-template-columns:minmax(0,1fr) 110px 30px;gap:6px;padding:10px 0;border-bottom:1px solid rgba(11,31,58,.08);}
+  .rp-gt td{padding:0;border:0;}
+  .rp-gt td.c-con{grid-column:1;}
+  .rp-gt td.c-mon{grid-column:2;grid-row:1;}
+  .rp-gt td.c-x{grid-column:3;grid-row:1;}
+  .rp-gt td.c-det{grid-column:1/3;}
+  .rp-gt td.c-pago{grid-column:1/-1;}
+  .rp-gt td.c-pago .rp-seg{display:flex;}
+  .rp-gt td.c-pago .rp-seg button{flex:1;}
+  .rp-socio .m{font-size:18px;}
+}
+
 /* ═══════════════ AGENDA DE OBRAS (AG-14) ═══════════════ */
 #screen-agenda{padding:0;overflow-y:auto;background:#F4F6FA;font-family:var(--font);color:#0B1F3A;}
 .ag-barra{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 14px 4px;max-width:1240px;margin:0 auto;}
@@ -2386,6 +2581,19 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
         <div class="mod-meta">
           <span class="mod-code">TR-12</span>
           <span class="mod-badge ds-badge ds-badge--attention">NUEVO</span>
+        </div>
+      </div>
+
+      <!-- 11. Reparto HOME — solo socios (ver REPARTO_DUENO / home_reparto_acceso) -->
+      <div id="mod-card-repartohome" class="mod-card ds-card" onclick="selectModule('repartohome')" style="display:none;">
+        <div class="mod-icon mi-co"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.4 6.4"/></svg></div>
+        <div class="mod-info">
+          <div class="mod-name">Reparto HOME</div>
+          <div class="mod-desc">Utilidad por obra y socios</div>
+          <div id="mod-badge-repartohome" class="mod-dato" style="display:none;"></div>
+        </div>
+        <div class="mod-meta">
+          <span class="mod-code">RP-15</span>
         </div>
       </div>
 
@@ -4297,6 +4505,9 @@ body.in-plantrabajo #app, body.in-leadshome #app, body.in-agenda #app{
   <!-- ════════════════════════════════════════════════════════════════ -->
   <!-- 🔍 MÓDULO AUDITORÍA TÉCNICA · Diagnóstico de piso, cortesía cliente -->
   <!-- ════════════════════════════════════════════════════════════════ -->
+  <!-- ════ REPARTO HOME (RP-15) — utilidad por obra y socios ════ -->
+  <div id="screen-repartohome" class="screen"><div id="rp-raiz"></div></div>
+
   <!-- ════ LEADS HOME (LD-13) — prospectos de HOME by ROMSA ════ -->
   <div id="screen-leadshome" class="screen">
     <div class="lh-head">
@@ -7530,7 +7741,7 @@ function goScreen(n){
   // Modo fullscreen — ocultar el shell general (topbar/subnav/navbar) para
   // que cada módulo dependa únicamente de su propio header, sin duplicar
   // el botón de menú principal.
-  document.body.classList.remove("in-cotizaciones","in-costeo","in-fotoeditor","in-reportes","in-auditoria","in-dashboardgeneral","in-seguimiento","in-contactos","in-contactosdb","in-plantrabajo","in-leadshome","in-agenda");
+  document.body.classList.remove("in-cotizaciones","in-costeo","in-fotoeditor","in-reportes","in-auditoria","in-dashboardgeneral","in-seguimiento","in-contactos","in-contactosdb","in-plantrabajo","in-leadshome","in-repartohome","in-agenda");
   if(n === "cotizaciones") document.body.classList.add("in-cotizaciones");
   if(n === "costeo" || n === "costeo-editor") document.body.classList.add("in-costeo");
   if(n === "fotoeditor") document.body.classList.add("in-fotoeditor");
@@ -7541,6 +7752,7 @@ function goScreen(n){
   if(n === "contactosdb") document.body.classList.add("in-contactosdb");
   if(n === "plantrabajo") document.body.classList.add("in-plantrabajo");
   if(n === "leadshome") document.body.classList.add("in-leadshome");
+  if(n === "repartohome") document.body.classList.add("in-repartohome");
   if(n === "agenda") document.body.classList.add("in-agenda");
   // Seguimiento de Obras: oculta el topbar y el subnav global viejo —
   // su navegación interna real (Inicio/Obras/+Nueva) sigue funcionando
@@ -7582,7 +7794,7 @@ function goScreen(n){
   // Modo vista amplia para módulos de escritorio (Costeo y Cotizaciones)
   const _appEl = document.getElementById("app");
   if(_appEl){
-    if(n==="costeo" || n==="costeo-editor" || n==="cotizaciones" || n==="leadshome" || n==="agenda"){
+    if(n==="costeo" || n==="costeo-editor" || n==="cotizaciones" || n==="leadshome" || n==="repartohome" || n==="agenda"){
       _appEl.classList.add("wide-mode");
     } else {
       _appEl.classList.remove("wide-mode");
@@ -10522,6 +10734,10 @@ function selectModule(mod){
     if(!window._leadsAcceso){ showToast("🔒 Sin acceso a este módulo"); volverSelector(); return; }
     goScreen('leadshome');
     if(typeof leadsInit === "function") leadsInit();
+  } else if(mod === 'repartohome'){
+    if(!window._repartoAcceso){ showToast("🔒 Sin acceso a este módulo"); volverSelector(); return; }
+    goScreen('repartohome');
+    if(typeof repartoInit === "function") repartoInit();
   }
 }
 
@@ -23763,6 +23979,8 @@ auth.onAuthStateChanged(async user => {
     const modHomeLeads = document.getElementById("mod-home-leads");
     if(modHomeLeads) modHomeLeads.style.display = _leadsAcceso ? "" : "none";
     if(typeof _inicioLeadsIniciar === "function") _inicioLeadsIniciar();
+    // Reparto HOME — solo socios (lo decide _rpIniciarAcceso, igual que firestore.rules)
+    if(typeof _rpIniciarAcceso === "function") _rpIniciarAcceso(_esSoloFotos ? null : user);
 
     // Logo en login
     const ll = document.getElementById("login-logo-img");
@@ -23803,6 +24021,7 @@ auth.onAuthStateChanged(async user => {
     window.isAdmin = false;
     window._leadsAcceso = false;
     var _mhl = document.getElementById("mod-home-leads"); if(_mhl) _mhl.style.display = "none";
+    if(typeof _rpIniciarAcceso === "function") _rpIniciarAcceso(null);
     if(typeof _inicioLeadsIniciar === "function") _inicioLeadsIniciar();
     // ⚠️ Si es vista pública del cliente (?obra=...) NO mostrar login
     const _isPublicView = new URLSearchParams(window.location.search).get("obra");
@@ -41330,6 +41549,886 @@ window.lhEliminar = lhEliminar;
 window.lhCrearCotizacion = lhCrearCotizacion;
 window.lhAbrirCotizacion = lhAbrirCotizacion;
 window._leadsVincularCotizacion = _leadsVincularCotizacion;
+</script>
+<script>
+// ═══════════════════════════════════════════════════════════════════
+// REPARTO HOME (RP-15) — Utilidad de cada obra HOME y reparto entre socios
+// ═══════════════════════════════════════════════════════════════════
+// Se hace al terminar la obra: cobros (anticipo, finiquito, abonos: quién
+// lo recibió y cómo), gastos reales (consumibles, mano de obra, indirectos:
+// quién lo pagó), % para ROMSA (de la utilidad) y el resto entre Sergio y
+// Luis (60/40 de entrada, editable por obra). Al final dice quién le pasa
+// cuánto a quién para que cada uno quede con lo suyo.
+//
+// Acceso: solo el dueño (REPARTO_DUENO) y los correos que él agregue en
+// home_reparto_acceso/{correo}. Lo mismo vale en firestore.rules; ni los
+// administradores ni el resto del equipo lo ven.
+// Datos: home_repartos/{id}.
+const REPARTO_DUENO = "lzuniga@romsaindustrial.com";
+const RP_ROMSA_PCT_DEFAULT = 20;
+const RP_SERGIO_PCT_DEFAULT = 60;
+const RP_IVA_PCT_DEFAULT = 8;
+const RP_CATS = [
+  { k: "consumible", t: "Consumibles", add: "+ Agregar consumible", det: "Proveedor" },
+  { k: "mo", t: "Mano de obra", add: "+ Agregar mano de obra", det: "Detalle" },
+  { k: "supervision", t: "Supervisión de obra", add: "+ Agregar supervisión", det: "Detalle" },
+  { k: "indirecto", t: "Indirectos", add: "+ Agregar indirecto", det: "Detalle" }
+];
+// Supervisión de obra: para quién es. Si es para un socio, se le suma a lo que
+// le corresponde (además de su parte); si es para Gael, es un gasto normal y se
+// marca quién se lo pagó (a ese se le regresa).
+const RP_PARA = [{ k: "luis", t: "Luis" }, { k: "sergio", t: "Sergio" }, { k: "gael", t: "Gael" }];
+const RP_QUIEN = [{ k: "empresa", t: "Empresa" }, { k: "luis", t: "Luis" }, { k: "sergio", t: "Sergio" }];
+const RP_ESTADOS = [{ k: "abierto", t: "Abierto" }, { k: "cerrado", t: "Cerrado" }, { k: "pagado", t: "Pagado" }];
+const RP_MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+
+var _rpLista = [];
+var _rpUnsub = null;
+var _rpEdit = null;          // reparto abierto en el detalle (copia que se edita)
+var _rpTab = "cobros";
+var _rpMes = null;           // "AAAA-MM"
+var _rpFiltro = "todos";
+var _rpGuardarTimer = null;
+var _rpGuardando = false;
+var _rpPicker = null;        // estado del modal "Nuevo reparto"
+
+function _rpRef(){ return (typeof db !== "undefined" && db) ? db.collection("home_repartos") : null; }
+function _rpAccesoRef(){ return (typeof db !== "undefined" && db) ? db.collection("home_reparto_acceso") : null; }
+function _rpEsc(s){ return escapeHtml(s == null ? "" : String(s)); }
+function _rpR(n){ return Math.round(((Number(n) || 0) + Number.EPSILON) * 100) / 100; }
+function _rpNum(v){ var n = parseFloat(String(v == null ? "" : v).replace(/[^0-9.\-]/g, "")); return isNaN(n) ? 0 : n; }
+function _rpMoney(n, dec){
+  n = _rpR(n);
+  var conDec = dec === true || (dec !== false && Math.abs(n % 1) > 0.004);
+  var s = Math.abs(n).toLocaleString("es-MX", { minimumFractionDigits: conDec ? 2 : 0, maximumFractionDigits: conDec ? 2 : 0 });
+  return (n < -0.004 ? "-$" : "$") + s;
+}
+function _rpInNum(n){ n = _rpR(n); return n ? n.toLocaleString("en-US", { maximumFractionDigits: 2 }) : ""; }
+function _rpPct(n){ return (Math.round((Number(n) || 0) * 10) / 10).toString().replace(/\.0$/, "") + "%"; }
+function _rpHoy(){ var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function _rpMesDe(r){ return String((r && (r.fechaTermino || "")) || "").slice(0, 7) || _rpHoy().slice(0, 7); }
+function _rpMesNombre(m){ var p = String(m || "").split("-"); return (RP_MESES[(+p[1] || 1) - 1] || "") + " " + (p[0] || ""); }
+function _rpFechaCorta(f){
+  if(!f) return "";
+  var p = String(f).split("-");
+  if(p.length < 3) return f;
+  return (+p[2]) + " " + ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][(+p[1] || 1) - 1] + " " + p[0];
+}
+function _rpId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function _rpNombreQuien(k){ var q = RP_QUIEN.find(function(x){ return x.k === k; }); return q ? q.t : ""; }
+function _rpEditable(){ return !!_rpEdit && (_rpEdit.estado || "abierto") === "abierto"; }
+
+// ── Cálculo ─────────────────────────────────────────────────────────
+function _rpCalc(r){
+  r = r || {};
+  var ivaPct = r.conIva ? (Number(r.ivaPct) || RP_IVA_PCT_DEFAULT) : 0;
+  var cobros = (r.cobros || []).filter(function(c){ return _rpNum(c.monto) > 0; });
+  var recibidos = cobros.filter(function(c){ return !!c.recibio; });
+  var cobrado = _rpR(recibidos.reduce(function(s, c){ return s + _rpNum(c.monto); }, 0));
+  var sinQuien = _rpR(cobros.filter(function(c){ return !c.recibio; }).reduce(function(s, c){ return s + _rpNum(c.monto); }, 0));
+  var venta = _rpR(_rpNum(r.venta));
+  var falta = _rpR(Math.max(0, venta - cobrado));
+  var iva = ivaPct ? _rpR(cobrado - cobrado / (1 + ivaPct / 100)) : 0;
+  var ingreso = _rpR(cobrado - iva);
+  var porCat = {}, estPorCat = {};
+  RP_CATS.forEach(function(c){ porCat[c.k] = 0; estPorCat[c.k] = 0; });
+  var pago = { empresa: 0, luis: 0, sergio: 0 };
+  var pagoDet = { empresa: [], luis: [], sergio: [] };
+  var sup = { luis: 0, sergio: 0, gael: 0, sinPara: 0 };
+  (r.gastos || []).forEach(function(g){
+    var m = _rpNum(g.monto);
+    var k = porCat[g.cat] !== undefined ? g.cat : "indirecto";
+    porCat[k] += m;
+    estPorCat[k] += _rpNum(g.estimado);
+    if(k === "supervision"){
+      if(g.para === "luis" || g.para === "sergio"){ sup[g.para] += m; return; }
+      if(g.para === "gael") sup.gael += m; else sup.sinPara += m;
+    }
+    var p = pago[g.pago] !== undefined ? g.pago : "empresa";
+    pago[p] += m;
+    if(m && p !== "empresa") pagoDet[p].push(g.concepto || "gasto");
+  });
+  Object.keys(porCat).forEach(function(k){ porCat[k] = _rpR(porCat[k]); estPorCat[k] = _rpR(estPorCat[k]); });
+  Object.keys(pago).forEach(function(k){ pago[k] = _rpR(pago[k]); });
+  Object.keys(sup).forEach(function(k){ sup[k] = _rpR(sup[k]); });
+  var gastos = _rpR(RP_CATS.reduce(function(s, c){ return s + porCat[c.k]; }, 0));
+  var estimado = _rpR(RP_CATS.reduce(function(s, c){ return s + estPorCat[c.k]; }, 0));
+  var utilidad = _rpR(ingreso - gastos);
+  var romsaPct = Number(r.romsaPct); if(isNaN(romsaPct)) romsaPct = RP_ROMSA_PCT_DEFAULT;
+  var sergioPct = Number(r.sergioPct); if(isNaN(sergioPct)) sergioPct = RP_SERGIO_PCT_DEFAULT;
+  var romsa = _rpR(utilidad * romsaPct / 100);
+  var repartir = _rpR(utilidad - romsa);
+  var sergio = _rpR(repartir * sergioPct / 100);
+  var luis = _rpR(repartir - sergio);
+  var recibio = { empresa: 0, luis: 0, sergio: 0 };
+  recibidos.forEach(function(c){ if(recibio[c.recibio] !== undefined) recibio[c.recibio] += _rpNum(c.monto); });
+  Object.keys(recibio).forEach(function(k){ recibio[k] = _rpR(recibio[k]); });
+  // Le corresponde = su parte + lo que pagó de su bolsa + su supervisión
+  // (+ el IVA para la empresa, que lo paga al SAT)
+  var leToca = {
+    empresa: _rpR(romsa + iva + pago.empresa),
+    luis: _rpR(luis + pago.luis + sup.luis),
+    sergio: _rpR(sergio + pago.sergio + sup.sergio)
+  };
+  var saldo = {};
+  Object.keys(leToca).forEach(function(k){ saldo[k] = _rpR(recibio[k] - leToca[k]); });
+  // Movimientos: quien tiene de más le pasa a quien le falta
+  var deudores = Object.keys(saldo).filter(function(k){ return saldo[k] > 0.004; }).map(function(k){ return { k: k, m: saldo[k] }; });
+  var acreedores = Object.keys(saldo).filter(function(k){ return saldo[k] < -0.004; }).map(function(k){ return { k: k, m: -saldo[k] }; });
+  deudores.sort(function(a, b){ return b.m - a.m; });
+  acreedores.sort(function(a, b){ return b.m - a.m; });
+  var movs = [];
+  var i = 0, j = 0;
+  while(i < deudores.length && j < acreedores.length){
+    var m = _rpR(Math.min(deudores[i].m, acreedores[j].m));
+    if(m > 0.004) movs.push({ de: deudores[i].k, a: acreedores[j].k, m: m });
+    deudores[i].m = _rpR(deudores[i].m - m); acreedores[j].m = _rpR(acreedores[j].m - m);
+    if(deudores[i].m <= 0.004) i++;
+    if(acreedores[j].m <= 0.004) j++;
+  }
+  var ventaSinIva = ivaPct ? _rpR(venta / (1 + ivaPct / 100)) : venta;
+  return {
+    ivaPct: ivaPct, venta: venta, ventaSinIva: ventaSinIva, cobrado: cobrado, sinQuien: sinQuien, falta: falta,
+    iva: iva, ingreso: ingreso, porCat: porCat, estPorCat: estPorCat, gastos: gastos, estimado: estimado,
+    utilidad: utilidad, margen: ingreso > 0 ? utilidad / ingreso * 100 : 0,
+    margenEst: (ventaSinIva > 0 && estimado > 0) ? (ventaSinIva - estimado) / ventaSinIva * 100 : null,
+    romsaPct: romsaPct, sergioPct: sergioPct, romsa: romsa, repartir: repartir, sergio: sergio, luis: luis,
+    pago: pago, pagoDet: pagoDet, sup: sup, recibio: recibio, leToca: leToca, saldo: saldo, movs: movs
+  };
+}
+
+// ── Acceso ──────────────────────────────────────────────────────────
+function _rpEsDueno(){
+  var e = (typeof currentUser !== "undefined" && currentUser && currentUser.email || "").toLowerCase().trim();
+  return e === REPARTO_DUENO;
+}
+async function _rpIniciarAcceso(user){
+  window._repartoAcceso = false;
+  _rpPintarAcceso();
+  if(!user || window._esSoloFotos){ _rpDetener(); return; }
+  var email = (user.email || "").toLowerCase().trim();
+  var ok = email === REPARTO_DUENO;
+  if(!ok && email && _rpAccesoRef()){
+    try { var d = await _rpAccesoRef().doc(email).get(); ok = d.exists; }
+    catch(e){ ok = false; }
+  }
+  // La sesión pudo cambiar mientras se consultaba
+  if(!currentUser || (currentUser.email || "").toLowerCase().trim() !== email) return;
+  window._repartoAcceso = ok;
+  _rpPintarAcceso();
+  if(ok) _rpSuscribir(); else _rpDetener();
+}
+function _rpPintarAcceso(){
+  var card = document.getElementById("mod-card-repartohome");
+  if(card) card.style.display = window._repartoAcceso ? "" : "none";
+}
+function _rpDetener(){
+  if(_rpUnsub){ try { _rpUnsub(); } catch(e){} _rpUnsub = null; }
+  _rpLista = []; _rpEdit = null;
+  if(_rpGuardarTimer){ clearTimeout(_rpGuardarTimer); _rpGuardarTimer = null; }
+}
+function _rpSuscribir(){
+  if(_rpUnsub || !_rpRef()) return;
+  _rpUnsub = _rpRef().onSnapshot(function(snap){
+    _rpLista = snap.docs.map(function(d){ var o = d.data(); o.id = d.id; return o; });
+    if(_rpEdit && !_rpGuardarTimer && !_rpGuardando){
+      var remoto = _rpLista.find(function(x){ return x.id === _rpEdit.id; });
+      if(!remoto){ _rpEdit = null; }
+      else if((remoto.actualizadoEn || 0) > (_rpEdit.actualizadoEn || 0)){ _rpEdit = JSON.parse(JSON.stringify(remoto)); }
+    }
+    if(document.getElementById("screen-repartohome")?.classList.contains("active")) rpRender();
+    _rpBadgeMenu();
+  }, function(err){
+    console.warn("[Reparto] No se pudo leer:", err);
+    _rpUnsub = null;
+  });
+}
+function _rpBadgeMenu(){
+  var b = document.getElementById("mod-badge-repartohome");
+  var card = document.getElementById("mod-card-repartohome");
+  if(!b || !card) return;
+  var abiertos = _rpLista.filter(function(r){ return (r.estado || "abierto") === "abierto"; }).length;
+  b.textContent = abiertos ? abiertos + (abiertos === 1 ? " reparto abierto" : " repartos abiertos") : "";
+  b.style.display = abiertos ? "" : "none";
+  card.classList.toggle("con-dato", !!abiertos);
+}
+
+function repartoInit(){
+  if(!_rpMes) _rpMes = _rpHoy().slice(0, 7);
+  _rpSuscribir();
+  rpRender();
+}
+
+// ── Render principal ────────────────────────────────────────────────
+function rpRender(){
+  var raiz = document.getElementById("rp-raiz");
+  if(!raiz) return;
+  if(!window._repartoAcceso){ raiz.innerHTML = '<div class="rp-vacio"><b>Sin acceso</b>Este módulo es solo para los socios.</div>'; return; }
+  if(_rpEdit){ _rpRenderDetalle(raiz); return; }
+  _rpRenderLista(raiz);
+}
+
+function _rpTituloDe(r){ return r.titulo || r.cliente || "Obra sin nombre"; }
+function _rpSubDe(r){
+  var p = [];
+  if(r.folio) p.push(r.folio);
+  if(r.m2) p.push(_rpR(r.m2) + " m²");
+  if(r.fechaTermino) p.push("terminada " + _rpFechaCorta(r.fechaTermino));
+  return p.join(" · ");
+}
+
+function _rpRenderLista(raiz){
+  if(!_rpMes) _rpMes = _rpHoy().slice(0, 7);
+  var delMes = _rpLista.filter(function(r){ return _rpMesDe(r) === _rpMes; });
+  var lista = delMes.filter(function(r){ return _rpFiltro === "todos" || (r.estado || "abierto") === _rpFiltro; });
+  lista.sort(function(a, b){ return String(b.fechaTermino || "").localeCompare(String(a.fechaTermino || "")) || (b.creadoEn || 0) - (a.creadoEn || 0); });
+  var T = { cobrado: 0, gastos: 0, utilidad: 0, romsa: 0, sergio: 0, luis: 0, ingreso: 0, pagoS: 0, pagoL: 0, supL: 0, supS: 0, supG: 0 };
+  var calcs = {};
+  delMes.forEach(function(r){
+    var c = _rpCalc(r); calcs[r.id] = c;
+    T.cobrado += c.cobrado; T.gastos += c.gastos; T.utilidad += c.utilidad; T.romsa += c.romsa;
+    T.sergio += c.sergio; T.luis += c.luis; T.ingreso += c.ingreso; T.pagoS += c.pago.sergio; T.pagoL += c.pago.luis;
+    T.supL += c.sup.luis; T.supS += c.sup.sergio; T.supG += c.sup.gael;
+  });
+  var Tl = { cobrado: 0, gastos: 0, utilidad: 0, romsa: 0, sergio: 0, luis: 0 };
+  lista.forEach(function(r){ var c = calcs[r.id]; Object.keys(Tl).forEach(function(k){ Tl[k] += c[k]; }); });
+  var margenMes = T.ingreso > 0 ? T.utilidad / T.ingreso * 100 : 0;
+  var romsaProm = T.utilidad > 0 ? T.romsa / T.utilidad * 100 : 0;
+  var cuentaFiltro = function(k){ return k === "todos" ? delMes.length : delMes.filter(function(r){ return (r.estado || "abierto") === k; }).length; };
+
+  var h = '<div class="rp-head">'
+    + '<div><div class="mod-header-top"><button class="mod-header-back" onclick="volverSelector()">← Menú</button></div>'
+    + '<div class="rp-head-eyebrow">HOME by ROMSA · Socios · RP-15</div>'
+    + '<div class="rp-head-tit">Reparto HOME</div>'
+    + '<div class="rp-head-desc">Utilidad de cada obra terminada y cuánto le toca a ROMSA, Sergio y Luis.</div></div>'
+    + '<div class="rp-head-acc">'
+    + (_rpEsDueno() ? '<button type="button" class="rp-btn rp-btn-osc" onclick="rpAbrirAcceso()">Acceso</button>' : '')
+    + '<button type="button" class="rp-btn rp-btn-pri" id="rp-nuevo" onclick="rpAbrirNuevo()">+ Nuevo reparto</button>'
+    + '</div></div>';
+  h += '<div class="rp-wrap">';
+  h += '<div class="rp-barra"><span class="rp-mes"><button type="button" aria-label="Mes anterior" onclick="rpMoverMes(-1)">‹</button><span id="rp-mes-tit">' + _rpEsc(_rpMesNombre(_rpMes)) + '</span><button type="button" aria-label="Mes siguiente" onclick="rpMoverMes(1)">›</button></span>'
+    + '<span class="rp-seg">' + [["todos", "Todos"], ["abierto", "Abiertos"], ["cerrado", "Cerrados"], ["pagado", "Pagados"]].map(function(f){
+        return '<button type="button" class="' + (_rpFiltro === f[0] ? "on" : "") + '" onclick="rpSetFiltro(\'' + f[0] + '\')">' + f[1] + ' (' + cuentaFiltro(f[0]) + ')</button>';
+      }).join("") + '</span></div>';
+  h += '<div class="rp-kpis" id="rp-kpis">'
+    + '<div class="rp-kpi"><div class="l">Utilidad del mes</div><div class="v">' + _rpMoney(T.utilidad, false) + '</div><div class="n">' + delMes.length + (delMes.length === 1 ? " obra" : " obras") + (T.ingreso > 0 ? ' · margen ' + _rpPct(margenMes) : '') + '</div></div>'
+    + '<div class="rp-kpi rp-c-romsa"><div class="l">ROMSA</div><div class="v">' + _rpMoney(T.romsa, false) + '</div><div class="n">' + (T.utilidad > 0 ? _rpPct(romsaProm) + ' promedio' : '&nbsp;') + '</div></div>'
+    + '<div class="rp-kpi rp-c-sergio"><div class="l">Sergio</div><div class="v">' + _rpMoney(T.sergio, false) + '</div><div class="n">' + _rpNotaSocioMes(T.supS, T.pagoS) + '</div></div>'
+    + '<div class="rp-kpi rp-c-luis"><div class="l">Luis</div><div class="v">' + _rpMoney(T.luis, false) + '</div><div class="n">' + _rpNotaSocioMes(T.supL, T.pagoL) + '</div></div>'
+    + '</div>';
+  if(T.supL || T.supS || T.supG){
+    h += '<div class="rp-sup-mes" id="rp-sup-mes"><b>Supervisión de obra del mes</b>'
+      + [["Luis", T.supL], ["Sergio", T.supS], ["Gael", T.supG]].filter(function(x){ return x[1]; }).map(function(x){ return '<span>' + x[0] + ' ' + _rpMoney(x[1], false) + '</span>'; }).join("")
+      + '</div>';
+  }
+  if(!lista.length){
+    h += '<div class="rp-card rp-tabla-wrap"><div class="rp-vacio"><b>' + (delMes.length ? 'Sin repartos con ese filtro' : 'Sin repartos en ' + _rpEsc(_rpMesNombre(_rpMes))) + '</b>Al terminar una obra, toca "+ Nuevo reparto" y elige su cotización.</div></div>';
+  } else {
+    h += '<div class="rp-card rp-tabla-wrap"><table class="rp-tabla"><thead><tr><th>Obra</th><th class="rp-num">Cobrado</th><th class="rp-num">Gastos</th><th class="rp-num">Utilidad</th><th class="rp-num">ROMSA</th><th class="rp-num">Sergio</th><th class="rp-num">Luis</th><th>Estado</th></tr></thead><tbody>';
+    lista.forEach(function(r){
+      var c = calcs[r.id];
+      var est = r.estado || "abierto";
+      h += '<tr data-rp-id="' + _rpEsc(r.id) + '" onclick="rpAbrir(\'' + _rpEsc(r.id) + '\')">'
+        + '<td class="rp-ob">' + _rpEsc(_rpTituloDe(r)) + '<small>' + _rpEsc(_rpSubDe(r)) + '</small></td>'
+        + '<td class="rp-num rp-m-x">' + _rpMoney(c.cobrado, false) + (c.falta > 0.5 ? '<div class="rp-falta">faltan ' + _rpMoney(c.falta, false) + '</div>' : '') + '</td>'
+        + '<td class="rp-num rp-m-x">' + _rpMoney(c.gastos, false) + '</td>'
+        + '<td class="rp-num rp-m' + (c.utilidad < 0 ? ' rp-rojo' : '') + '" data-l="Utilidad">' + _rpMoney(c.utilidad, false) + '</td>'
+        + '<td class="rp-num rp-m-x">' + _rpPct(c.romsaPct) + ' · ' + _rpMoney(c.romsa, false) + '</td>'
+        + '<td class="rp-num rp-m" data-l="Sergio">' + _rpMoney(c.sergio, false) + '</td>'
+        + '<td class="rp-num rp-m" data-l="Luis">' + _rpMoney(c.luis, false) + '</td>'
+        + '<td class="rp-m-est"><span class="rp-chip rp-e-' + est + '">' + _rpEsc(_rpNombreEstado(est)) + '</span></td>'
+        + '</tr>';
+    });
+    h += '</tbody><tfoot><tr><td>Total ' + _rpEsc(_rpMesNombre(_rpMes).split(" ")[0].toLowerCase()) + '</td><td class="rp-num">' + _rpMoney(Tl.cobrado, false) + '</td><td class="rp-num">' + _rpMoney(Tl.gastos, false) + '</td><td class="rp-num">' + _rpMoney(Tl.utilidad, false) + '</td><td class="rp-num">' + _rpMoney(Tl.romsa, false) + '</td><td class="rp-num">' + _rpMoney(Tl.sergio, false) + '</td><td class="rp-num">' + _rpMoney(Tl.luis, false) + '</td><td></td></tr></tfoot></table></div>';
+  }
+  h += '</div>';
+  raiz.innerHTML = h;
+}
+function _rpNotaSocioMes(sup, pago){
+  var p = [];
+  if(sup) p.push('+ ' + _rpMoney(sup, false) + ' supervisión');
+  if(pago) p.push('+ ' + _rpMoney(pago, false) + ' de su bolsa');
+  return p.length ? p.join(" · ") : 'su parte de la utilidad';
+}
+function _rpNombreEstado(k){ var e = RP_ESTADOS.find(function(x){ return x.k === k; }); return e ? e.t : "Abierto"; }
+function rpMoverMes(n){
+  var p = (_rpMes || _rpHoy().slice(0, 7)).split("-");
+  var d = new Date(+p[0], (+p[1] - 1) + n, 1);
+  _rpMes = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+  rpRender();
+}
+function rpSetFiltro(f){ _rpFiltro = f; rpRender(); }
+
+// ── Detalle ─────────────────────────────────────────────────────────
+function rpAbrir(id){
+  var r = _rpLista.find(function(x){ return x.id === id; });
+  if(!r) return;
+  _rpEdit = JSON.parse(JSON.stringify(r));
+  _rpTab = "cobros";
+  rpRender();
+  var s = document.getElementById("screen-repartohome"); if(s) s.scrollTop = 0;
+}
+function rpVolverLista(){
+  if(_rpGuardarTimer){ clearTimeout(_rpGuardarTimer); _rpGuardarTimer = null; _rpGuardar(); }
+  if(_rpEdit) _rpMes = _rpMesDe(_rpEdit);
+  _rpEdit = null;
+  rpRender();
+}
+
+function _rpSegHtml(opciones, actual, onclickFn, full){
+  var dis = _rpEditable() ? "" : " disabled";
+  return '<span class="rp-seg' + (full ? ' rp-seg-full' : '') + '">' + opciones.map(function(o){
+    return '<button type="button"' + dis + ' class="' + (o.k === actual ? "on" : "") + '" onclick="' + onclickFn.replace("$K", o.k) + '">' + _rpEsc(o.t) + '</button>';
+  }).join("") + '</span>';
+}
+
+function _rpRenderDetalle(raiz){
+  var r = _rpEdit;
+  var ed = _rpEditable();
+  var dis = ed ? "" : " disabled";
+  var est = r.estado || "abierto";
+  var c = _rpCalc(r);
+  var nCobros = (r.cobros || []).length, nGastos = (r.gastos || []).length;
+  var h = '<div class="rp-head">'
+    + '<div><div class="mod-header-top"><button class="mod-header-back" onclick="rpVolverLista()">← Reparto HOME</button></div>'
+    + '<div class="rp-head-eyebrow">HOME by ROMSA · Reparto de utilidad</div>'
+    + '<div class="rp-head-tit">' + _rpEsc(_rpTituloDe(r)) + '</div>'
+    + '<div class="rp-head-desc">Se hace al terminar la obra: lo que se cobró, lo que se gastó y cuánto le toca a cada socio.</div></div>'
+    + '</div>';
+  h += '<div class="rp-wrap"><div class="rp-det"><div>';
+  // Obra
+  h += '<div class="rp-card rp-pad"><div class="rp-obra">'
+    + '<div><div class="tit">' + _rpEsc(r.folio ? "Obra " + r.folio : "Obra sin cotización") + '</div><div class="sub">' + _rpEsc([r.cliente && r.cliente !== r.titulo ? r.cliente : "", r.m2 ? _rpR(r.m2) + " m²" : ""].filter(Boolean).join(" · ") || "Captura manual") + '</div></div>'
+    + (r.cotizacionId ? '<span class="rp-chip rp-chip-azul">' + (r.costeoId ? 'Vinculada a cotización y costeo' : 'Vinculada a cotización') + '</span>' : '<span class="rp-chip rp-chip-gris">Sin cotización</span>')
+    + '<span class="rp-sp"></span>'
+    + '<div class="rp-campo" style="min-width:150px"><label for="rp-fecha">Terminada el</label><input id="rp-fecha" class="rp-in" type="date" value="' + _rpEsc(r.fechaTermino || "") + '"' + dis + ' onchange="rpCampo(\'fechaTermino\', this.value)"></div>'
+    + '</div>';
+  if(!r.cotizacionId){
+    h += '<div class="rp-campo" style="margin-top:12px"><label for="rp-titulo">Obra / cliente</label><input id="rp-titulo" class="rp-in" value="' + _rpEsc(r.titulo || "") + '" placeholder="Ej. Piso estampado · Fam. Pérez"' + dis + ' oninput="rpCampo(\'titulo\', this.value, true)"></div>';
+  }
+  h += '<div class="rp-ingresos">'
+    + '<div class="rp-mini"><span class="rp-lbl">Precio de venta</span><input id="rp-venta" class="rp-in rp-num" inputmode="decimal" value="' + _rpInNum(r.venta) + '"' + dis + ' oninput="rpCampoNum(\'venta\', this.value)" onblur="this.value=_rpInNum(_rpEdit&&_rpEdit.venta)"><div class="n">' + (r.conIva ? 'con IVA · ' + _rpMoney(c.ventaSinIva) + ' sin IVA' : 'sin IVA') + (r.cotizacionId ? ' · de la cotización' : '') + '</div></div>'
+    + '<div class="rp-mini"><span class="rp-lbl">Cobrado</span><div class="v" id="rp-k-cobrado">' + _rpMoney(c.cobrado) + '</div><div class="n" id="rp-k-cobrado-n">' + _rpNotaCobrado(c) + '</div></div>'
+    + '<div class="rp-mini"><span class="rp-lbl">Costo estimado</span><div class="v">' + (c.estimado ? _rpMoney(c.estimado) : '—') + '</div><div class="n" id="rp-k-est-n">' + _rpNotaEstimado(c, r) + '</div></div>'
+    + '</div>';
+  h += '<div class="rp-tabs" role="tablist">'
+    + '<button type="button" role="tab" class="' + (_rpTab === "cobros" ? "on" : "") + '" onclick="rpSetTab(\'cobros\')">Cobros <b>' + nCobros + '</b></button>'
+    + '<button type="button" role="tab" class="' + (_rpTab === "gastos" ? "on" : "") + '" onclick="rpSetTab(\'gastos\')">Gastos <b>' + nGastos + '</b></button>'
+    + '</div></div>';
+
+  if(_rpTab === "cobros"){
+    h += '<div class="rp-card rp-pad rp-sec"><div class="rp-sec-h"><h3>Cobros</h3><span class="est">venta ' + _rpMoney(c.venta) + '</span><span class="tot" id="rp-cobros-tot">' + _rpMoney(c.cobrado) + ' cobrado</span></div>';
+    (r.cobros || []).forEach(function(co, i){
+      var listo = _rpNum(co.monto) > 0 && co.recibio;
+      h += '<div class="rp-cobro" data-rp-cobro="' + i + '"><div class="rp-cobro-h">'
+        + '<input class="rp-in" aria-label="Nombre del cobro" value="' + _rpEsc(co.tipo || "") + '"' + dis + ' oninput="rpCobro(' + i + ', \'tipo\', this.value, true)">'
+        + '<span class="rp-chip ' + (listo ? 'rp-e-pagado' : 'rp-e-abierto') + '" id="rp-cobro-chip-' + i + '">' + (listo ? 'Recibido' : 'Falta quién lo recibió') + '</span>'
+        + (ed && i > 1 ? '<button type="button" class="rp-x" title="Quitar este cobro" onclick="rpQuitarCobro(' + i + ')">×</button>' : '')
+        + '</div><div class="rp-cg">'
+        + '<div class="rp-campo"><label>Fecha</label><input class="rp-in" type="date" value="' + _rpEsc(co.fecha || "") + '"' + dis + ' onchange="rpCobro(' + i + ', \'fecha\', this.value)"></div>'
+        + '<div class="rp-campo"><label>Monto</label><input class="rp-in rp-num" inputmode="decimal" value="' + _rpInNum(co.monto) + '"' + dis + ' oninput="rpCobro(' + i + ', \'monto\', this.value, true)" onblur="this.value=_rpInNum(_rpNum(this.value))"></div>'
+        + '<div class="rp-campo"><label>Lo recibió</label>' + _rpSegHtml(RP_QUIEN, co.recibio, "rpCobro(" + i + ", 'recibio', '$K')", true) + '</div>'
+        + '<div class="rp-campo"><label>Forma de pago</label>' + _rpSegHtml([{ k: "efectivo", t: "Efectivo" }, { k: "transferencia", t: "Transferencia" }], co.forma, "rpCobro(" + i + ", 'forma', '$K')", true) + '</div>'
+        + '</div></div>';
+    });
+    if(ed) h += '<button type="button" class="rp-add" onclick="rpAgregarCobro()">+ Agregar abono (si pagó en más partes)</button>';
+    h += '<label class="rp-iva"><input type="checkbox"' + (r.conIva ? " checked" : "") + dis + ' onchange="rpCampo(\'conIva\', this.checked)"><span>Los cobros incluyen IVA ' + (Number(r.ivaPct) || RP_IVA_PCT_DEFAULT) + '% (con factura)<small>El IVA se aparta para pagarlo al SAT y no entra en la utilidad. Quítalo si la obra se cobró sin factura.</small></span></label>';
+    h += '</div>';
+  } else {
+    RP_CATS.forEach(function(cat){
+      var filas = [];
+      (r.gastos || []).forEach(function(g, i){ if(g.cat === cat.k) filas.push({ g: g, i: i }); });
+      h += '<div class="rp-card rp-pad rp-sec"><div class="rp-sec-h"><h3>' + cat.t + '</h3>'
+        + (c.estPorCat[cat.k] ? '<span class="est">estimado ' + _rpMoney(c.estPorCat[cat.k]) + '</span>' : '')
+        + '<span class="tot" id="rp-cat-' + cat.k + '">' + _rpMoney(c.porCat[cat.k]) + '</span></div>';
+      if(filas.length){
+        var esSup = cat.k === "supervision";
+        h += '<table class="rp-gt"><thead><tr><th style="width:34%">Concepto</th><th>' + cat.det + '</th><th class="rp-num" style="width:120px">Monto</th><th style="width:' + (esSup ? 230 : 200) + 'px">' + (esSup ? 'Para quién' : 'Lo pagó') + '</th><th style="width:30px"></th></tr></thead><tbody>';
+        filas.forEach(function(f){
+          var g = f.g, i = f.i;
+          h += '<tr>'
+            + '<td class="c-con"><input class="rp-in" placeholder="Concepto" value="' + _rpEsc(g.concepto || "") + '"' + dis + ' oninput="rpGasto(' + i + ', \'concepto\', this.value, true)"></td>'
+            + '<td class="c-det"><input class="rp-in" placeholder="' + cat.det + '" value="' + _rpEsc(g.detalle || "") + '"' + dis + ' oninput="rpGasto(' + i + ', \'detalle\', this.value, true)"></td>'
+            + '<td class="c-mon"><input class="rp-in rp-num" inputmode="decimal" placeholder="0" value="' + _rpInNum(g.monto) + '"' + dis + ' oninput="rpGasto(' + i + ', \'monto\', this.value, true)" onblur="this.value=_rpInNum(_rpNum(this.value))">'
+            + (g.estimado ? '<div class="rp-est-linea">est. ' + _rpMoney(g.estimado) + '</div>' : '') + '</td>'
+            + '<td class="c-pago">' + (esSup
+                ? _rpSegHtml(RP_PARA, g.para || "", "rpGasto(" + i + ", 'para', '$K')")
+                  + (g.para === "gael" ? '<div class="rp-sub-pago"><span class="rp-lbl">Se lo pagó</span>' + _rpSegHtml(RP_QUIEN, g.pago || "empresa", "rpGasto(" + i + ", 'pago', '$K')") + '</div>' : '')
+                  + (!g.para ? '<div class="rp-falta">Elige para quién es</div>' : '')
+                : _rpSegHtml(RP_QUIEN, g.pago || "empresa", "rpGasto(" + i + ", 'pago', '$K')")) + '</td>'
+            + '<td class="c-x">' + (ed ? '<button type="button" class="rp-x" title="Quitar" onclick="rpQuitarGasto(' + i + ')">×</button>' : '') + '</td>'
+            + '</tr>';
+        });
+        h += '</tbody></table>';
+      } else {
+        h += '<div class="rp-nota" style="margin-top:0">Sin ' + cat.t.toLowerCase() + ' capturados.</div>';
+      }
+      if(ed) h += '<button type="button" class="rp-add" onclick="rpAgregarGasto(\'' + cat.k + '\')">' + cat.add + '</button>';
+      h += '</div>';
+    });
+  }
+  h += '</div>';
+  // Resumen
+  h += '<div class="rp-card rp-res" id="rp-res">' + _rpHtmlResumen(r, c) + '</div>';
+  h += '</div></div>';
+  raiz.innerHTML = h;
+}
+
+function _rpNotaCobrado(c){
+  var p = [];
+  if(c.falta > 0.5) p.push('faltan ' + _rpMoney(c.falta));
+  if(c.sinQuien > 0) p.push(_rpMoney(c.sinQuien) + ' sin "lo recibió"');
+  return p.length ? '<span class="rp-falta" style="margin:0">' + p.join(" · ") + '</span>' : (c.cobrado ? 'completo' : 'captura los cobros');
+}
+function _rpNotaEstimado(c, r){
+  if(!c.estimado) return r.costeoId ? 'el costeo no trae costos' : 'sin costeo vinculado';
+  var d = _rpR(c.gastos - c.estimado);
+  return 'del costeo · real ' + _rpMoney(c.gastos) + (Math.abs(d) > 0.5 ? ' (' + (d > 0 ? '+' : '') + _rpMoney(d) + ')' : '');
+}
+
+function _rpHtmlResumen(r, c){
+  var ed = _rpEditable();
+  var dis = ed ? "" : " disabled";
+  var est = r.estado || "abierto";
+  var h = '<h2>Reparto</h2>'
+    + '<div class="rp-fila"><span>Cobrado</span><span>' + _rpMoney(c.cobrado) + '</span></div>'
+    + (c.iva ? '<div class="rp-fila menos"><span>IVA ' + c.ivaPct + '% (para el SAT)</span><span>- ' + _rpMoney(c.iva) + '</span></div>' : '')
+    + RP_CATS.map(function(cat){ return '<div class="rp-fila menos"><span>' + cat.t + '</span><span>- ' + _rpMoney(c.porCat[cat.k]) + '</span></div>'; }).join("")
+    + '<div class="rp-fila total"><span>Utilidad</span><span class="' + (c.utilidad < 0 ? 'rp-rojo' : '') + '" id="rp-utilidad">' + _rpMoney(c.utilidad) + '</span></div>'
+    + '<div class="rp-margen">Margen ' + _rpPct(c.margen) + (c.margenEst !== null ? ' · costeo estimaba ' + _rpPct(c.margenEst) : '') + '</div>';
+  if(c.utilidad < 0) h += '<div class="rp-aviso">La obra salió con pérdida: se reparte igual, en la misma proporción.</div>';
+  h += '<div class="rp-caja"><span class="rp-lbl">Para ROMSA (empresa)</span><div class="rp-pcts">'
+    + [10, 15, 20, 25].map(function(p){ return '<button type="button"' + dis + ' class="' + (c.romsaPct === p ? "on" : "") + '" onclick="rpSetRomsa(' + p + ')">' + p + '%</button>'; }).join("")
+    + '<input class="rp-in" id="rp-romsa-pct" inputmode="decimal" aria-label="Porcentaje para ROMSA" value="' + c.romsaPct + '"' + dis + ' onchange="rpSetRomsa(this.value)"></div></div>';
+  h += '<div class="rp-emp"><div><b>ROMSA</b><small>' + _rpPct(c.romsaPct) + ' de la utilidad</small></div><div class="m">' + _rpMoney(c.romsa) + '</div></div>';
+  h += '<div class="rp-caja"><span class="rp-lbl">Reparto entre socios</span><div class="rp-split">'
+    + '<div class="rp-campo"><label for="rp-pct-s">Sergio %</label><input id="rp-pct-s" class="rp-in" inputmode="decimal" value="' + c.sergioPct + '"' + dis + ' onchange="rpSetSergio(this.value)"></div>'
+    + '<div class="rp-campo"><label for="rp-pct-l">Luis %</label><input id="rp-pct-l" class="rp-in" inputmode="decimal" value="' + _rpR(100 - c.sergioPct) + '"' + dis + ' onchange="rpSetSergio(100 - _rpNum(this.value))"></div>'
+    + '</div></div>';
+  h += '<div class="rp-fila" style="margin-top:6px"><span>A repartir</span><span><b>' + _rpMoney(c.repartir) + '</b></span></div>';
+  h += '<div class="rp-socios">' + [["sergio", "Sergio", c.sergioPct], ["luis", "Luis", _rpR(100 - c.sergioPct)]].map(function(s){
+    var k = s[0], parte = c[k], pago = c.pago[k], sup = c.sup[k];
+    return '<div class="rp-socio ' + k + '"><div class="nom">' + s[1] + '</div><div class="pct">' + _rpPct(s[2]) + ' · ' + _rpMoney(parte, true) + '</div>'
+      + '<div class="m" id="rp-total-' + k + '">' + _rpMoney(parte + pago + sup, true) + '</div>'
+      + '<div class="det">Su parte ' + _rpMoney(parte, true)
+      + (sup ? '<br>+ supervisión ' + _rpMoney(sup) : '')
+      + (pago ? '<br>+ se le regresan ' + _rpMoney(pago) + ' (' + _rpEsc(c.pagoDet[k].slice(0, 3).join(", ").toLowerCase()) + (c.pagoDet[k].length > 3 ? '…' : '') + ')' : '') + '</div></div>';
+  }).join("") + '</div>';
+  if(c.sup.gael) h += '<div class="rp-emp"><div><b>Gael</b><small>supervisión de obra (gasto de la obra)</small></div><div class="m">' + _rpMoney(c.sup.gael) + '</div></div>';
+  if(c.sup.sinPara) h += '<div class="rp-aviso">Hay ' + _rpMoney(c.sup.sinPara) + ' de supervisión sin "para quién": elige Luis, Sergio o Gael en Gastos.</div>';
+  // Cuentas
+  h += '<div class="rp-cuentas"><h4>Cómo quedan las cuentas</h4>';
+  if(!c.cobrado){
+    h += '<div class="rp-nota" style="margin-top:0">Captura en Cobros quién recibió el anticipo y el finiquito.</div>';
+  } else {
+    h += '<div class="rp-tiene"><span class="h">Quién</span><span class="h r">Recibió</span><span class="h r">Le corresponde</span>'
+      + RP_QUIEN.map(function(q){ return '<span>' + (q.k === "empresa" ? "Empresa (cuenta)" : q.t) + '</span><span class="r">' + _rpMoney(c.recibio[q.k], true) + '</span><span class="r">' + _rpMoney(c.leToca[q.k], true) + '</span>'; }).join("")
+      + '</div>';
+    if(c.movs.length){
+      h += c.movs.map(function(m){ return '<div class="rp-mov"><span>' + _rpNombreQuien(m.de) + '</span><span aria-hidden="true">→</span><span class="sr-only" style="position:absolute;left:-9999px">le pasa a</span><span>' + _rpNombreQuien(m.a) + '</span><span class="m">' + _rpMoney(m.m, true) + '</span></div>'; }).join("");
+    } else {
+      h += '<div class="rp-mov ok">Cada quien ya tiene lo suyo.</div>';
+    }
+    h += '<div class="rp-nota">"Le corresponde" = su parte + lo que pagó de su bolsa' + ((c.sup.luis || c.sup.sergio) ? ' + su supervisión' : '') + (c.iva ? ' (a la empresa se le suma el IVA)' : '') + '. Con ' + (c.movs.length === 1 ? 'este movimiento' : 'estos movimientos') + ' cada quien queda con lo suyo.</div>';
+  }
+  if(c.sinQuien > 0) h += '<div class="rp-aviso">Hay ' + _rpMoney(c.sinQuien) + ' en cobros sin "lo recibió": no cuentan hasta que digas quién los recibió.</div>';
+  h += '</div>';
+  // Acciones
+  h += '<div class="rp-acc"><button type="button" class="rp-btn" onclick="rpDescargarPdf()">Descargar PDF</button>';
+  if(est === "abierto") h += '<button type="button" class="rp-btn rp-btn-pri" onclick="rpSetEstado(\'cerrado\')">Cerrar reparto</button>';
+  else if(est === "cerrado") h += '<button type="button" class="rp-btn rp-btn-pri" onclick="rpSetEstado(\'pagado\')">Marcar como pagado</button>';
+  h += '</div>';
+  h += '<div class="rp-acc" style="margin-top:8px">'
+    + (est !== "abierto" ? '<button type="button" class="rp-btn" onclick="rpSetEstado(\'abierto\')">Reabrir para editar</button>' : '<button type="button" class="rp-btn rp-btn-peligro" onclick="rpEliminar()">Eliminar reparto</button>')
+    + '</div>';
+  h += '<div class="rp-guardado" id="rp-guardado">' + (est === "abierto" ? '' : (est === "cerrado" ? 'Cerrado: reábrelo para editar.' : 'Pagado: reábrelo para editar.')) + '</div>';
+  return h;
+}
+
+// Pinta solo lo que cambia con números (no pierde el foco del campo que se escribe)
+function _rpRefrescarNumeros(){
+  if(!_rpEdit) return;
+  var c = _rpCalc(_rpEdit);
+  var res = document.getElementById("rp-res");
+  if(res){
+    var foco = document.activeElement && document.activeElement.id;
+    var val = foco && document.getElementById(foco) ? document.getElementById(foco).value : null;
+    res.innerHTML = _rpHtmlResumen(_rpEdit, c);
+    if(foco && document.getElementById(foco)){ var el = document.getElementById(foco); if(val !== null) el.value = val; el.focus(); }
+  }
+  var set = function(id, html){ var el = document.getElementById(id); if(el) el.innerHTML = html; };
+  set("rp-k-cobrado", _rpMoney(c.cobrado));
+  set("rp-k-cobrado-n", _rpNotaCobrado(c));
+  set("rp-k-est-n", _rpNotaEstimado(c, _rpEdit));
+  set("rp-cobros-tot", _rpMoney(c.cobrado) + " cobrado");
+  RP_CATS.forEach(function(cat){ set("rp-cat-" + cat.k, _rpMoney(c.porCat[cat.k])); });
+  (_rpEdit.cobros || []).forEach(function(co, i){
+    var chip = document.getElementById("rp-cobro-chip-" + i);
+    if(!chip) return;
+    var listo = _rpNum(co.monto) > 0 && co.recibio;
+    chip.className = "rp-chip " + (listo ? "rp-e-pagado" : "rp-e-abierto");
+    chip.textContent = listo ? "Recibido" : "Falta quién lo recibió";
+  });
+}
+
+// ── Edición ─────────────────────────────────────────────────────────
+function rpSetTab(t){ _rpTab = t; rpRender(); }
+function rpCampo(k, v, soloNumeros){
+  if(!_rpEditable()) return;
+  _rpEdit[k] = v;
+  _rpProgramarGuardado();
+  if(soloNumeros) _rpRefrescarNumeros(); else rpRender();
+}
+function rpCampoNum(k, v){
+  if(!_rpEditable()) return;
+  _rpEdit[k] = _rpNum(v);
+  _rpProgramarGuardado();
+  _rpRefrescarNumeros();
+}
+function rpCobro(i, k, v, soloNumeros){
+  if(!_rpEditable() || !_rpEdit.cobros[i]) return;
+  _rpEdit.cobros[i][k] = k === "monto" ? _rpNum(v) : v;
+  _rpProgramarGuardado();
+  if(soloNumeros) _rpRefrescarNumeros(); else rpRender();
+}
+function rpAgregarCobro(){
+  if(!_rpEditable()) return;
+  _rpEdit.cobros = _rpEdit.cobros || [];
+  var c = _rpCalc(_rpEdit);
+  var resto = _rpR(Math.max(0, c.venta - _rpR((_rpEdit.cobros || []).reduce(function(s, x){ return s + _rpNum(x.monto); }, 0))));
+  _rpEdit.cobros.push({ id: _rpId(), tipo: "Abono", fecha: _rpHoy(), monto: resto, recibio: "", forma: "" });
+  _rpProgramarGuardado(); rpRender();
+}
+function rpQuitarCobro(i){
+  if(!_rpEditable()) return;
+  _rpEdit.cobros.splice(i, 1);
+  _rpProgramarGuardado(); rpRender();
+}
+function rpGasto(i, k, v, soloNumeros){
+  if(!_rpEditable() || !_rpEdit.gastos[i]) return;
+  _rpEdit.gastos[i][k] = k === "monto" ? _rpNum(v) : v;
+  _rpProgramarGuardado();
+  if(soloNumeros) _rpRefrescarNumeros(); else rpRender();
+}
+function rpAgregarGasto(cat){
+  if(!_rpEditable()) return;
+  _rpEdit.gastos = _rpEdit.gastos || [];
+  _rpEdit.gastos.push({ id: _rpId(), cat: cat, concepto: cat === "supervision" ? "Supervisión de obra" : "", detalle: "", monto: 0, estimado: 0, pago: "empresa", para: "" });
+  _rpProgramarGuardado(); rpRender();
+  var ins = document.querySelectorAll('.rp-gt input[placeholder="Concepto"]');
+  // enfoca el concepto recién agregado de esa sección
+  var idx = _rpEdit.gastos.length - 1;
+  var campo = cat === "supervision" ? "monto" : "concepto";
+  var el = document.querySelector('.rp-gt input[oninput^="rpGasto(' + idx + ', \'' + campo + '\'"]');
+  if(el) el.focus();
+}
+function rpQuitarGasto(i){
+  if(!_rpEditable()) return;
+  _rpEdit.gastos.splice(i, 1);
+  _rpProgramarGuardado(); rpRender();
+}
+function rpSetRomsa(v){
+  if(!_rpEditable()) return;
+  var n = Math.max(0, Math.min(100, _rpNum(v)));
+  _rpEdit.romsaPct = n;
+  _rpProgramarGuardado(); _rpRefrescarNumeros();
+}
+function rpSetSergio(v){
+  if(!_rpEditable()) return;
+  var n = Math.max(0, Math.min(100, _rpNum(v)));
+  _rpEdit.sergioPct = n;
+  _rpProgramarGuardado(); _rpRefrescarNumeros();
+}
+async function rpSetEstado(est){
+  if(!_rpEdit) return;
+  var c = _rpCalc(_rpEdit);
+  if(est === "cerrado"){
+    var faltan = [];
+    if(c.sinQuien > 0) faltan.push("hay cobros sin \"lo recibió\"");
+    if(c.falta > 0.5) faltan.push("faltan " + _rpMoney(c.falta) + " por cobrar");
+    if(c.sup.sinPara > 0) faltan.push("hay supervisión sin \"para quién\"");
+    if(faltan.length && !confirm("Antes de cerrar: " + faltan.join(" y ") + ".\n\n¿Cerrar el reparto de todos modos?")) return;
+  }
+  if(est === "pagado" && !confirm("¿Ya se hicieron los movimientos de \"Cómo quedan las cuentas\"?")) return;
+  _rpEdit.estado = est;
+  if(est === "cerrado") _rpEdit.cerradoEn = Date.now();
+  if(est === "pagado") _rpEdit.pagadoEn = Date.now();
+  // Resumen guardado para consultas rápidas (no se usa para calcular)
+  _rpEdit.resumen = { cobrado: c.cobrado, gastos: c.gastos, utilidad: c.utilidad, romsa: c.romsa, sergio: c.sergio, luis: c.luis };
+  if(_rpGuardarTimer){ clearTimeout(_rpGuardarTimer); _rpGuardarTimer = null; }
+  await _rpGuardar();
+  rpRender();
+  showToast(est === "cerrado" ? "Reparto cerrado" : est === "pagado" ? "Reparto marcado como pagado" : "Reparto abierto para editar");
+}
+async function rpEliminar(){
+  if(!_rpEdit || !_rpRef()) return;
+  if(!confirm("¿Eliminar el reparto de \"" + _rpTituloDe(_rpEdit) + "\"? No se puede deshacer.")) return;
+  var id = _rpEdit.id;
+  if(_rpGuardarTimer){ clearTimeout(_rpGuardarTimer); _rpGuardarTimer = null; }
+  try {
+    await _rpRef().doc(id).delete();
+    _rpEdit = null;
+    rpRender();
+    showToast("Reparto eliminado");
+  } catch(e){ showToast("No se pudo eliminar: " + (e.message || e)); }
+}
+
+// ── Guardado ────────────────────────────────────────────────────────
+function _rpMarcaGuardado(t){ var el = document.getElementById("rp-guardado"); if(el) el.textContent = t; }
+function _rpProgramarGuardado(){
+  _rpMarcaGuardado("Guardando…");
+  if(_rpGuardarTimer) clearTimeout(_rpGuardarTimer);
+  _rpGuardarTimer = setTimeout(function(){ _rpGuardarTimer = null; _rpGuardar(); }, 700);
+}
+async function _rpGuardar(){
+  if(!_rpEdit || !_rpRef()) return;
+  var r = _rpEdit;
+  r.actualizadoEn = Date.now();
+  r.actualizadoPor = (currentUser && currentUser.email) || "";
+  _rpGuardando = true;
+  try {
+    var datos = JSON.parse(JSON.stringify(r));
+    delete datos.id;
+    await _rpRef().doc(r.id).set(datos);
+    _rpMarcaGuardado("Guardado");
+  } catch(e){
+    console.warn("[Reparto] No se pudo guardar:", e);
+    _rpMarcaGuardado("No se pudo guardar. Revisa tu conexión.");
+    showToast("No se pudo guardar el reparto");
+  } finally { _rpGuardando = false; }
+}
+
+// ── Nuevo reparto (desde una cotización HOME) ───────────────────────
+function _rpCotsHome(){
+  var lista = (typeof cotizaciones !== "undefined" && Array.isArray(cotizaciones)) ? cotizaciones : [];
+  return lista.filter(function(c){ return c && (c.modalidad === "home" || /^HOME-/i.test(c.folio || "")); });
+}
+function _rpCotGanada(c){ return c.estado === "aceptada" || c.estado === "en_obra" || c.estado === "cerrada"; }
+function _rpCotNombre(c){ return (typeof _proyectoDe === "function" ? _proyectoDe(c) : (c.proyecto || "")) || "Sin nombre"; }
+function _rpCotCliente(c){ return (c.atencion || c.empresa || "").trim(); }
+function _rpCotVenta(c){
+  var v = (c.montoGanado !== undefined && c.montoGanado !== null && _rpNum(c.montoGanado) > 0) ? _rpNum(c.montoGanado) : _rpNum(c.granTotal);
+  return _rpR(v);
+}
+function _rpCotM2(c){
+  return _rpR((c.partidas || []).reduce(function(s, p){ return s + (/m²|m2/i.test(p.unit || "") ? (parseFloat(p.qty) || 0) : 0); }, 0));
+}
+function rpAbrirNuevo(){
+  _rpPicker = { q: "", sel: null };
+  _rpPintarPicker();
+}
+function _rpPintarPicker(){
+  var velo = document.getElementById("rp-velo");
+  if(!velo){ velo = document.createElement("div"); velo.id = "rp-velo"; velo.className = "rp-velo"; velo.addEventListener("click", function(e){ if(e.target === velo) rpCerrarModal(); }); document.body.appendChild(velo); }
+  var usadas = {};
+  _rpLista.forEach(function(r){ if(r.cotizacionId) usadas[r.cotizacionId] = r.id; });
+  var q = (_rpPicker.q || "").toLowerCase().trim();
+  var cots = _rpCotsHome().filter(function(c){
+    if(!q) return _rpCotGanada(c);
+    return [c.folio, _rpCotNombre(c), _rpCotCliente(c)].join(" ").toLowerCase().indexOf(q) >= 0;
+  });
+  cots.sort(function(a, b){ return (_rpCotGanada(b) - _rpCotGanada(a)) || (b.ts || 0) - (a.ts || 0); });
+  cots = cots.slice(0, 40);
+  var html = '<div class="rp-modal" role="dialog" aria-modal="true" aria-labelledby="rp-nuevo-tit"><h2 id="rp-nuevo-tit">Nuevo reparto</h2>'
+    + '<p>Elige la cotización de la obra terminada. Se traen el precio, el anticipo y los gastos estimados del costeo para que solo corrijas los montos reales.</p>'
+    + '<input class="rp-in" id="rp-buscar" placeholder="Buscar por cliente o folio (todas las cotizaciones HOME)" value="' + _rpEsc(_rpPicker.q) + '" oninput="_rpPicker.q=this.value;_rpPintarPicker();">'
+    + '<div class="rp-lista-opc">';
+  if(!cots.length){
+    html += '<div class="rp-vacio" style="padding:22px 8px">' + (q ? 'Ninguna cotización HOME coincide.' : 'No hay cotizaciones HOME aceptadas. Busca por cliente o folio para ver todas.') + '</div>';
+  }
+  cots.forEach(function(c){
+    var usada = usadas[c.id];
+    var tieneCosteo = !!c.costeoIdOrigen;
+    var m2 = _rpCotM2(c);
+    var sub = [c.folio, m2 ? m2 + " m²" : "", _rpCotGanada(c) ? (c.fechaGanada ? "aceptada " + _rpFechaCorta(c.fechaGanada) : "aceptada") : (c.estado || "")].filter(Boolean).join(" · ");
+    html += '<button type="button" class="rp-opc' + (_rpPicker.sel === c.id ? " on" : "") + '"' + (usada ? " disabled" : "") + ' onclick="_rpPicker.sel=\'' + _rpEsc(c.id) + '\';_rpPintarPicker();">'
+      + '<div style="min-width:0"><div class="t">' + _rpEsc(_rpCotNombre(c)) + (_rpCotCliente(c) && _rpCotCliente(c) !== _rpCotNombre(c) ? ' · ' + _rpEsc(_rpCotCliente(c)) : '') + '</div><div class="s">' + _rpEsc(sub) + (usada ? ' · ya tiene reparto' : '') + '</div></div>'
+      + '<div class="m">' + _rpMoney(_rpCotVenta(c)) + (tieneCosteo ? '<small>con costeo</small>' : '') + '</div></button>';
+  });
+  html += '</div><button type="button" class="rp-manual" onclick="rpCrearReparto(null)">Sin cotización: capturar a mano</button>'
+    + '<div class="rp-modal-acc"><button type="button" class="rp-btn" onclick="rpCerrarModal()">Cancelar</button><button type="button" class="rp-btn rp-btn-pri" id="rp-crear"' + (_rpPicker.sel ? '' : ' disabled') + ' onclick="rpCrearReparto(_rpPicker.sel)">Crear reparto</button></div></div>';
+  var foco = document.activeElement && document.activeElement.id === "rp-buscar";
+  velo.innerHTML = html;
+  if(foco){ var b = document.getElementById("rp-buscar"); if(b){ b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }
+}
+function rpCerrarModal(){ var v = document.getElementById("rp-velo"); if(v) v.remove(); _rpPicker = null; }
+
+async function _rpCosteoDe(id){
+  if(!id) return null;
+  var lista = (typeof _costeoCosteos !== "undefined" && Array.isArray(_costeoCosteos)) ? _costeoCosteos : [];
+  var co = lista.find(function(x){ return x.id === id; });
+  if(co) return co;
+  try {
+    if(typeof costeoCosteosRef !== "undefined" && costeoCosteosRef){
+      var d = await costeoCosteosRef.doc(id).get();
+      if(d.exists) return d.data();
+    }
+  } catch(e){ console.warn("[Reparto] No se pudo leer el costeo:", e); }
+  return null;
+}
+function _rpGastosDeCosteo(co){
+  var out = [];
+  ((co && co.sistemas) || []).forEach(function(s){
+    (s.partidas || []).forEach(function(p){
+      var est = _rpR((parseFloat(p.cantidad) || 0) * (parseFloat(p.costoUnit) || 0));
+      if(!est) return;
+      var cat = /supervis/i.test(p.descripcion || p.desc || "") ? "supervision" : (p.tipo === "mo" ? "mo" : (p.tipo === "material" ? "consumible" : "indirecto"));
+      var cant = _rpR(parseFloat(p.cantidad) || 0);
+      out.push({
+        id: _rpId(), cat: cat, concepto: (p.descripcion || p.desc || "").trim() || (cat === "mo" ? "Mano de obra" : "Gasto"),
+        detalle: cant !== 1 ? (cant + " × " + _rpMoney(parseFloat(p.costoUnit) || 0)) : "",
+        monto: est, estimado: est, pago: "empresa", para: ""
+      });
+    });
+  });
+  return out;
+}
+
+async function rpCrearReparto(cotId){
+  if(!_rpRef()) return;
+  var btn = document.getElementById("rp-crear"); if(btn) btn.disabled = true;
+  var r = {
+    id: _rpId(), estado: "abierto", fechaTermino: _rpHoy(), titulo: "", cliente: "", folio: "",
+    cotizacionId: "", costeoId: "", m2: 0, venta: 0, conIva: true, ivaPct: RP_IVA_PCT_DEFAULT,
+    romsaPct: RP_ROMSA_PCT_DEFAULT, sergioPct: RP_SERGIO_PCT_DEFAULT,
+    cobros: [], gastos: [], creadoEn: Date.now(), creadoPor: (currentUser && currentUser.email) || ""
+  };
+  var antPct = 60;
+  if(cotId){
+    var c = _rpCotsHome().find(function(x){ return x.id === cotId; });
+    if(!c){ showToast("No encontré esa cotización"); if(btn) btn.disabled = false; return; }
+    if(_rpLista.some(function(x){ return x.cotizacionId === cotId; })){ showToast("Esa cotización ya tiene reparto"); if(btn) btn.disabled = false; return; }
+    r.cotizacionId = c.id; r.folio = c.folio || ""; r.titulo = _rpCotNombre(c); r.cliente = _rpCotCliente(c);
+    r.m2 = _rpCotM2(c); r.venta = _rpCotVenta(c);
+    if(c.costeoIdOrigen){
+      var co = await _rpCosteoDe(c.costeoIdOrigen);
+      if(co){
+        r.costeoId = c.costeoIdOrigen;
+        r.gastos = _rpGastosDeCosteo(co);
+        if(co.anticipo && co.anticipo.pct !== undefined && !isNaN(parseFloat(co.anticipo.pct))) antPct = parseFloat(co.anticipo.pct);
+      }
+    }
+  }
+  var ant = _rpR(r.venta * antPct / 100);
+  r.cobros = [
+    { id: _rpId(), tipo: "Anticipo", fecha: "", monto: ant, recibio: "", forma: "" },
+    { id: _rpId(), tipo: "Finiquito", fecha: _rpHoy(), monto: _rpR(r.venta - ant), recibio: "", forma: "" }
+  ];
+  _rpEdit = r;
+  _rpTab = "cobros";
+  rpCerrarModal();
+  await _rpGuardar();
+  rpRender();
+  var s = document.getElementById("screen-repartohome"); if(s) s.scrollTop = 0;
+}
+
+// ── Acceso (solo el dueño) ──────────────────────────────────────────
+async function rpAbrirAcceso(){
+  if(!_rpEsDueno() || !_rpAccesoRef()) return;
+  var velo = document.getElementById("rp-velo");
+  if(!velo){ velo = document.createElement("div"); velo.id = "rp-velo"; velo.className = "rp-velo"; velo.addEventListener("click", function(e){ if(e.target === velo) rpCerrarModal(); }); document.body.appendChild(velo); }
+  velo.innerHTML = '<div class="rp-modal"><h2>Acceso a Reparto HOME</h2><p>Cargando…</p></div>';
+  var correos = [];
+  try { var snap = await _rpAccesoRef().get(); correos = snap.docs.map(function(d){ return d.id; }).sort(); }
+  catch(e){ velo.innerHTML = '<div class="rp-modal"><h2>Acceso a Reparto HOME</h2><p>No se pudo leer la lista: ' + _rpEsc(e.message || e) + '</p><div class="rp-modal-acc"><button type="button" class="rp-btn" onclick="rpCerrarModal()">Cerrar</button></div></div>'; return; }
+  var h = '<div class="rp-modal" role="dialog" aria-modal="true"><h2>Acceso a Reparto HOME</h2>'
+    + '<p>Solo tú y los correos de esta lista ven el módulo. Los administradores no lo ven si no están aquí.</p>'
+    + '<div class="rp-acceso-fila"><span><b>' + _rpEsc(REPARTO_DUENO) + '</b> (tú)</span></div>'
+    + correos.map(function(e){ return '<div class="rp-acceso-fila"><span>' + _rpEsc(e) + '</span><button type="button" class="rp-btn rp-btn-peligro" onclick="rpQuitarAcceso(\'' + _rpEsc(e) + '\')">Quitar</button></div>'; }).join("")
+    + '<div style="display:flex;gap:8px;margin-top:14px"><input class="rp-in" id="rp-acceso-correo" type="email" placeholder="correo@romsaindustrial.com" onkeydown="if(event.key===\'Enter\')rpAgregarAcceso()"><button type="button" class="rp-btn rp-btn-pri" onclick="rpAgregarAcceso()">Dar acceso</button></div>'
+    + '<div class="rp-nota">Usa el mismo correo con el que esa persona entra al CRM.</div>'
+    + '<div class="rp-modal-acc"><button type="button" class="rp-btn" onclick="rpCerrarModal()">Listo</button></div></div>';
+  velo.innerHTML = h;
+}
+async function rpAgregarAcceso(){
+  var el = document.getElementById("rp-acceso-correo");
+  var e = (el && el.value || "").toLowerCase().trim();
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){ showToast("Escribe un correo válido"); return; }
+  if(e === REPARTO_DUENO){ showToast("Ese correo ya tiene acceso"); return; }
+  try { await _rpAccesoRef().doc(e).set({ agregadoEn: Date.now(), agregadoPor: REPARTO_DUENO }); showToast("Acceso dado a " + e); rpAbrirAcceso(); }
+  catch(err){ showToast("No se pudo guardar: " + (err.message || err)); }
+}
+async function rpQuitarAcceso(e){
+  if(!confirm("¿Quitar el acceso a " + e + "?")) return;
+  try { await _rpAccesoRef().doc(e).delete(); showToast("Acceso quitado"); rpAbrirAcceso(); }
+  catch(err){ showToast("No se pudo quitar: " + (err.message || err)); }
+}
+
+// ── PDF ─────────────────────────────────────────────────────────────
+async function rpDescargarPdf(){
+  if(!_rpEdit) return;
+  try {
+    if(!window.jspdf) await _pdfCargarScript(window, PDF_LIB_JSPDF);
+  } catch(e){ showToast("No se pudo cargar el generador de PDF"); return; }
+  var r = _rpEdit, c = _rpCalc(r);
+  var pdf = new window.jspdf.jsPDF({ unit: "mm", format: "letter", orientation: "portrait" });
+  var W = pdf.internal.pageSize.getWidth(), H = pdf.internal.pageSize.getHeight();
+  var M = 16, y = 0;
+  var navy = [11, 31, 58], cobre = [195, 111, 74], gris = [110, 120, 135];
+  var m = function(n){ return _rpMoney(n, true); };
+  var salto = function(alto){ if(y + alto > H - 16){ pdf.addPage(); y = 18; } };
+  var linea = function(izq, der, opt){
+    opt = opt || {};
+    salto(6);
+    pdf.setFont("helvetica", opt.bold ? "bold" : "normal"); pdf.setFontSize(opt.size || 10);
+    pdf.setTextColor.apply(pdf, opt.color || navy);
+    pdf.text(String(izq), M + (opt.indent || 0), y);
+    if(der !== undefined && der !== null) pdf.text(String(der), W - M, y, { align: "right" });
+    y += opt.alto || 5.5;
+  };
+  var titulo = function(t){ salto(14); y += 3; pdf.setFont("helvetica", "bold"); pdf.setFontSize(10.5); pdf.setTextColor.apply(pdf, cobre); pdf.text(t.toUpperCase(), M, y); y += 2; pdf.setDrawColor(220, 214, 205); pdf.line(M, y, W - M, y); y += 5; };
+  // Encabezado
+  pdf.setFillColor.apply(pdf, navy); pdf.rect(0, 0, W, 30, "F");
+  pdf.setTextColor(255, 255, 255); pdf.setFont("helvetica", "bold"); pdf.setFontSize(9); pdf.text("HOME BY ROMSA · REPARTO DE UTILIDAD", M, 11);
+  pdf.setFontSize(16); pdf.text(_rpTituloDe(r).slice(0, 70), M, 20);
+  pdf.setFont("helvetica", "normal"); pdf.setFontSize(9.5);
+  pdf.text([r.folio, r.cliente && r.cliente !== r.titulo ? r.cliente : "", r.m2 ? _rpR(r.m2) + " m²" : "", r.fechaTermino ? "Terminada " + _rpFechaCorta(r.fechaTermino) : "", "Estado: " + _rpNombreEstado(r.estado || "abierto")].filter(Boolean).join("  ·  "), M, 26.5);
+  y = 40;
+  titulo("Cobros");
+  linea("Precio de venta" + (r.conIva ? " (con IVA)" : ""), m(c.venta), { bold: true });
+  (r.cobros || []).forEach(function(co){
+    if(!_rpNum(co.monto)) return;
+    var det = [co.fecha ? _rpFechaCorta(co.fecha) : "", co.recibio ? "lo recibió " + _rpNombreQuien(co.recibio) : "sin \"lo recibió\"", co.forma || ""].filter(Boolean).join(" · ");
+    linea((co.tipo || "Cobro") + "   " + det, m(co.monto), { indent: 3 });
+  });
+  linea("Cobrado", m(c.cobrado), { bold: true });
+  if(c.falta > 0.5) linea("Falta por cobrar", m(c.falta), { color: cobre });
+  RP_CATS.forEach(function(cat){
+    var gs = (r.gastos || []).filter(function(g){ return g.cat === cat.k && _rpNum(g.monto); });
+    titulo(cat.t + "  " + m(c.porCat[cat.k]));
+    if(!gs.length){ linea("Sin gastos capturados", null, { color: gris }); return; }
+    gs.forEach(function(g){
+      var quien = cat.k === "supervision"
+        ? "  (para " + (g.para ? (RP_PARA.find(function(x){ return x.k === g.para; }) || {}).t : "sin definir") + (g.para === "gael" && g.pago && g.pago !== "empresa" ? ", se lo pagó " + _rpNombreQuien(g.pago) : "") + ")"
+        : ((g.pago && g.pago !== "empresa") ? "  (pagó " + _rpNombreQuien(g.pago) + ")" : "");
+      var txt = (g.concepto || "Gasto") + (g.detalle ? " — " + g.detalle : "") + quien;
+      linea(txt.slice(0, 95), m(g.monto), { indent: 3 });
+    });
+  });
+  titulo("Reparto");
+  linea("Cobrado", m(c.cobrado));
+  if(c.iva) linea("IVA " + c.ivaPct + "% (para el SAT)", "- " + m(c.iva));
+  RP_CATS.forEach(function(cat){ linea(cat.t, "- " + m(c.porCat[cat.k])); });
+  linea("Utilidad  (margen " + _rpPct(c.margen) + ")", m(c.utilidad), { bold: true, size: 11.5, alto: 7 });
+  linea("ROMSA  " + _rpPct(c.romsaPct) + " de la utilidad", m(c.romsa));
+  linea("A repartir", m(c.repartir), { bold: true });
+  linea("Sergio  " + _rpPct(c.sergioPct), m(c.sergio), { indent: 3 });
+  linea("Luis  " + _rpPct(_rpR(100 - c.sergioPct)), m(c.luis), { indent: 3 });
+  if(c.pago.sergio) linea("Se le regresan a Sergio (pagó de su bolsa)", m(c.pago.sergio), { indent: 3, color: gris });
+  if(c.pago.luis) linea("Se le regresan a Luis (pagó de su bolsa)", m(c.pago.luis), { indent: 3, color: gris });
+  if(c.sup.sergio) linea("Supervisión de obra para Sergio", m(c.sup.sergio), { indent: 3, color: gris });
+  if(c.sup.luis) linea("Supervisión de obra para Luis", m(c.sup.luis), { indent: 3, color: gris });
+  if(c.sup.gael) linea("Supervisión de obra para Gael (gasto)", m(c.sup.gael), { indent: 3, color: gris });
+  titulo("Cómo quedan las cuentas");
+  RP_QUIEN.forEach(function(q){ linea((q.k === "empresa" ? "Empresa (cuenta)" : q.t) + ":  recibió " + m(c.recibio[q.k]), "le corresponde " + m(c.leToca[q.k])); });
+  y += 2;
+  if(c.movs.length) c.movs.forEach(function(mv){ linea(_rpNombreQuien(mv.de) + " le pasa a " + _rpNombreQuien(mv.a), m(mv.m), { bold: true, color: [20, 83, 45] }); });
+  else linea("Cada quien ya tiene lo suyo.", null, { color: gris });
+  pdf.setFontSize(8); pdf.setTextColor.apply(pdf, gris);
+  pdf.text("Documento interno de socios. Generado " + new Date().toLocaleString("es-MX"), M, H - 8);
+  var nombre = "Reparto_" + (r.folio || _rpTituloDe(r)).replace(/[^A-Za-z0-9_-]+/g, "_").slice(0, 50) + ".pdf";
+  pdf.save(nombre);
+}
 </script>
 </body>
 </html>
