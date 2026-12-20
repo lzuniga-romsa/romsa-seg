@@ -187,6 +187,46 @@ const dinero = n => (n < 0 ? '-$' : '$') + Math.abs(r2(n)).toLocaleString('es-MX
     await a.click('.rp-manual'); await a.waitForTimeout(1200);
     ok(await a.evaluate(() => !!_rpEdit && !_rpEdit.cotizacionId && _rpEdit.gastos.length === 0 && _rpEdit.cobros.length === 2 && !!document.getElementById('rp-titulo')), 'Sin cotización: reparto en blanco con nombre de obra editable');
     await a.fill('#rp-titulo', 'PRUEBA Obra manual'); await a.fill('#rp-venta', '10000'); await a.waitForTimeout(1200);
+    // Supervisión de obra: para Luis (se le suma) y para Gael (gasto que pagó Sergio)
+    await a.locator('input[oninput^="rpCobro(0, \'monto\'"]').fill('6000');
+    await a.locator('.rp-cobro[data-rp-cobro="0"] button', { hasText: 'Empresa' }).click(); await a.waitForTimeout(150);
+    await a.locator('input[oninput^="rpCobro(1, \'monto\'"]').fill('4000');
+    await a.locator('.rp-cobro[data-rp-cobro="1"] button', { hasText: 'Sergio' }).click(); await a.waitForTimeout(200);
+    await a.click('.rp-tabs button:has-text("Gastos")'); await a.waitForTimeout(300);
+    await a.click('button:has-text("+ Agregar supervisión")'); await a.waitForTimeout(300);
+    ok(await a.evaluate(() => document.activeElement && document.activeElement.getAttribute('oninput') === "rpGasto(0, 'monto', this.value, true)" && _rpEdit.gastos[0].concepto === 'Supervisión de obra'), 'Agregar supervisión: concepto "Supervisión de obra" y el cursor en el monto');
+    await a.keyboard.type('1000'); await a.waitForTimeout(300);
+    ok(await a.evaluate(() => /Elige para quién es/.test(document.getElementById('rp-raiz').innerText) && /de supervisión sin "para quién"/.test(document.getElementById('rp-res').innerText)), 'Supervisión sin "para quién": lo avisa en la fila y en el reparto');
+    const supFila = i => a.locator('tr', { has: a.locator('input[oninput^="rpGasto(' + i + ', \'monto\'"]') });
+    await supFila(0).locator('.c-pago > .rp-seg button', { hasText: 'Luis' }).click(); await a.waitForTimeout(250);
+    await a.click('button:has-text("+ Agregar supervisión")'); await a.waitForTimeout(300);
+    await a.keyboard.type('500'); await a.waitForTimeout(200);
+    await supFila(1).locator('.c-pago > .rp-seg button', { hasText: 'Gael' }).click(); await a.waitForTimeout(250);
+    ok(await a.evaluate(() => !!document.querySelector('.rp-sub-pago')), 'Para Gael aparece "Se lo pagó" (Empresa / Luis / Sergio)');
+    await supFila(1).locator('.rp-sub-pago button', { hasText: 'Sergio' }).click(); await a.waitForTimeout(400);
+    {
+      const cob = 10000, iva = r2(cob - cob / 1.08), util = r2(cob - iva - 1500), rom = r2(util * 0.2), rep = r2(util - rom), se = r2(rep * 0.6), lu = r2(rep - se);
+      const toca = { empresa: r2(rom + iva), luis: r2(lu + 1000), sergio: r2(se + 500) }, rec = { empresa: 6000, luis: 0, sergio: 4000 };
+      const x = await a.evaluate(() => ({ c: _rpCalc(_rpEdit), txt: document.getElementById('rp-res').innerText.replace(/\s+/g, ' '), movs: Array.from(document.querySelectorAll('.rp-mov')).map(m => m.innerText.replace('le pasa a', '').replace(/\s+/g, ' ').trim()), g: _rpEdit.gastos.map(g => [g.cat, g.para, g.pago, g.monto]) }));
+      ok(JSON.stringify(x.g) === JSON.stringify([['supervision', 'luis', 'empresa', 1000], ['supervision', 'gael', 'sergio', 500]]), 'Se guardan para quién y quién le pagó a Gael ' + JSON.stringify(x.g));
+      ok(Math.abs(x.c.utilidad - util) < 0.01 && x.txt.includes('Supervisión de obra - $1,500') && x.txt.includes('Utilidad ' + dinero(util)), 'La supervisión ($1,500) se resta de la utilidad');
+      ok(x.txt.includes('+ supervisión $1,000') && x.txt.includes(dinero(lu + 1000)) && x.txt.includes('Gael supervisión de obra (gasto de la obra) $500') && /se le regresan \$500 \(supervisión de obra\)/.test(x.txt),
+        'Luis: su parte + supervisión ' + dinero(lu + 1000) + '; Gael $500 como gasto; a Sergio se le regresan los $500 que le pagó');
+      ok(Object.keys(toca).every(k => Math.abs(x.c.leToca[k] - toca[k]) < 0.01) && Object.keys(rec).every(k => Math.abs(x.c.recibio[k] - rec[k]) < 0.01), 'Le corresponde a cada quien con supervisión ' + JSON.stringify(x.c.leToca));
+      const esperados = ['Empresa → Luis ' + dinero(toca.luis), 'Empresa → Sergio ' + dinero(r2(toca.sergio - 4000))];
+      ok(JSON.stringify(x.movs) === JSON.stringify(esperados), 'Movimientos con supervisión ' + JSON.stringify(x.movs));
+    }
+    await a.screenshot({ path: path.join(OUT, 'reparto_supervision.png'), fullPage: true });
+    await a.waitForTimeout(1200);
+    await a.click('#rp-raiz .mod-header-back'); await a.waitForTimeout(600);
+    const supMes = await a.evaluate(() => (document.getElementById('rp-sup-mes') || {}).innerText || '');
+    ok(/Supervisión de obra del mes/i.test(supMes) && /Luis \$1,000/.test(supMes) && /Gael \$500/.test(supMes) && !/Sergio/.test(supMes) && /\+ \$1,000 supervisión/.test(await a.evaluate(() => document.querySelector('.rp-c-luis .n').textContent)),
+      'Lista del mes: total de supervisión por persona (Luis $1,000, Gael $500) ' + JSON.stringify(supMes.replace(/\s+/g, ' ')));
+    await a.click('.rp-tabla tbody tr:has-text("PRUEBA Obra manual")'); await a.waitForTimeout(500);
+    ok(await a.evaluate(() => {
+      const g = _rpGastosDeCosteo({ sistemas: [{ partidas: [{ tipo: 'indirecto', descripcion: 'Supervisor de obra', cantidad: 3, costoUnit: 800 }, { tipo: 'indirecto', descripcion: 'Viáticos', cantidad: 1, costoUnit: 300 }] }] });
+      return g.length === 2 && g[0].cat === 'supervision' && g[0].para === '' && g[0].monto === 2400 && g[1].cat === 'indirecto';
+    }), 'Del costeo, "Supervisor de obra" entra a Supervisión de obra (sin "para quién" todavía)');
     await a.click('#rp-res button:has-text("Eliminar reparto")'); await a.waitForTimeout(1000);
     ok(await a.evaluate(async () => !_rpEdit && (await db.collection('home_repartos').get()).size === 1), 'Eliminar reparto lo borra (queda solo el de la cotización)');
     ok(a.errs.length === 0, 'Sin errores de JavaScript (dueño) ' + a.errs.join(' | '));
