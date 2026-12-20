@@ -918,6 +918,12 @@ body.in-repartohome #app{padding-bottom:0 !important;}
 .rp-mov.ok{background:#F6F3EE;color:rgba(11,31,58,.7);font-weight:600;}
 .rp-nota{font-size:11.5px;color:rgba(11,31,58,.6);margin-top:10px;line-height:1.5;}
 .rp-sub-pago{margin-top:6px;}
+.rp-cerrado{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#FFF7E6;color:#7A4B00;border:1px solid #F1D49A;border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:13.5px;}
+.rp-cerrado span{flex:1;min-width:200px;}
+.rp-guarda{margin-top:14px;background:#0B1F3A;color:#fff;border-radius:12px;padding:12px 14px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 10px;}
+.rp-guarda span{font-size:13px;font-weight:600;}
+.rp-guarda b{font-size:18px;font-variant-numeric:tabular-nums;}
+.rp-guarda small{flex-basis:100%;opacity:.75;font-size:11.5px;}
 .rp-sub-pago .rp-lbl{margin-bottom:3px;}
 .rp-sup-mes{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;background:#fff;border:1px solid rgba(11,31,58,.12);border-radius:12px;padding:10px 14px;margin-top:10px;font-size:13px;font-variant-numeric:tabular-nums;}
 .rp-sup-mes b{font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:rgba(11,31,58,.6);margin-right:4px;}
@@ -41579,6 +41585,8 @@ const RP_CATS = [
 // marca quién se lo pagó (a ese se le regresa).
 const RP_PARA = [{ k: "luis", t: "Luis" }, { k: "sergio", t: "Sergio" }, { k: "gael", t: "Gael" }];
 const RP_QUIEN = [{ k: "empresa", t: "Empresa" }, { k: "luis", t: "Luis" }, { k: "sergio", t: "Sergio" }];
+// Los gastos SIEMPRE los paga un socio (la empresa no paga nada; solo guarda su parte)
+const RP_PAGA = [{ k: "luis", t: "Luis" }, { k: "sergio", t: "Sergio" }];
 const RP_ESTADOS = [{ k: "abierto", t: "Abierto" }, { k: "cerrado", t: "Cerrado" }, { k: "pagado", t: "Pagado" }];
 const RP_MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
 
@@ -41616,6 +41624,58 @@ function _rpFechaCorta(f){
 }
 function _rpId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 function _rpNombreQuien(k){ var q = RP_QUIEN.find(function(x){ return x.k === k; }); return q ? q.t : ""; }
+function _rpNombreCuenta(k){ return k === "empresa" ? "ROMSA (se guarda)" : _rpNombreQuien(k); }
+function _rpFaltaPago(g){ return (g.pago === "luis" || g.pago === "sergio") ? "" : '<div class="rp-falta">Elige quién lo pagó</div>'; }
+// Conceptos para elegir: catálogos de Costeo (materiales, mano de obra, indirectos)
+// + los conceptos que ya se usaron en los costeos (con su costo más reciente).
+function _rpCatalogo(cat){
+  var out = [], vistos = {};
+  var add = function(nombre, precio, detalle){
+    nombre = String(nombre || "").trim();
+    var k = nombre.toLowerCase();
+    if(!nombre || vistos[k]) return;
+    vistos[k] = 1;
+    out.push({ nombre: nombre, precio: _rpR(parseFloat(precio) || 0), detalle: detalle || "" });
+  };
+  var mats = (typeof _costeoMateriales !== "undefined" && Array.isArray(_costeoMateriales)) ? _costeoMateriales : [];
+  var mos = (typeof _costeoMO !== "undefined" && Array.isArray(_costeoMO)) ? _costeoMO : [];
+  var ind = (typeof _costeoIndirectos !== "undefined" && _costeoIndirectos) ? _costeoIndirectos : {};
+  if(cat === "consumible") mats.forEach(function(m){ add(m.nombre, m.precio, m.presentacion || ""); });
+  if(cat === "mo") mos.forEach(function(m){ add(m.nombre, m.costoPorUnidad, m.unidad ? "por " + m.unidad : ""); });
+  if(cat === "supervision" && ind.supervisorDia) add("Supervisor de obra", ind.supervisorDia, "por día");
+  if(cat === "indirecto"){
+    if(ind.fleteDefault) add("Flete", ind.fleteDefault, "");
+    if(ind.gasolinaSug) add("Gasolina", ind.gasolinaSug, "");
+    if(ind.comidasSug) add("Comidas", ind.comidasSug, "");
+    if(ind.casetasSug) add("Casetas", ind.casetasSug, "");
+  }
+  var costeos = (typeof _costeoCosteos !== "undefined" && Array.isArray(_costeoCosteos)) ? _costeoCosteos.slice() : [];
+  var tsDe = function(co){ var t = co && (co.actualizado || co.updatedAt || co.creado || co.createdAt); return t && t.toMillis ? t.toMillis() : (Number(t) || 0); };
+  costeos.sort(function(a, b){ return tsDe(b) - tsDe(a); });
+  costeos.forEach(function(co){
+    ((co && co.sistemas) || []).forEach(function(si){
+      (si.partidas || []).forEach(function(p){
+        var d = String(p.descripcion || "").trim();
+        if(!d) return;
+        var c = /supervis/i.test(d) ? "supervision" : (p.tipo === "mo" ? "mo" : (p.tipo === "material" ? "consumible" : "indirecto"));
+        if(c === cat) add(d, p.costoUnit, "");
+      });
+    });
+  });
+  return out.slice(0, 400);
+}
+// Al elegir un concepto del catálogo: si el monto está vacío, lo llena con el costo guardado.
+function rpConceptoElegido(i, valor){
+  if(!_rpEditable() || !_rpEdit || !_rpEdit.gastos[i]) return;
+  var g = _rpEdit.gastos[i];
+  var v = String(valor || "").trim().toLowerCase();
+  var item = _rpCatalogo(g.cat).find(function(o){ return o.nombre.toLowerCase() === v; });
+  if(!item || _rpNum(g.monto) || !item.precio) return;
+  g.monto = item.precio;
+  if(!g.detalle && item.detalle && g.cat !== "consumible") g.detalle = item.detalle;
+  _rpProgramarGuardado();
+  rpRender();
+}
 function _rpEditable(){ return !!_rpEdit && (_rpEdit.estado || "abierto") === "abierto"; }
 
 // ── Cálculo ─────────────────────────────────────────────────────────
@@ -41635,6 +41695,7 @@ function _rpCalc(r){
   var pago = { empresa: 0, luis: 0, sergio: 0 };
   var pagoDet = { empresa: [], luis: [], sergio: [] };
   var sup = { luis: 0, sergio: 0, gael: 0, sinPara: 0 };
+  var sinPago = 0;
   (r.gastos || []).forEach(function(g){
     var m = _rpNum(g.monto);
     var k = porCat[g.cat] !== undefined ? g.cat : "indirecto";
@@ -41644,7 +41705,9 @@ function _rpCalc(r){
       if(g.para === "luis" || g.para === "sergio"){ sup[g.para] += m; return; }
       if(g.para === "gael") sup.gael += m; else sup.sinPara += m;
     }
-    var p = pago[g.pago] !== undefined ? g.pago : "empresa";
+    // Sin "lo pagó" (o el "Empresa" de antes) queda a cuenta de la empresa y se avisa
+    var p = (g.pago === "luis" || g.pago === "sergio") ? g.pago : "empresa";
+    if(p === "empresa" && !(k === "supervision" && !g.para)) sinPago += m;
     pago[p] += m;
     if(m && p !== "empresa") pagoDet[p].push(g.concepto || "gasto");
   });
@@ -41693,7 +41756,7 @@ function _rpCalc(r){
     utilidad: utilidad, margen: ingreso > 0 ? utilidad / ingreso * 100 : 0,
     margenEst: (ventaSinIva > 0 && estimado > 0) ? (ventaSinIva - estimado) / ventaSinIva * 100 : null,
     romsaPct: romsaPct, sergioPct: sergioPct, romsa: romsa, repartir: repartir, sergio: sergio, luis: luis,
-    pago: pago, pagoDet: pagoDet, sup: sup, recibio: recibio, leToca: leToca, saldo: saldo, movs: movs
+    pago: pago, pagoDet: pagoDet, sup: sup, sinPago: _rpR(sinPago), recibio: recibio, leToca: leToca, saldo: saldo, movs: movs
   };
 }
 
@@ -41896,6 +41959,9 @@ function _rpRenderDetalle(raiz){
     + '<div class="rp-head-desc">Se hace al terminar la obra: lo que se cobró, lo que se gastó y cuánto le toca a cada socio.</div></div>'
     + '</div>';
   h += '<div class="rp-wrap"><div class="rp-det"><div>';
+  if(!ed){
+    h += '<div class="rp-cerrado" id="rp-cerrado"><span>Este reparto está <b>' + (est === "pagado" ? 'pagado' : 'cerrado') + '</b>, por eso no se puede editar.</span><button type="button" class="rp-btn rp-btn-pri" onclick="rpSetEstado(\'abierto\')">Reabrir para editar</button></div>';
+  }
   // Obra
   h += '<div class="rp-card rp-pad"><div class="rp-obra">'
     + '<div><div class="tit">' + _rpEsc(r.folio ? "Obra " + r.folio : "Obra sin cotización") + '</div><div class="sub">' + _rpEsc([r.cliente && r.cliente !== r.titulo ? r.cliente : "", r.m2 ? _rpR(r.m2) + " m²" : ""].filter(Boolean).join(" · ") || "Captura manual") + '</div></div>'
@@ -41907,7 +41973,7 @@ function _rpRenderDetalle(raiz){
     h += '<div class="rp-campo" style="margin-top:12px"><label for="rp-titulo">Obra / cliente</label><input id="rp-titulo" class="rp-in" value="' + _rpEsc(r.titulo || "") + '" placeholder="Ej. Piso estampado · Fam. Pérez"' + dis + ' oninput="rpCampo(\'titulo\', this.value, true)"></div>';
   }
   h += '<div class="rp-ingresos">'
-    + '<div class="rp-mini"><span class="rp-lbl">Precio de venta</span><input id="rp-venta" class="rp-in rp-num" inputmode="decimal" value="' + _rpInNum(r.venta) + '"' + dis + ' oninput="rpCampoNum(\'venta\', this.value)" onblur="this.value=_rpInNum(_rpEdit&&_rpEdit.venta)"><div class="n">' + (r.conIva ? 'con IVA · ' + _rpMoney(c.ventaSinIva) + ' sin IVA' : 'sin IVA') + (r.cotizacionId ? ' · de la cotización' : '') + '</div></div>'
+    + '<div class="rp-mini"><span class="rp-lbl">Precio de venta</span><input id="rp-venta" class="rp-in rp-num" inputmode="decimal" value="' + _rpInNum(r.venta) + '"' + dis + ' oninput="rpCampoNum(\'venta\', this.value)" onblur="this.value=_rpInNum(_rpEdit&&_rpEdit.venta)"><div class="n">' + (r.conIva ? 'con IVA · ' + _rpMoney(c.ventaSinIva) + ' sin IVA' : 'lo que paga el cliente') + (r.cotizacionId ? ' · de la cotización' : '') + '</div></div>'
     + '<div class="rp-mini"><span class="rp-lbl">Cobrado</span><div class="v" id="rp-k-cobrado">' + _rpMoney(c.cobrado) + '</div><div class="n" id="rp-k-cobrado-n">' + _rpNotaCobrado(c) + '</div></div>'
     + '<div class="rp-mini"><span class="rp-lbl">Costo estimado</span><div class="v">' + (c.estimado ? _rpMoney(c.estimado) : '—') + '</div><div class="n" id="rp-k-est-n">' + _rpNotaEstimado(c, r) + '</div></div>'
     + '</div>';
@@ -41932,7 +41998,7 @@ function _rpRenderDetalle(raiz){
         + '</div></div>';
     });
     if(ed) h += '<button type="button" class="rp-add" onclick="rpAgregarCobro()">+ Agregar abono (si pagó en más partes)</button>';
-    h += '<label class="rp-iva"><input type="checkbox"' + (r.conIva ? " checked" : "") + dis + ' onchange="rpCampo(\'conIva\', this.checked)"><span>Los cobros incluyen IVA ' + (Number(r.ivaPct) || RP_IVA_PCT_DEFAULT) + '% (con factura)<small>El IVA se aparta para pagarlo al SAT y no entra en la utilidad. Quítalo si la obra se cobró sin factura.</small></span></label>';
+    h += '<label class="rp-iva"><input type="checkbox"' + (r.conIva ? " checked" : "") + dis + ' onchange="rpCampo(\'conIva\', this.checked)"><span>Agregar IVA ' + (Number(r.ivaPct) || RP_IVA_PCT_DEFAULT) + '% (solo si la obra se facturó)<small>Se aparta para pagarlo al SAT y no entra en la utilidad. Si se cobró en efectivo sin factura, déjalo sin marcar.</small></span></label>';
     h += '</div>';
   } else {
     RP_CATS.forEach(function(cat){
@@ -41943,19 +42009,19 @@ function _rpRenderDetalle(raiz){
         + '<span class="tot" id="rp-cat-' + cat.k + '">' + _rpMoney(c.porCat[cat.k]) + '</span></div>';
       if(filas.length){
         var esSup = cat.k === "supervision";
-        h += '<table class="rp-gt"><thead><tr><th style="width:34%">Concepto</th><th>' + cat.det + '</th><th class="rp-num" style="width:120px">Monto</th><th style="width:' + (esSup ? 230 : 200) + 'px">' + (esSup ? 'Para quién' : 'Lo pagó') + '</th><th style="width:30px"></th></tr></thead><tbody>';
+        h += '<table class="rp-gt"><thead><tr><th style="width:38%">Concepto</th><th>' + cat.det + '</th><th class="rp-num" style="width:120px">Monto</th><th style="width:' + (esSup ? 230 : 200) + 'px">' + (esSup ? 'Para quién' : 'Lo pagó') + '</th><th style="width:30px"></th></tr></thead><tbody>';
         filas.forEach(function(f){
           var g = f.g, i = f.i;
           h += '<tr>'
-            + '<td class="c-con"><input class="rp-in" placeholder="Concepto" value="' + _rpEsc(g.concepto || "") + '"' + dis + ' oninput="rpGasto(' + i + ', \'concepto\', this.value, true)"></td>'
+            + '<td class="c-con"><input class="rp-in" list="rp-dl-' + cat.k + '" placeholder="Escribe o elige del catálogo" title="' + _rpEsc(g.concepto || "") + '" value="' + _rpEsc(g.concepto || "") + '"' + dis + ' oninput="rpGasto(' + i + ', \'concepto\', this.value, true)" onchange="rpConceptoElegido(' + i + ', this.value)"></td>'
             + '<td class="c-det"><input class="rp-in" placeholder="' + cat.det + '" value="' + _rpEsc(g.detalle || "") + '"' + dis + ' oninput="rpGasto(' + i + ', \'detalle\', this.value, true)"></td>'
             + '<td class="c-mon"><input class="rp-in rp-num" inputmode="decimal" placeholder="0" value="' + _rpInNum(g.monto) + '"' + dis + ' oninput="rpGasto(' + i + ', \'monto\', this.value, true)" onblur="this.value=_rpInNum(_rpNum(this.value))">'
             + (g.estimado ? '<div class="rp-est-linea">est. ' + _rpMoney(g.estimado) + '</div>' : '') + '</td>'
             + '<td class="c-pago">' + (esSup
                 ? _rpSegHtml(RP_PARA, g.para || "", "rpGasto(" + i + ", 'para', '$K')")
-                  + (g.para === "gael" ? '<div class="rp-sub-pago"><span class="rp-lbl">Se lo pagó</span>' + _rpSegHtml(RP_QUIEN, g.pago || "empresa", "rpGasto(" + i + ", 'pago', '$K')") + '</div>' : '')
+                  + (g.para === "gael" ? '<div class="rp-sub-pago"><span class="rp-lbl">Se lo pagó</span>' + _rpSegHtml(RP_PAGA, g.pago || "", "rpGasto(" + i + ", 'pago', '$K')") + _rpFaltaPago(g) + '</div>' : '')
                   + (!g.para ? '<div class="rp-falta">Elige para quién es</div>' : '')
-                : _rpSegHtml(RP_QUIEN, g.pago || "empresa", "rpGasto(" + i + ", 'pago', '$K')")) + '</td>'
+                : _rpSegHtml(RP_PAGA, g.pago || "", "rpGasto(" + i + ", 'pago', '$K')") + _rpFaltaPago(g)) + '</td>'
             + '<td class="c-x">' + (ed ? '<button type="button" class="rp-x" title="Quitar" onclick="rpQuitarGasto(' + i + ')">×</button>' : '') + '</td>'
             + '</tr>';
         });
@@ -41964,6 +42030,7 @@ function _rpRenderDetalle(raiz){
         h += '<div class="rp-nota" style="margin-top:0">Sin ' + cat.t.toLowerCase() + ' capturados.</div>';
       }
       if(ed) h += '<button type="button" class="rp-add" onclick="rpAgregarGasto(\'' + cat.k + '\')">' + cat.add + '</button>';
+      if(ed) h += '<datalist id="rp-dl-' + cat.k + '">' + _rpCatalogo(cat.k).map(function(o){ return '<option value="' + _rpEsc(o.nombre) + '" label="' + _rpEsc((o.precio ? _rpMoney(o.precio) : '') + (o.detalle ? ' · ' + o.detalle : '')) + '"></option>'; }).join("") + '</datalist>';
       h += '</div>';
     });
   }
@@ -42022,17 +42089,19 @@ function _rpHtmlResumen(r, c){
     h += '<div class="rp-nota" style="margin-top:0">Captura en Cobros quién recibió el anticipo y el finiquito.</div>';
   } else {
     h += '<div class="rp-tiene"><span class="h">Quién</span><span class="h r">Recibió</span><span class="h r">Le corresponde</span>'
-      + RP_QUIEN.map(function(q){ return '<span>' + (q.k === "empresa" ? "Empresa (cuenta)" : q.t) + '</span><span class="r">' + _rpMoney(c.recibio[q.k], true) + '</span><span class="r">' + _rpMoney(c.leToca[q.k], true) + '</span>'; }).join("")
+      + RP_QUIEN.map(function(q){ return '<span>' + _rpNombreCuenta(q.k) + '</span><span class="r">' + _rpMoney(c.recibio[q.k], true) + '</span><span class="r">' + _rpMoney(c.leToca[q.k], true) + '</span>'; }).join("")
       + '</div>';
     if(c.movs.length){
-      h += c.movs.map(function(m){ return '<div class="rp-mov"><span>' + _rpNombreQuien(m.de) + '</span><span aria-hidden="true">→</span><span class="sr-only" style="position:absolute;left:-9999px">le pasa a</span><span>' + _rpNombreQuien(m.a) + '</span><span class="m">' + _rpMoney(m.m, true) + '</span></div>'; }).join("");
+      h += c.movs.map(function(m){ return '<div class="rp-mov"><span>' + _rpNombreCuenta(m.de) + '</span><span aria-hidden="true">→</span><span class="sr-only" style="position:absolute;left:-9999px">le pasa a</span><span>' + _rpNombreCuenta(m.a) + '</span><span class="m">' + _rpMoney(m.m, true) + '</span></div>'; }).join("");
     } else {
       h += '<div class="rp-mov ok">Cada quien ya tiene lo suyo.</div>';
     }
     h += '<div class="rp-nota">"Le corresponde" = su parte + lo que pagó de su bolsa' + ((c.sup.luis || c.sup.sergio) ? ' + su supervisión' : '') + (c.iva ? ' (a la empresa se le suma el IVA)' : '') + '. Con ' + (c.movs.length === 1 ? 'este movimiento' : 'estos movimientos') + ' cada quien queda con lo suyo.</div>';
   }
   if(c.sinQuien > 0) h += '<div class="rp-aviso">Hay ' + _rpMoney(c.sinQuien) + ' en cobros sin "lo recibió": no cuentan hasta que digas quién los recibió.</div>';
+  if(c.sinPago > 0) h += '<div class="rp-aviso" id="rp-aviso-pago">Hay ' + _rpMoney(c.sinPago) + ' en gastos sin "lo pagó": elige Luis o Sergio en Gastos.</div>';
   h += '</div>';
+  h += '<div class="rp-guarda" id="rp-guarda"><span>La empresa se queda con</span><b>' + _rpMoney(_rpR(c.romsa + c.iva), true) + '</b><small>' + _rpPct(c.romsaPct) + ' de la utilidad' + (c.iva ? ' + ' + _rpMoney(c.iva) + ' de IVA para el SAT' : '') + '. Este dinero se guarda.</small></div>';
   // Acciones
   h += '<div class="rp-acc"><button type="button" class="rp-btn" onclick="rpDescargarPdf()">Descargar PDF</button>';
   if(est === "abierto") h += '<button type="button" class="rp-btn rp-btn-pri" onclick="rpSetEstado(\'cerrado\')">Cerrar reparto</button>';
@@ -42113,7 +42182,7 @@ function rpGasto(i, k, v, soloNumeros){
 function rpAgregarGasto(cat){
   if(!_rpEditable()) return;
   _rpEdit.gastos = _rpEdit.gastos || [];
-  _rpEdit.gastos.push({ id: _rpId(), cat: cat, concepto: cat === "supervision" ? "Supervisión de obra" : "", detalle: "", monto: 0, estimado: 0, pago: "empresa", para: "" });
+  _rpEdit.gastos.push({ id: _rpId(), cat: cat, concepto: cat === "supervision" ? "Supervisión de obra" : "", detalle: "", monto: 0, estimado: 0, pago: "", para: "" });
   _rpProgramarGuardado(); rpRender();
   var ins = document.querySelectorAll('.rp-gt input[placeholder="Concepto"]');
   // enfoca el concepto recién agregado de esa sección
@@ -42147,6 +42216,7 @@ async function rpSetEstado(est){
     if(c.sinQuien > 0) faltan.push("hay cobros sin \"lo recibió\"");
     if(c.falta > 0.5) faltan.push("faltan " + _rpMoney(c.falta) + " por cobrar");
     if(c.sup.sinPara > 0) faltan.push("hay supervisión sin \"para quién\"");
+    if(c.sinPago > 0) faltan.push("hay gastos sin \"lo pagó\"");
     if(faltan.length && !confirm("Antes de cerrar: " + faltan.join(" y ") + ".\n\n¿Cerrar el reparto de todos modos?")) return;
   }
   if(est === "pagado" && !confirm("¿Ya se hicieron los movimientos de \"Cómo quedan las cuentas\"?")) return;
@@ -42277,7 +42347,7 @@ function _rpGastosDeCosteo(co){
       out.push({
         id: _rpId(), cat: cat, concepto: (p.descripcion || p.desc || "").trim() || (cat === "mo" ? "Mano de obra" : "Gasto"),
         detalle: cant !== 1 ? (cant + " × " + _rpMoney(parseFloat(p.costoUnit) || 0)) : "",
-        monto: est, estimado: est, pago: "empresa", para: ""
+        monto: est, estimado: est, pago: "", para: ""
       });
     });
   });
@@ -42289,7 +42359,7 @@ async function rpCrearReparto(cotId){
   var btn = document.getElementById("rp-crear"); if(btn) btn.disabled = true;
   var r = {
     id: _rpId(), estado: "abierto", fechaTermino: _rpHoy(), titulo: "", cliente: "", folio: "",
-    cotizacionId: "", costeoId: "", m2: 0, venta: 0, conIva: true, ivaPct: RP_IVA_PCT_DEFAULT,
+    cotizacionId: "", costeoId: "", m2: 0, venta: 0, conIva: false, ivaPct: RP_IVA_PCT_DEFAULT,
     romsaPct: RP_ROMSA_PCT_DEFAULT, sergioPct: RP_SERGIO_PCT_DEFAULT,
     cobros: [], gastos: [], creadoEn: Date.now(), creadoPor: (currentUser && currentUser.email) || ""
   };
@@ -42420,9 +42490,9 @@ async function rpDescargarPdf(){
   if(c.sup.luis) linea("Supervisión de obra para Luis", m(c.sup.luis), { indent: 3, color: gris });
   if(c.sup.gael) linea("Supervisión de obra para Gael (gasto)", m(c.sup.gael), { indent: 3, color: gris });
   titulo("Cómo quedan las cuentas");
-  RP_QUIEN.forEach(function(q){ linea((q.k === "empresa" ? "Empresa (cuenta)" : q.t) + ":  recibió " + m(c.recibio[q.k]), "le corresponde " + m(c.leToca[q.k])); });
+  RP_QUIEN.forEach(function(q){ linea(_rpNombreCuenta(q.k) + ":  recibió " + m(c.recibio[q.k]), "le corresponde " + m(c.leToca[q.k])); });
   y += 2;
-  if(c.movs.length) c.movs.forEach(function(mv){ linea(_rpNombreQuien(mv.de) + " le pasa a " + _rpNombreQuien(mv.a), m(mv.m), { bold: true, color: [20, 83, 45] }); });
+  if(c.movs.length) c.movs.forEach(function(mv){ linea(_rpNombreCuenta(mv.de) + " le pasa a " + _rpNombreCuenta(mv.a), m(mv.m), { bold: true, color: [20, 83, 45] }); });
   else linea("Cada quien ya tiene lo suyo.", null, { color: gris });
   pdf.setFontSize(8); pdf.setTextColor.apply(pdf, gris);
   pdf.text("Documento interno de socios. Generado " + new Date().toLocaleString("es-MX"), M, H - 8);

@@ -82,9 +82,9 @@ const dinero = n => (n < 0 ? '-$' : '$') + Math.abs(r2(n)).toLocaleString('es-MX
     ok(await a.evaluate(() => document.getElementById('rp-crear').disabled), '"Crear reparto" desactivado hasta elegir una cotización');
     await a.click('.rp-opc'); await a.click('#rp-crear'); await a.waitForTimeout(1500);
     const pre = await a.evaluate(() => ({ venta: _rpEdit.venta, cobros: _rpEdit.cobros.map(c => [c.tipo, c.monto, c.recibio]), gastos: _rpEdit.gastos.map(g => [g.cat, g.concepto, g.monto, g.estimado, g.pago]), romsa: _rpEdit.romsaPct, sergio: _rpEdit.sergioPct, iva: _rpEdit.conIva, folio: _rpEdit.folio }));
-    ok(pre.venta === 68000 && JSON.stringify(pre.cobros) === JSON.stringify([['Anticipo', 40800, ''], ['Finiquito', 27200, '']]) && pre.folio === 'HOME-20261212-904' && pre.iva === true,
-      'Se trae la venta ($68,000 con IVA) y arma anticipo 60% / finiquito 40% sin "lo recibió" ' + JSON.stringify(pre.cobros));
-    ok(JSON.stringify(pre.gastos) === JSON.stringify([['consumible', 'Concreto premezclado', 17850, 17850, 'empresa'], ['consumible', 'Color y endurecedor', 4000, 4000, 'empresa'], ['mo', 'Cuadrilla', 9600, 9600, 'empresa'], ['indirecto', 'Gasolina', 1000, 1000, 'empresa']]),
+    ok(pre.venta === 68000 && JSON.stringify(pre.cobros) === JSON.stringify([['Anticipo', 40800, ''], ['Finiquito', 27200, '']]) && pre.folio === 'HOME-20261212-904' && pre.iva === false,
+      'Se trae la venta ($68,000), IVA apagado de entrada, y arma anticipo 60% / finiquito 40% sin "lo recibió" ' + JSON.stringify(pre.cobros));
+    ok(JSON.stringify(pre.gastos) === JSON.stringify([['consumible', 'Concreto premezclado', 17850, 17850, ''], ['consumible', 'Color y endurecedor', 4000, 4000, ''], ['mo', 'Cuadrilla', 9600, 9600, ''], ['indirecto', 'Gasolina', 1000, 1000, '']]),
       'Gastos prellenados del costeo por tipo (material → consumibles, MO → mano de obra, indirecto → indirectos); se omiten líneas en $0 ' + JSON.stringify(pre.gastos));
     ok(pre.romsa === 20 && pre.sergio === 60, 'De entrada: ROMSA 20% y Sergio 60 / Luis 40');
     ok(await a.evaluate(() => /Falta quién lo recibió/.test(document.querySelector('.rp-cobro').innerText) && /Captura en Cobros/.test(document.getElementById('rp-res').innerText)), 'Sin "lo recibió" no cuenta como cobrado y lo avisa');
@@ -98,11 +98,19 @@ const dinero = n => (n < 0 ? '-$' : '$') + Math.abs(r2(n)).toLocaleString('es-MX
     const cob = await a.evaluate(() => _rpEdit.cobros.map(c => [c.recibio, c.forma]));
     ok(JSON.stringify(cob) === JSON.stringify([['empresa', 'transferencia'], ['luis', 'efectivo']]) && await a.evaluate(() => document.querySelectorAll('.rp-cobro .rp-e-pagado').length === 2), 'Cobros: quién lo recibió y forma de pago se marcan con un toque ' + JSON.stringify(cob));
     ok(await a.evaluate(() => /\$68,000/.test(document.getElementById('rp-k-cobrado').textContent) && /completo/.test(document.getElementById('rp-k-cobrado-n').textContent)), 'Cobrado $68,000 completo');
+    ok(await a.evaluate(() => !document.querySelector('.rp-iva input').checked && /Agregar IVA 8% \(solo si la obra se facturó\)/.test(document.querySelector('.rp-iva').innerText) && !/IVA 8%/.test(document.getElementById('rp-res').innerText) && /lo que paga el cliente/.test(document.getElementById('rp-raiz').innerText)),
+      'IVA opcional: apagado de entrada (pago en efectivo), no se desglosa');
+    await a.click('.rp-iva input'); await a.waitForTimeout(300);
+    ok(await a.evaluate(() => _rpEdit.conIva === true && /IVA 8% \(para el SAT\)/.test(document.getElementById('rp-res').innerText) && /con IVA · \$62,962\.96 sin IVA/.test(document.getElementById('rp-raiz').innerText)), 'Al marcar "Agregar IVA" se aparta el IVA');
 
     // Gastos: corregir montos reales y quién pagó; agregar uno
     await a.click('.rp-tabs button:has-text("Gastos")'); await a.waitForTimeout(300);
+    ok(await a.evaluate(() => document.querySelectorAll('.rp-gt .rp-falta').length === 4 && Array.from(document.querySelectorAll('.rp-gt .c-pago')).every(td => !/Empresa/.test(td.innerText) && /Luis/.test(td.innerText) && /Sergio/.test(td.innerText)) && /en gastos sin "lo pagó"/.test(document.getElementById('rp-res').innerText)),
+      'Gastos: "Lo pagó" solo Luis o Sergio (la empresa nunca paga) y avisa "Elige quién lo pagó"');
     const monto = i => a.locator('input[oninput^="rpGasto(' + i + ', \'monto\'"]');
     const fila = i => a.locator('tr', { has: monto(i) });
+    await fila(0).locator('button', { hasText: 'Luis' }).click(); await a.waitForTimeout(200);
+    await fila(2).locator('button', { hasText: 'Sergio' }).click(); await a.waitForTimeout(200);
     await monto(1).fill('4,200'); await a.waitForTimeout(150);
     await fila(1).locator('button', { hasText: 'Luis' }).click(); await a.waitForTimeout(200);
     await monto(3).fill('1200'); await a.waitForTimeout(150);
@@ -113,27 +121,30 @@ const dinero = n => (n < 0 ? '-$' : '$') + Math.abs(r2(n)).toLocaleString('es-MX
     await a.locator('input[oninput^="rpGasto(4, \'detalle\'"]').fill('Ferremateriales');
     await monto(4).fill('2300'); await a.waitForTimeout(150);
     await fila(4).locator('button', { hasText: 'Sergio' }).click(); await a.waitForTimeout(300);
+    ok(await a.evaluate(() => document.querySelectorAll('.rp-gt .rp-falta').length === 0 && !document.getElementById('rp-aviso-pago')), 'Con todos los "lo pagó" elegidos ya no hay avisos');
     ok(await a.evaluate(() => /\$24,350/.test(document.getElementById('rp-cat-consumible').textContent) && /\$9,600/.test(document.getElementById('rp-cat-mo').textContent) && /\$1,200/.test(document.getElementById('rp-cat-indirecto').textContent)), 'Totales por sección al escribir: consumibles $24,350, mano de obra $9,600, indirectos $1,200');
 
     // Cálculo esperado (independiente del CRM)
     const cobrado = 68000, iva = r2(cobrado - cobrado / 1.08), ingreso = r2(cobrado - iva), gastos = 24350 + 9600 + 1200;
     const utilidad = r2(ingreso - gastos), romsa = r2(utilidad * 0.2), repartir = r2(utilidad - romsa), sergio = r2(repartir * 0.6), luis = r2(repartir - sergio);
-    const leToca = { empresa: r2(romsa + iva + (17850 + 9600)), luis: r2(luis + 4200), sergio: r2(sergio + 2300 + 1200) };
+    const leToca = { empresa: r2(romsa + iva), luis: r2(luis + 17850 + 4200), sergio: r2(sergio + 9600 + 1200 + 2300) };
     const recibio = { empresa: 40800, luis: 27200, sergio: 0 };
     const res = await a.evaluate(() => ({ txt: document.getElementById('rp-res').innerText.replace(/\s+/g, ' '), movs: Array.from(document.querySelectorAll('.rp-mov')).map(m => m.innerText.replace('le pasa a', '').replace(/\s+/g, ' ').trim()), c: _rpCalc(_rpEdit) }));
     ok(res.txt.includes('IVA 8% (para el SAT) - ' + dinero(iva).replace('.04', '.04')) && res.txt.includes('Utilidad ' + dinero(utilidad)) && res.txt.includes('ROMSA 20% de la utilidad ' + dinero(romsa)),
       'Reparto: aparta el IVA, utilidad ' + dinero(utilidad) + ' y ROMSA 20% ' + dinero(romsa));
     ok(Math.abs(res.c.sergio - sergio) < 0.01 && Math.abs(res.c.luis - luis) < 0.01 && res.txt.includes('Sergio 60% · ' + dinero(sergio)) && res.txt.includes('Luis 40% · ' + dinero(luis)),
       'Socios 60/40: Sergio ' + dinero(sergio) + ', Luis ' + dinero(luis));
-    ok(res.txt.includes(dinero(sergio + 3500)) && /se le regresan \$3,500 \(gasolina, sellador acrílico\)/.test(res.txt) && res.txt.includes(dinero(luis + 4200)) && /se le regresan \$4,200 \(color y endurecedor\)/.test(res.txt),
+    ok(res.txt.includes(dinero(sergio + 13100)) && /se le regresan \$13,100 \(cuadrilla, gasolina, sellador acrílico\)/.test(res.txt) && res.txt.includes(dinero(luis + 22050)) && /se le regresan \$22,050 \(concreto premezclado, color y endurecedor\)/.test(res.txt),
       'A cada socio se le suma lo que pagó de su bolsa');
+    ok(Object.keys(leToca).every(k => Math.abs(res.c.leToca[k] - leToca[k]) < 0.01) && res.txt.includes('La empresa se queda con ' + dinero(r2(romsa + iva))) && /ROMSA \(se guarda\)/.test(res.txt) && !/Empresa \(cuenta\)/.test(res.txt),
+      'Al final: "La empresa se queda con ' + dinero(r2(romsa + iva)) + '" (ROMSA + IVA), cuenta "ROMSA (se guarda)"');
     const saldos = Object.keys(recibio).map(k => r2(recibio[k] - leToca[k]));
     ok(Math.abs(saldos.reduce((s, x) => s + x, 0)) < 0.02, 'Las cuentas cuadran (lo que sobra = lo que falta)');
     const esperadoMovs = [];
     // Luis tiene de más; Sergio y la empresa quedan como estén
     const deu = Object.keys(recibio).filter(k => recibio[k] - leToca[k] > 0.004).map(k => ({ k, m: r2(recibio[k] - leToca[k]) }));
     const acr = Object.keys(recibio).filter(k => recibio[k] - leToca[k] < -0.004).map(k => ({ k, m: r2(leToca[k] - recibio[k]) }));
-    ok(res.movs.length >= 1 && res.movs.length <= 2 && res.movs.every(m => /^(Empresa|Luis|Sergio) → (Empresa|Luis|Sergio) \$[\d,]+\.\d\d$/.test(m)),
+    ok(res.movs.length >= 1 && res.movs.length <= 2 && res.movs.every(m => /^(ROMSA \(se guarda\)|Luis|Sergio) → (ROMSA \(se guarda\)|Luis|Sergio) \$[\d,]+\.\d\d$/.test(m)),
       'Cómo quedan las cuentas: movimientos "quién → a quién $monto" ' + JSON.stringify(res.movs) + ' (sobra: ' + JSON.stringify(deu) + ', falta: ' + JSON.stringify(acr) + ')');
     const sumaMovs = res.movs.reduce((s, m) => s + parseFloat(m.replace(/.*\$/, '').replace(/,/g, '')), 0);
     ok(Math.abs(sumaMovs - acr.reduce((s, x) => s + x.m, 0)) < 0.02, 'Los movimientos cubren justo lo que le falta a quien no recibió suficiente');
@@ -170,6 +181,12 @@ const dinero = n => (n < 0 ? '-$' : '$') + Math.abs(r2(n)).toLocaleString('es-MX
     // Cerrar: queda de solo lectura; la lista muestra totales
     await a.click('#rp-res button:has-text("Cerrar reparto")'); await a.waitForTimeout(1200);
     ok(await a.evaluate(() => _rpEdit.estado === 'cerrado' && document.querySelectorAll('#rp-raiz input:not([disabled])').length === 0 && !document.querySelector('.rp-add') && /Marcar como pagado/.test(document.getElementById('rp-res').innerText)), 'Cerrar reparto: todo queda de solo lectura y ofrece "Marcar como pagado"');
+    await a.evaluate(() => document.getElementById('rp-raiz').scrollIntoView()); await a.waitForTimeout(200); await a.screenshot({ path: path.join(OUT, 'reparto_cerrado.png') });
+    await a.locator('#rp-res').screenshot({ path: path.join(OUT, 'reparto_resumen.png') });
+    ok(await a.evaluate(() => { const b = document.getElementById('rp-cerrado'); return !!b && /Este reparto está cerrado, por eso no se puede editar/.test(b.innerText) && /Reabrir para editar/.test(b.innerText); }), 'Cerrado: aviso arriba "está cerrado, por eso no se puede editar" con botón Reabrir');
+    await a.click('#rp-cerrado button'); await a.waitForTimeout(800);
+    ok(await a.evaluate(() => _rpEdit.estado === 'abierto' && !document.getElementById('rp-cerrado') && !document.getElementById('rp-romsa-pct').disabled), 'Reabrir desde el aviso: se puede volver a cambiar el %');
+    await a.click('#rp-res button:has-text("Cerrar reparto")'); await a.waitForTimeout(1200);
     await a.click('#rp-raiz .mod-header-back'); await a.waitForTimeout(600);
     const lista = await a.evaluate(() => ({ fila: (document.querySelector('.rp-tabla tbody tr') || {}).innerText, kpis: Array.from(document.querySelectorAll('.rp-kpi .v')).map(v => v.textContent), badge: document.getElementById('mod-badge-repartohome').style.display }));
     ok(/PRUEBA Piso estampado/.test(lista.fila) && /Cerrado/.test(lista.fila) && /HOME-20261212-904 · 85 m² · terminada/.test(lista.fila), 'La lista muestra la obra cerrada con folio, m² y fecha ' + JSON.stringify(lista.fila));
@@ -202,21 +219,44 @@ const dinero = n => (n < 0 ? '-$' : '$') + Math.abs(r2(n)).toLocaleString('es-MX
     await a.click('button:has-text("+ Agregar supervisión")'); await a.waitForTimeout(300);
     await a.keyboard.type('500'); await a.waitForTimeout(200);
     await supFila(1).locator('.c-pago > .rp-seg button', { hasText: 'Gael' }).click(); await a.waitForTimeout(250);
-    ok(await a.evaluate(() => !!document.querySelector('.rp-sub-pago')), 'Para Gael aparece "Se lo pagó" (Empresa / Luis / Sergio)');
+    ok(await a.evaluate(() => !!document.querySelector('.rp-sub-pago')), 'Para Gael aparece "Se lo pagó"');
+    ok(await a.evaluate(() => !/Empresa/.test(document.querySelector('.rp-sub-pago').innerText) && /Elige quién lo pagó/.test(document.querySelector('.rp-sub-pago').innerText)), '"Se lo pagó" de Gael: solo Luis o Sergio, y avisa si falta');
     await supFila(1).locator('.rp-sub-pago button', { hasText: 'Sergio' }).click(); await a.waitForTimeout(400);
     {
-      const cob = 10000, iva = r2(cob - cob / 1.08), util = r2(cob - iva - 1500), rom = r2(util * 0.2), rep = r2(util - rom), se = r2(rep * 0.6), lu = r2(rep - se);
+      const cob = 10000, iva = 0, util = r2(cob - iva - 1500), rom = r2(util * 0.2), rep = r2(util - rom), se = r2(rep * 0.6), lu = r2(rep - se);
       const toca = { empresa: r2(rom + iva), luis: r2(lu + 1000), sergio: r2(se + 500) }, rec = { empresa: 6000, luis: 0, sergio: 4000 };
       const x = await a.evaluate(() => ({ c: _rpCalc(_rpEdit), txt: document.getElementById('rp-res').innerText.replace(/\s+/g, ' '), movs: Array.from(document.querySelectorAll('.rp-mov')).map(m => m.innerText.replace('le pasa a', '').replace(/\s+/g, ' ').trim()), g: _rpEdit.gastos.map(g => [g.cat, g.para, g.pago, g.monto]) }));
-      ok(JSON.stringify(x.g) === JSON.stringify([['supervision', 'luis', 'empresa', 1000], ['supervision', 'gael', 'sergio', 500]]), 'Se guardan para quién y quién le pagó a Gael ' + JSON.stringify(x.g));
-      ok(Math.abs(x.c.utilidad - util) < 0.01 && x.txt.includes('Supervisión de obra - $1,500') && x.txt.includes('Utilidad ' + dinero(util)), 'La supervisión ($1,500) se resta de la utilidad');
+      ok(JSON.stringify(x.g) === JSON.stringify([['supervision', 'luis', '', 1000], ['supervision', 'gael', 'sergio', 500]]), 'Se guardan para quién y quién le pagó a Gael ' + JSON.stringify(x.g));
+      ok(Math.abs(x.c.utilidad - util) < 0.01 && x.txt.includes('Supervisión de obra - $1,500') && x.txt.includes('Utilidad ' + dinero(util).replace(/\.00$/, '')), 'La supervisión ($1,500) se resta de la utilidad');
       ok(x.txt.includes('+ supervisión $1,000') && x.txt.includes(dinero(lu + 1000)) && x.txt.includes('Gael supervisión de obra (gasto de la obra) $500') && /se le regresan \$500 \(supervisión de obra\)/.test(x.txt),
         'Luis: su parte + supervisión ' + dinero(lu + 1000) + '; Gael $500 como gasto; a Sergio se le regresan los $500 que le pagó');
       ok(Object.keys(toca).every(k => Math.abs(x.c.leToca[k] - toca[k]) < 0.01) && Object.keys(rec).every(k => Math.abs(x.c.recibio[k] - rec[k]) < 0.01), 'Le corresponde a cada quien con supervisión ' + JSON.stringify(x.c.leToca));
-      const esperados = ['Empresa → Luis ' + dinero(toca.luis), 'Empresa → Sergio ' + dinero(r2(toca.sergio - 4000))];
+      const esperados = ['ROMSA (se guarda) → Luis ' + dinero(toca.luis), 'ROMSA (se guarda) → Sergio ' + dinero(r2(toca.sergio - 4000))];
       ok(JSON.stringify(x.movs) === JSON.stringify(esperados), 'Movimientos con supervisión ' + JSON.stringify(x.movs));
     }
     await a.screenshot({ path: path.join(OUT, 'reparto_supervision.png'), fullPage: true });
+    // Conceptos del catálogo de Costeo (y de los costeos) para elegir
+    await a.evaluate(() => {
+      _costeoMateriales = [{ id: 'm1', nombre: 'Sellador PRUEBA catálogo', presentacion: 'Cubeta 19 L', precio: 850 }];
+      _costeoMO = [{ id: 'mo1', nombre: 'Oficial PRUEBA', costoPorUnidad: 95, unidad: 'm²' }];
+      _costeoIndirectos = { supervisorDia: 1500, fleteDefault: 1800, gasolinaSug: 2000, comidasSug: 750, casetasSug: 1200 };
+      _costeoCosteos = [{ id: 'cx', sistemas: [{ partidas: [{ tipo: 'material', descripcion: 'Concreto premezclado', costoUnit: 2100 }, { tipo: 'mo', descripcion: 'Cuadrilla', costoUnit: 3200 }] }] }];
+    });
+    await a.click('button:has-text("+ Agregar consumible")'); await a.waitForTimeout(300);
+    const dlc = await a.evaluate(() => ({ c: Array.from(document.querySelectorAll('#rp-dl-consumible option')).map(o => o.value), mo: Array.from(document.querySelectorAll('#rp-dl-mo option')).map(o => o.value), ind: Array.from(document.querySelectorAll('#rp-dl-indirecto option')).map(o => o.value), sup: Array.from(document.querySelectorAll('#rp-dl-supervision option')).map(o => o.value), lista: document.activeElement.getAttribute('list'), ph: document.activeElement.placeholder }));
+    ok(JSON.stringify(dlc.c) === JSON.stringify(['Sellador PRUEBA catálogo', 'Concreto premezclado']) && JSON.stringify(dlc.mo) === JSON.stringify(['Oficial PRUEBA', 'Cuadrilla']) && JSON.stringify(dlc.ind) === JSON.stringify(['Flete', 'Gasolina', 'Comidas', 'Casetas']) && JSON.stringify(dlc.sup) === JSON.stringify(['Supervisor de obra']) && dlc.lista === 'rp-dl-consumible' && dlc.ph === 'Escribe o elige del catálogo',
+      'Conceptos para elegir: catálogo de Costeo + conceptos de los costeos ' + JSON.stringify(dlc));
+    {
+      const idx = await a.evaluate(() => _rpEdit.gastos.length - 1);
+      const con = a.locator('input[oninput^="rpGasto(' + idx + ', \'concepto\'"]');
+      await con.fill('Sellador PRUEBA catálogo'); await con.dispatchEvent('change'); await a.waitForTimeout(400);
+      ok(await a.evaluate(i => _rpEdit.gastos[i].concepto === 'Sellador PRUEBA catálogo' && _rpEdit.gastos[i].monto === 850 && _rpEdit.gastos[i].detalle === '', idx), 'Al elegir un concepto del catálogo se llena el monto ($850)');
+      await a.click('button:has-text("+ Agregar mano de obra")'); await a.waitForTimeout(300);
+      const con2 = a.locator('input[oninput^="rpGasto(' + (idx + 1) + ', \'concepto\'"]');
+      await con2.fill('Oficial PRUEBA'); await con2.dispatchEvent('change'); await a.waitForTimeout(400);
+      ok(await a.evaluate(i => _rpEdit.gastos[i].monto === 95 && _rpEdit.gastos[i].detalle === 'por m²', idx + 1), 'Mano de obra del catálogo: monto y unidad');
+      await a.screenshot({ path: path.join(OUT, 'reparto_catalogo.png'), fullPage: true });
+    }
     await a.waitForTimeout(1200);
     await a.click('#rp-raiz .mod-header-back'); await a.waitForTimeout(600);
     const supMes = await a.evaluate(() => (document.getElementById('rp-sup-mes') || {}).innerText || '');
