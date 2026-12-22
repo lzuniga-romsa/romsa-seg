@@ -929,6 +929,17 @@ body.in-repartohome #app{padding-bottom:0 !important;}
 .rp-parte b{font-size:17px;font-variant-numeric:tabular-nums;}
 .rp-parte small{flex-basis:100%;opacity:.7;font-size:11.5px;}
 .rp-parte.emp b{color:#F3C77B;}
+.rp-parte.gael b{font-size:14px;opacity:.85;}
+.rp-cta{border:1px solid rgba(11,31,58,.1);border-radius:10px;padding:9px 11px;margin-top:8px;font-size:12.5px;}
+.rp-cta-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;}
+.rp-cta-h b{font-size:13.5px;}
+.rp-cta-e{font-size:11.5px;font-weight:700;border-radius:999px;padding:3px 9px;white-space:nowrap;}
+.rp-cta-e.sale{background:#FDECEA;color:#9B2C1F;}
+.rp-cta-e.entra{background:#E3F2E8;color:#14532D;}
+.rp-cta-e.ok{background:#EEF1F5;color:rgba(11,31,58,.7);}
+.rp-cta-l{display:flex;justify-content:space-between;gap:8px;color:rgba(11,31,58,.7);padding:1px 0;font-variant-numeric:tabular-nums;}
+.rp-cta-l.t{color:#0B1F3A;font-weight:600;}
+.rp-nota-gastos{margin:0 0 10px;}
 .rp-sub-pago .rp-lbl{margin-bottom:3px;}
 .rp-sup-mes{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;background:#fff;border:1px solid rgba(11,31,58,.12);border-radius:12px;padding:10px 14px;margin-top:10px;font-size:13px;font-variant-numeric:tabular-nums;}
 .rp-sup-mes b{font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:rgba(11,31,58,.6);margin-right:4px;}
@@ -41586,7 +41597,7 @@ const RP_ROMSA_PCT_DEFAULT = 20;
 const RP_SERGIO_PCT_DEFAULT = 60;
 const RP_IVA_PCT_DEFAULT = 8;
 const RP_CATS = [
-  { k: "consumible", t: "Consumibles", add: "+ Agregar consumible", det: "Proveedor" },
+  { k: "consumible", t: "Materiales", add: "+ Agregar material", det: "Proveedor" },
   { k: "mo", t: "Mano de obra", add: "+ Agregar mano de obra", det: "Detalle" },
   { k: "supervision", t: "Supervisión de obra", add: "+ Agregar supervisión", det: "Detalle" },
   { k: "indirecto", t: "Indirectos", add: "+ Agregar indirecto", det: "Detalle" }
@@ -41635,25 +41646,26 @@ function _rpFechaCorta(f){
 }
 function _rpId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 function _rpNombreQuien(k){ var q = RP_QUIEN.find(function(x){ return x.k === k; }); return q ? q.t : ""; }
-// Partes finales de cada quien (= "le corresponde"): utilidad + lo que pagó de su bolsa + su supervisión
+// Cuánto le toca a cada quien: su % de la utilidad (+ su supervisión; ROMSA + IVA si hay)
 function _rpPartesDe(c){
-  var det = function(k){
-    var p = ["utilidad " + _rpMoney(c[k], true)];
-    if(c.sup[k]) p.push("supervisión " + _rpMoney(c.sup[k], true));
-    if(c.pago[k]) p.push("se le regresan " + _rpMoney(c.pago[k], true));
-    return p.join(" + ");
+  var det = function(k, pct){
+    var p = _rpPct(pct) + " de la utilidad a repartir (" + _rpMoney(c[k], true) + ")";
+    if(c.sup[k]) p += " + supervisión " + _rpMoney(c.sup[k], true);
+    return p;
   };
   return [
-    { k: "sergio", t: "Parte de Sergio", m: c.leToca.sergio, d: det("sergio") },
-    { k: "luis", t: "Parte de Luis", m: c.leToca.luis, d: det("luis") },
+    { k: "sergio", t: "Parte de Sergio", m: c.leToca.sergio, d: det("sergio", c.sergioPct) },
+    { k: "luis", t: "Parte de Luis", m: c.leToca.luis, d: det("luis", _rpR(100 - c.sergioPct)) },
     { k: "empresa", t: "Parte de ROMSA (la empresa)", m: c.leToca.empresa, d: _rpPct(c.romsaPct) + " de la utilidad" + (c.iva ? " + IVA " + _rpMoney(c.iva, true) + " para el SAT" : "") + ". Se guarda." }
   ];
 }
 function _rpHtmlPartes(c){
-  return '<div class="rp-guarda" id="rp-partes"><div class="rp-partes-h">Así queda el reparto</div>'
+  return '<div class="rp-guarda" id="rp-partes"><div class="rp-partes-h">Cuánto le toca a cada quien</div>'
     + _rpPartesDe(c).map(function(x){
       return '<div class="rp-parte' + (x.k === "empresa" ? ' emp' : '') + '"><span>' + x.t + ':</span><b>' + _rpMoney(x.m, true) + '</b><small>' + _rpEsc(x.d) + '</small></div>';
-    }).join("") + '</div>';
+    }).join("")
+    + (c.sup.gael ? '<div class="rp-parte gael"><span>Gael (supervisión):</span><b>' + _rpMoney(c.sup.gael, true) + '</b><small>Es gasto de la obra: ya está descontado de la utilidad.</small></div>' : '')
+    + '</div>';
 }
 function _rpNombreCuenta(k){ return k === "empresa" ? "ROMSA (se guarda)" : _rpNombreQuien(k); }
 function _rpFaltaPago(g){ return (g.pago === "luis" || g.pago === "sergio") ? "" : '<div class="rp-falta">Elige quién lo pagó</div>'; }
@@ -41796,15 +41808,16 @@ function _rpCalc(r){
   var recibio = { empresa: 0, luis: 0, sergio: 0 };
   recibidos.forEach(function(c){ if(recibio[c.recibio] !== undefined) recibio[c.recibio] += _rpNum(c.monto); });
   Object.keys(recibio).forEach(function(k){ recibio[k] = _rpR(recibio[k]); });
-  // Le corresponde = su parte + lo que pagó de su bolsa + su supervisión
-  // (+ el IVA para la empresa, que lo paga al SAT)
+  // Le toca = su parte de la utilidad (+ su supervisión; a ROMSA, + el IVA para el SAT).
+  // Tiene = lo que cobró menos lo que pagó de gastos con el dinero de la obra.
+  // Lo que tiene de más lo entrega; lo que le falta lo recibe.
   var leToca = {
-    empresa: _rpR(romsa + iva + pago.empresa),
-    luis: _rpR(luis + pago.luis + sup.luis),
-    sergio: _rpR(sergio + pago.sergio + sup.sergio)
+    empresa: _rpR(romsa + iva),
+    luis: _rpR(luis + sup.luis),
+    sergio: _rpR(sergio + sup.sergio)
   };
-  var saldo = {};
-  Object.keys(leToca).forEach(function(k){ saldo[k] = _rpR(recibio[k] - leToca[k]); });
+  var tiene = {}, saldo = {};
+  Object.keys(leToca).forEach(function(k){ tiene[k] = _rpR(recibio[k] - pago[k]); saldo[k] = _rpR(tiene[k] - leToca[k]); });
   // Movimientos: quien tiene de más le pasa a quien le falta
   var deudores = Object.keys(saldo).filter(function(k){ return saldo[k] > 0.004; }).map(function(k){ return { k: k, m: saldo[k] }; });
   var acreedores = Object.keys(saldo).filter(function(k){ return saldo[k] < -0.004; }).map(function(k){ return { k: k, m: -saldo[k] }; });
@@ -41826,7 +41839,7 @@ function _rpCalc(r){
     utilidad: utilidad, margen: ingreso > 0 ? utilidad / ingreso * 100 : 0,
     margenEst: (ventaSinIva > 0 && estimado > 0) ? (ventaSinIva - estimado) / ventaSinIva * 100 : null,
     romsaPct: romsaPct, sergioPct: sergioPct, romsa: romsa, repartir: repartir, sergio: sergio, luis: luis,
-    pago: pago, pagoDet: pagoDet, sup: sup, sinPago: _rpR(sinPago), recibio: recibio, leToca: leToca, saldo: saldo, movs: movs
+    pago: pago, pagoDet: pagoDet, sup: sup, sinPago: _rpR(sinPago), recibio: recibio, tiene: tiene, leToca: leToca, saldo: saldo, movs: movs
   };
 }
 
@@ -41980,7 +41993,6 @@ function _rpRenderLista(raiz){
 function _rpNotaSocioMes(sup, pago){
   var p = [];
   if(sup) p.push('+ ' + _rpMoney(sup, false) + ' supervisión');
-  if(pago) p.push('+ ' + _rpMoney(pago, false) + ' de su bolsa');
   return p.length ? p.join(" · ") : 'su parte de la utilidad';
 }
 function _rpNombreEstado(k){ var e = RP_ESTADOS.find(function(x){ return x.k === k; }); return e ? e.t : "Abierto"; }
@@ -42071,6 +42083,7 @@ function _rpRenderDetalle(raiz){
     h += '<label class="rp-iva"><input type="checkbox"' + (r.conIva ? " checked" : "") + dis + ' onchange="rpCampo(\'conIva\', this.checked)"><span>Agregar IVA ' + (Number(r.ivaPct) || RP_IVA_PCT_DEFAULT) + '% (solo si la obra se facturó)<small>Se aparta para pagarlo al SAT y no entra en la utilidad. Si se cobró en efectivo sin factura, déjalo sin marcar.</small></span></label>';
     h += '</div>';
   } else {
+    h += '<div class="rp-nota rp-nota-gastos">"Lo pagó" = quién sacó el dinero para pagarlo (normalmente dinero de la obra que tenía en mano).</div>';
     RP_CATS.forEach(function(cat){
       var filas = [];
       (r.gastos || []).forEach(function(g, i){ if(g.cat === cat.k) filas.push({ g: g, i: i }); });
@@ -42139,41 +42152,40 @@ function _rpHtmlResumen(r, c){
   h += '<div class="rp-caja"><span class="rp-lbl">Para ROMSA (empresa)</span><div class="rp-pcts">'
     + [10, 15, 20, 25].map(function(p){ return '<button type="button"' + dis + ' class="' + (c.romsaPct === p ? "on" : "") + '" onclick="rpSetRomsa(' + p + ')">' + p + '%</button>'; }).join("")
     + '<input class="rp-in" id="rp-romsa-pct" inputmode="decimal" aria-label="Porcentaje para ROMSA" value="' + c.romsaPct + '"' + dis + ' onchange="rpSetRomsa(this.value)"></div></div>';
-  h += '<div class="rp-emp"><div><b>ROMSA</b><small>' + _rpPct(c.romsaPct) + ' de la utilidad</small></div><div class="m">' + _rpMoney(c.romsa) + '</div></div>';
   h += '<div class="rp-caja"><span class="rp-lbl">Reparto entre socios</span><div class="rp-split">'
     + '<div class="rp-campo"><label for="rp-pct-s">Sergio %</label><input id="rp-pct-s" class="rp-in" inputmode="decimal" value="' + c.sergioPct + '"' + dis + ' onchange="rpSetSergio(this.value)"></div>'
     + '<div class="rp-campo"><label for="rp-pct-l">Luis %</label><input id="rp-pct-l" class="rp-in" inputmode="decimal" value="' + _rpR(100 - c.sergioPct) + '"' + dis + ' onchange="rpSetSergio(100 - _rpNum(this.value))"></div>'
     + '</div></div>';
-  h += '<div class="rp-fila" style="margin-top:6px"><span>A repartir</span><span><b>' + _rpMoney(c.repartir) + '</b></span></div>';
-  h += '<div class="rp-socios">' + [["sergio", "Sergio", c.sergioPct], ["luis", "Luis", _rpR(100 - c.sergioPct)]].map(function(s){
-    var k = s[0], parte = c[k], pago = c.pago[k], sup = c.sup[k];
-    return '<div class="rp-socio ' + k + '"><div class="nom">' + s[1] + '</div><div class="pct">' + _rpPct(s[2]) + ' · ' + _rpMoney(parte, true) + '</div>'
-      + '<div class="m" id="rp-total-' + k + '">' + _rpMoney(parte + pago + sup, true) + '</div>'
-      + '<div class="det">Su parte ' + _rpMoney(parte, true)
-      + (sup ? '<br>+ supervisión ' + _rpMoney(sup) : '')
-      + (pago ? '<br>+ se le regresan ' + _rpMoney(pago) + ' (' + _rpEsc(c.pagoDet[k].slice(0, 3).join(", ").toLowerCase()) + (c.pagoDet[k].length > 3 ? '…' : '') + ')' : '') + '</div></div>';
-  }).join("") + '</div>';
-  if(c.sup.gael) h += '<div class="rp-emp"><div><b>Gael</b><small>supervisión de obra (gasto de la obra)</small></div><div class="m">' + _rpMoney(c.sup.gael) + '</div></div>';
+  h += '<div class="rp-fila" style="margin-top:6px"><span>ROMSA (' + _rpPct(c.romsaPct) + ')</span><span>' + _rpMoney(c.romsa, true) + '</span></div>';
+  h += '<div class="rp-fila"><span>A repartir entre socios</span><span><b>' + _rpMoney(c.repartir, true) + '</b></span></div>';
+  h += _rpHtmlPartes(c);
   if(c.sup.sinPara) h += '<div class="rp-aviso">Hay ' + _rpMoney(c.sup.sinPara) + ' de supervisión sin "para quién": elige Luis, Sergio o Gael en Gastos.</div>';
-  // Cuentas
-  h += '<div class="rp-cuentas"><h4>Cómo quedan las cuentas</h4>';
+  // Cuentas: quién tiene el dinero de la obra y quién le pasa a quién
+  h += '<div class="rp-cuentas"><h4>Quién tiene el dinero y quién le pasa a quién</h4>';
   if(!c.cobrado){
     h += '<div class="rp-nota" style="margin-top:0">Captura en Cobros quién recibió el anticipo y el finiquito.</div>';
   } else {
-    h += '<div class="rp-tiene"><span class="h">Quién</span><span class="h r">Recibió</span><span class="h r">Le corresponde</span>'
-      + RP_QUIEN.map(function(q){ return '<span>' + _rpNombreCuenta(q.k) + '</span><span class="r">' + _rpMoney(c.recibio[q.k], true) + '</span><span class="r">' + _rpMoney(c.leToca[q.k], true) + '</span>'; }).join("")
-      + '</div>';
-    if(c.movs.length){
+    h += [["sergio", "Sergio"], ["luis", "Luis"], ["empresa", "ROMSA (se guarda)"]].map(function(q){
+      var k = q[0], d = c.saldo[k];
+      var est = Math.abs(d) <= 0.004 ? '<span class="rp-cta-e ok">Queda a mano</span>' : (d > 0 ? '<span class="rp-cta-e sale">Entrega ' + _rpMoney(d, true) + '</span>' : '<span class="rp-cta-e entra">Recibe ' + _rpMoney(-d, true) + '</span>');
+      return '<div class="rp-cta" id="rp-cta-' + k + '"><div class="rp-cta-h"><b>' + q[1] + '</b>' + est + '</div>'
+        + '<div class="rp-cta-l"><span>Cobró del cliente</span><span>' + _rpMoney(c.recibio[k], true) + '</span></div>'
+        + (c.pago[k] ? '<div class="rp-cta-l"><span>' + (k === "empresa" ? 'Gastos sin "lo pagó"' : 'Pagó gastos de la obra') + '</span><span>- ' + _rpMoney(c.pago[k], true) + '</span></div>' : '')
+        + '<div class="rp-cta-l t"><span>Tiene de la obra</span><span>' + _rpMoney(c.tiene[k], true) + '</span></div>'
+        + '<div class="rp-cta-l t"><span>Le toca</span><span>' + _rpMoney(c.leToca[k], true) + '</span></div>'
+        + '</div>';
+    }).join("");
+    if(c.sinPago > 0){
+      h += '<div class="rp-aviso" id="rp-aviso-pago">Falta elegir quién pagó ' + _rpMoney(c.sinPago, true) + ' en gastos. Elige Luis o Sergio en Gastos para ver quién le pasa a quién.</div>';
+    } else if(c.movs.length){
       h += c.movs.map(function(m){ return '<div class="rp-mov"><span>' + _rpNombreCuenta(m.de) + '</span><span aria-hidden="true">→</span><span class="sr-only" style="position:absolute;left:-9999px">le pasa a</span><span>' + _rpNombreCuenta(m.a) + '</span><span class="m">' + _rpMoney(m.m, true) + '</span></div>'; }).join("");
     } else {
       h += '<div class="rp-mov ok">Cada quien ya tiene lo suyo.</div>';
     }
-    h += '<div class="rp-nota">"Le corresponde" = su parte + lo que pagó de su bolsa' + ((c.sup.luis || c.sup.sergio) ? ' + su supervisión' : '') + (c.iva ? ' (a la empresa se le suma el IVA)' : '') + '. Con ' + (c.movs.length === 1 ? 'este movimiento' : 'estos movimientos') + ' cada quien queda con lo suyo.</div>';
+    h += '<div class="rp-nota">"Pagó gastos" es el dinero de la obra que cada quien usó para pagar materiales, mano de obra, etc. "Tiene de la obra" = lo que cobró menos lo que pagó.' + (c.movs.length && !c.sinPago ? ' Con ' + (c.movs.length === 1 ? 'este movimiento' : 'estos movimientos') + ' cada quien queda con lo que le toca.' : '') + '</div>';
   }
   if(c.sinQuien > 0) h += '<div class="rp-aviso">Hay ' + _rpMoney(c.sinQuien) + ' en cobros sin "lo recibió": no cuentan hasta que digas quién los recibió.</div>';
-  if(c.sinPago > 0) h += '<div class="rp-aviso" id="rp-aviso-pago">Hay ' + _rpMoney(c.sinPago) + ' en gastos sin "lo pagó": elige Luis o Sergio en Gastos.</div>';
   h += '</div>';
-  h += _rpHtmlPartes(c);
   // Acciones
   h += '<div class="rp-acc"><button type="button" class="rp-btn" onclick="rpDescargarPdf()">Descargar PDF</button>';
   if(est === "abierto") h += '<button type="button" class="rp-btn rp-btn-pri" onclick="rpSetEstado(\'cerrado\')">Cerrar reparto</button>';
@@ -42554,17 +42566,16 @@ async function rpDescargarPdf(){
   linea("A repartir", m(c.repartir), { bold: true });
   linea("Sergio  " + _rpPct(c.sergioPct), m(c.sergio), { indent: 3 });
   linea("Luis  " + _rpPct(_rpR(100 - c.sergioPct)), m(c.luis), { indent: 3 });
-  if(c.pago.sergio) linea("Se le regresan a Sergio (pagó de su bolsa)", m(c.pago.sergio), { indent: 3, color: gris });
-  if(c.pago.luis) linea("Se le regresan a Luis (pagó de su bolsa)", m(c.pago.luis), { indent: 3, color: gris });
   if(c.sup.sergio) linea("Supervisión de obra para Sergio", m(c.sup.sergio), { indent: 3, color: gris });
   if(c.sup.luis) linea("Supervisión de obra para Luis", m(c.sup.luis), { indent: 3, color: gris });
   if(c.sup.gael) linea("Supervisión de obra para Gael (gasto)", m(c.sup.gael), { indent: 3, color: gris });
-  titulo("Así queda el reparto");
+  titulo("Cuánto le toca a cada quien");
   _rpPartesDe(c).forEach(function(x){ linea(x.t, m(x.m), { bold: true }); linea(x.d, null, { indent: 3, color: gris, size: 8.5 }); });
-  titulo("Cómo quedan las cuentas");
-  RP_QUIEN.forEach(function(q){ linea(_rpNombreCuenta(q.k) + ":  recibió " + m(c.recibio[q.k]), "le corresponde " + m(c.leToca[q.k])); });
+  titulo("Quién tiene el dinero y quién le pasa a quién");
+  RP_QUIEN.forEach(function(q){ var k = q.k; linea(_rpNombreCuenta(k) + ":  cobró " + m(c.recibio[k]) + (c.pago[k] ? "  -  pagó gastos " + m(c.pago[k]) : "") + "  =  tiene " + m(c.tiene[k]), "le toca " + m(c.leToca[k])); });
   y += 2;
-  if(c.movs.length) c.movs.forEach(function(mv){ linea(_rpNombreCuenta(mv.de) + " le pasa a " + _rpNombreCuenta(mv.a), m(mv.m), { bold: true, color: [20, 83, 45] }); });
+  if(c.sinPago > 0) linea("Falta elegir quién pagó " + m(c.sinPago) + " en gastos.", null, { color: cobre });
+  else if(c.movs.length) c.movs.forEach(function(mv){ linea(_rpNombreCuenta(mv.de) + " le pasa a " + _rpNombreCuenta(mv.a), m(mv.m), { bold: true, color: [20, 83, 45] }); });
   else linea("Cada quien ya tiene lo suyo.", null, { color: gris });
   pdf.setFontSize(8); pdf.setTextColor.apply(pdf, gris);
   pdf.text("Documento interno de socios. Generado " + new Date().toLocaleString("es-MX"), M, H - 8);
