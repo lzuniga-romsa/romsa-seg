@@ -105,8 +105,8 @@ const dinero = n => (n < 0 ? '-$' : '$') + Math.abs(r2(n)).toLocaleString('es-MX
 
     // Gastos: corregir montos reales y quién pagó; agregar uno
     await a.click('.rp-tabs button:has-text("Gastos")'); await a.waitForTimeout(300);
-    ok(await a.evaluate(() => document.querySelectorAll('.rp-gt .rp-falta').length === 4 && Array.from(document.querySelectorAll('.rp-gt .c-pago')).every(td => !/Empresa/.test(td.innerText) && /Luis/.test(td.innerText) && /Sergio/.test(td.innerText)) && /en gastos sin "lo pagó"/.test(document.getElementById('rp-res').innerText)),
-      'Gastos: "Lo pagó" solo Luis o Sergio (la empresa nunca paga) y avisa "Elige quién lo pagó"');
+    ok(await a.evaluate(() => document.querySelectorAll('.rp-gt .rp-falta').length === 4 && Array.from(document.querySelectorAll('.rp-gt .c-pago')).every(td => !/Empresa/.test(td.innerText) && /Luis/.test(td.innerText) && /Sergio/.test(td.innerText)) && /Falta elegir quién pagó/.test(document.getElementById('rp-res').innerText) && document.querySelectorAll('#rp-res .rp-mov').length === 0 && /Materiales/i.test(document.querySelector('.rp-sec h3').innerText) && /"Lo pagó" = quién sacó el dinero/.test(document.getElementById('rp-raiz').innerText)),
+      'Gastos: primera sección "Materiales"; "Lo pagó" solo Luis o Sergio; sin elegir quién pagó no muestra movimientos y lo avisa');
     const monto = i => a.locator('#rp-g-mon-' + i);
     ok(await a.evaluate(() => { const g = _rpEdit.gastos[0]; return g.cant === 8.5 && g.pu === 2100 && g.detalle === '' && document.getElementById('rp-g-cant-0').value === '8.5' && document.getElementById('rp-g-pu-0').value === '2,100' && document.getElementById('rp-g-mon-0').value === '17,850'; }),
       'Del costeo: cantidad 8.5 × precio unitario $2,100 = $17,850 en sus propias columnas');
@@ -117,8 +117,8 @@ const dinero = n => (n < 0 ? '-$' : '$') + Math.abs(r2(n)).toLocaleString('es-MX
     await fila(1).locator('button', { hasText: 'Luis' }).click(); await a.waitForTimeout(200);
     await monto(3).fill('1200'); await a.waitForTimeout(150);
     await fila(3).locator('button', { hasText: 'Sergio' }).click(); await a.waitForTimeout(200);
-    await a.click('button:has-text("+ Agregar consumible")'); await a.waitForTimeout(300);
-    ok(await a.evaluate(() => document.activeElement && document.activeElement.getAttribute('oninput') === "rpGasto(4, 'concepto', this.value, true)"), 'Al agregar un consumible el cursor queda en su concepto');
+    await a.click('button:has-text("+ Agregar material")'); await a.waitForTimeout(300);
+    ok(await a.evaluate(() => document.activeElement && document.activeElement.getAttribute('oninput') === "rpGasto(4, 'concepto', this.value, true)"), 'Al agregar un material el cursor queda en su concepto');
     await a.keyboard.type('Sellador acrílico');
     await a.locator('input[oninput^="rpGasto(4, \'detalle\'"]').fill('Ferremateriales');
     await monto(4).fill('2300'); await a.waitForTimeout(150);
@@ -129,23 +129,29 @@ const dinero = n => (n < 0 ? '-$' : '$') + Math.abs(r2(n)).toLocaleString('es-MX
     // Cálculo esperado (independiente del CRM)
     const cobrado = 68000, iva = r2(cobrado - cobrado / 1.08), ingreso = r2(cobrado - iva), gastos = 24350 + 9600 + 1200;
     const utilidad = r2(ingreso - gastos), romsa = r2(utilidad * 0.2), repartir = r2(utilidad - romsa), sergio = r2(repartir * 0.6), luis = r2(repartir - sergio);
-    const leToca = { empresa: r2(romsa + iva), luis: r2(luis + 17850 + 4200), sergio: r2(sergio + 9600 + 1200 + 2300) };
+    const leToca = { empresa: r2(romsa + iva), luis: luis, sergio: sergio };
     const recibio = { empresa: 40800, luis: 27200, sergio: 0 };
+    const tiene = { empresa: 40800, luis: r2(27200 - 17850 - 4200), sergio: r2(0 - 9600 - 1200 - 2300) };
     const res = await a.evaluate(() => ({ txt: document.getElementById('rp-res').innerText.replace(/\s+/g, ' '), movs: Array.from(document.querySelectorAll('.rp-mov')).map(m => m.innerText.replace('le pasa a', '').replace(/\s+/g, ' ').trim()), c: _rpCalc(_rpEdit) }));
-    ok(res.txt.includes('IVA 8% (para el SAT) - ' + dinero(iva).replace('.04', '.04')) && res.txt.includes('Utilidad ' + dinero(utilidad)) && res.txt.includes('ROMSA 20% de la utilidad ' + dinero(romsa)),
+    ok(res.txt.includes('IVA 8% (para el SAT) - ' + dinero(iva).replace('.04', '.04')) && res.txt.includes('Utilidad ' + dinero(utilidad)) && Math.abs(res.c.romsa - romsa) < 0.01,
       'Reparto: aparta el IVA, utilidad ' + dinero(utilidad) + ' y ROMSA 20% ' + dinero(romsa));
-    ok(Math.abs(res.c.sergio - sergio) < 0.01 && Math.abs(res.c.luis - luis) < 0.01 && res.txt.includes('Sergio 60% · ' + dinero(sergio)) && res.txt.includes('Luis 40% · ' + dinero(luis)),
+    ok(Math.abs(res.c.sergio - sergio) < 0.01 && Math.abs(res.c.luis - luis) < 0.01 && res.txt.includes('60% de la utilidad a repartir (' + dinero(sergio) + ')') && res.txt.includes('40% de la utilidad a repartir (' + dinero(luis) + ')'),
       'Socios 60/40: Sergio ' + dinero(sergio) + ', Luis ' + dinero(luis));
-    ok(res.txt.includes(dinero(sergio + 13100)) && /se le regresan \$13,100 \(cuadrilla, gasolina, sellador acrílico\)/.test(res.txt) && res.txt.includes(dinero(luis + 22050)) && /se le regresan \$22,050 \(concreto premezclado, color y endurecedor\)/.test(res.txt),
-      'A cada socio se le suma lo que pagó de su bolsa');
-    ok(Object.keys(leToca).every(k => Math.abs(res.c.leToca[k] - leToca[k]) < 0.01) && /Así queda el reparto/i.test(res.txt) && res.txt.includes('Parte de Sergio: ' + dinero(leToca.sergio)) && res.txt.includes('Parte de Luis: ' + dinero(leToca.luis)) && res.txt.includes('Parte de ROMSA (la empresa): ' + dinero(r2(romsa + iva))) && /ROMSA \(se guarda\)/.test(res.txt) && !/Empresa \(cuenta\)/.test(res.txt),
+    {
+      const cta = await a.evaluate(() => Object.fromEntries(['sergio', 'luis', 'empresa'].map(k => [k, document.getElementById('rp-cta-' + k).innerText.replace(/\s+/g, ' ')])));
+      ok(cta.sergio.includes('Cobró del cliente $0.00') && cta.sergio.includes('Pagó gastos de la obra - $13,100.00') && cta.sergio.includes('Tiene de la obra -$13,100.00') && cta.sergio.includes('Le toca ' + dinero(sergio)) && cta.sergio.includes('Recibe ' + dinero(sergio + 13100))
+        && cta.luis.includes('Cobró del cliente $27,200.00') && cta.luis.includes('Pagó gastos de la obra - $22,050.00') && cta.luis.includes('Tiene de la obra $5,150.00') && cta.luis.includes('Le toca ' + dinero(luis)) && cta.luis.includes('Recibe ' + dinero(r2(luis - 5150)))
+        && cta.empresa.includes('Tiene de la obra $40,800.00') && cta.empresa.includes('Le toca ' + dinero(r2(romsa + iva))) && cta.empresa.includes('Entrega ' + dinero(r2(40800 - romsa - iva))) && !/se le regresan|de su bolsa/.test(res.txt),
+        'Cada quien: cobró − pagó gastos (dinero de la obra) = tiene; le toca su parte; entrega o recibe la diferencia ' + JSON.stringify(cta));
+    }
+    ok(Object.keys(leToca).every(k => Math.abs(res.c.leToca[k] - leToca[k]) < 0.01) && /Cuánto le toca a cada quien/i.test(res.txt) && res.txt.includes('Parte de Sergio: ' + dinero(leToca.sergio)) && res.txt.includes('Parte de Luis: ' + dinero(leToca.luis)) && res.txt.includes('Parte de ROMSA (la empresa): ' + dinero(r2(romsa + iva))) && /ROMSA \(se guarda\)/.test(res.txt) && !/Empresa \(cuenta\)/.test(res.txt),
       'Al final: "Parte de Sergio ' + dinero(leToca.sergio) + ' / Parte de Luis ' + dinero(leToca.luis) + ' / Parte de ROMSA (la empresa) ' + dinero(r2(romsa + iva)) + '", cuenta "ROMSA (se guarda)"');
-    const saldos = Object.keys(recibio).map(k => r2(recibio[k] - leToca[k]));
+    const saldos = Object.keys(tiene).map(k => r2(tiene[k] - leToca[k]));
     ok(Math.abs(saldos.reduce((s, x) => s + x, 0)) < 0.02, 'Las cuentas cuadran (lo que sobra = lo que falta)');
     const esperadoMovs = [];
     // Luis tiene de más; Sergio y la empresa quedan como estén
-    const deu = Object.keys(recibio).filter(k => recibio[k] - leToca[k] > 0.004).map(k => ({ k, m: r2(recibio[k] - leToca[k]) }));
-    const acr = Object.keys(recibio).filter(k => recibio[k] - leToca[k] < -0.004).map(k => ({ k, m: r2(leToca[k] - recibio[k]) }));
+    const deu = Object.keys(tiene).filter(k => tiene[k] - leToca[k] > 0.004).map(k => ({ k, m: r2(tiene[k] - leToca[k]) }));
+    const acr = Object.keys(tiene).filter(k => tiene[k] - leToca[k] < -0.004).map(k => ({ k, m: r2(leToca[k] - tiene[k]) }));
     ok(res.movs.length >= 1 && res.movs.length <= 2 && res.movs.every(m => /^(ROMSA \(se guarda\)|Luis|Sergio) → (ROMSA \(se guarda\)|Luis|Sergio) \$[\d,]+\.\d\d$/.test(m)),
       'Cómo quedan las cuentas: movimientos "quién → a quién $monto" ' + JSON.stringify(res.movs) + ' (sobra: ' + JSON.stringify(deu) + ', falta: ' + JSON.stringify(acr) + ')');
     const sumaMovs = res.movs.reduce((s, m) => s + parseFloat(m.replace(/.*\$/, '').replace(/,/g, '')), 0);
@@ -153,7 +159,7 @@ const dinero = n => (n < 0 ? '-$' : '$') + Math.abs(r2(n)).toLocaleString('es-MX
 
     // % ROMSA y reparto entre socios
     await a.click('#rp-res .rp-pcts button:has-text("15%")'); await a.waitForTimeout(300);
-    ok(await a.evaluate(() => _rpEdit.romsaPct === 15 && /ROMSA 15% de la utilidad/.test(document.getElementById('rp-res').innerText.replace(/\s+/g, ' '))), 'Atajo 15% cambia lo de ROMSA');
+    ok(await a.evaluate(() => _rpEdit.romsaPct === 15 && /Parte de ROMSA \(la empresa\): \$[\d,.]+ 15% de la utilidad/.test(document.getElementById('rp-res').innerText.replace(/\s+/g, ' '))), 'Atajo 15% cambia lo de ROMSA');
     await a.fill('#rp-romsa-pct', '17.5'); await a.press('#rp-romsa-pct', 'Tab'); await a.waitForTimeout(300);
     ok(await a.evaluate(() => _rpEdit.romsaPct === 17.5), '% de ROMSA libre (17.5%)');
     await a.fill('#rp-pct-l', '50'); await a.press('#rp-pct-l', 'Tab'); await a.waitForTimeout(300);
@@ -227,14 +233,14 @@ const dinero = n => (n < 0 ? '-$' : '$') + Math.abs(r2(n)).toLocaleString('es-MX
     await supFila(1).locator('.rp-sub-pago button', { hasText: 'Sergio' }).click(); await a.waitForTimeout(400);
     {
       const cob = 10000, iva = 0, util = r2(cob - iva - 1500), rom = r2(util * 0.2), rep = r2(util - rom), se = r2(rep * 0.6), lu = r2(rep - se);
-      const toca = { empresa: r2(rom + iva), luis: r2(lu + 1000), sergio: r2(se + 500) }, rec = { empresa: 6000, luis: 0, sergio: 4000 };
+      const toca = { empresa: r2(rom + iva), luis: r2(lu + 1000), sergio: se }, rec = { empresa: 6000, luis: 0, sergio: 4000 };
       const x = await a.evaluate(() => ({ c: _rpCalc(_rpEdit), txt: document.getElementById('rp-res').innerText.replace(/\s+/g, ' '), movs: Array.from(document.querySelectorAll('.rp-mov')).map(m => m.innerText.replace('le pasa a', '').replace(/\s+/g, ' ').trim()), g: _rpEdit.gastos.map(g => [g.cat, g.para, g.pago, g.monto]) }));
       ok(JSON.stringify(x.g) === JSON.stringify([['supervision', 'luis', '', 1000], ['supervision', 'gael', 'sergio', 500]]), 'Se guardan para quién y quién le pagó a Gael ' + JSON.stringify(x.g));
       ok(Math.abs(x.c.utilidad - util) < 0.01 && x.txt.includes('Supervisión de obra - $1,500') && x.txt.includes('Utilidad ' + dinero(util).replace(/\.00$/, '')), 'La supervisión ($1,500) se resta de la utilidad');
-      ok(x.txt.includes('+ supervisión $1,000') && x.txt.includes(dinero(lu + 1000)) && x.txt.includes('Gael supervisión de obra (gasto de la obra) $500') && /se le regresan \$500 \(supervisión de obra\)/.test(x.txt),
-        'Luis: su parte + supervisión ' + dinero(lu + 1000) + '; Gael $500 como gasto; a Sergio se le regresan los $500 que le pagó');
-      ok(Object.keys(toca).every(k => Math.abs(x.c.leToca[k] - toca[k]) < 0.01) && Object.keys(rec).every(k => Math.abs(x.c.recibio[k] - rec[k]) < 0.01), 'Le corresponde a cada quien con supervisión ' + JSON.stringify(x.c.leToca));
-      const esperados = ['ROMSA (se guarda) → Luis ' + dinero(toca.luis), 'ROMSA (se guarda) → Sergio ' + dinero(r2(toca.sergio - 4000))];
+      ok(x.txt.includes('Parte de Luis: ' + dinero(lu + 1000)) && x.txt.includes('+ supervisión $1,000.00') && x.txt.includes('Gael (supervisión): $500.00') && x.txt.includes('Parte de Sergio: ' + dinero(se)) && /Pagó gastos de la obra - \$500\.00/.test(x.txt) && !/se le regresan/.test(x.txt),
+        'Luis: su parte + supervisión ' + dinero(lu + 1000) + '; Gael $500 como gasto que pagó Sergio con dinero de la obra');
+      ok(Object.keys(toca).every(k => Math.abs(x.c.leToca[k] - toca[k]) < 0.01) && Object.keys(rec).every(k => Math.abs(x.c.recibio[k] - rec[k]) < 0.01), 'Le toca a cada quien con supervisión ' + JSON.stringify(x.c.leToca));
+      const esperados = ['ROMSA (se guarda) → Luis ' + dinero(toca.luis), 'ROMSA (se guarda) → Sergio ' + dinero(r2(toca.sergio - (4000 - 500)))];
       ok(JSON.stringify(x.movs) === JSON.stringify(esperados), 'Movimientos con supervisión ' + JSON.stringify(x.movs));
     }
     await a.screenshot({ path: path.join(OUT, 'reparto_supervision.png'), fullPage: true });
@@ -245,7 +251,7 @@ const dinero = n => (n < 0 ? '-$' : '$') + Math.abs(r2(n)).toLocaleString('es-MX
       _costeoIndirectos = { supervisorDia: 1500, fleteDefault: 1800, gasolinaSug: 2000, comidasSug: 750, casetasSug: 1200 };
       _costeoCosteos = [{ id: 'cx', sistemas: [{ partidas: [{ tipo: 'material', descripcion: 'Concreto premezclado', costoUnit: 2100 }, { tipo: 'mo', descripcion: 'Cuadrilla', costoUnit: 3200 }] }] }];
     });
-    await a.click('button:has-text("+ Agregar consumible")'); await a.waitForTimeout(300);
+    await a.click('button:has-text("+ Agregar material")'); await a.waitForTimeout(300);
     const dlc = await a.evaluate(() => ({ c: Array.from(document.querySelectorAll('#rp-dl-consumible option')).map(o => o.value), mo: Array.from(document.querySelectorAll('#rp-dl-mo option')).map(o => o.value), ind: Array.from(document.querySelectorAll('#rp-dl-indirecto option')).map(o => o.value), sup: Array.from(document.querySelectorAll('#rp-dl-supervision option')).map(o => o.value), lista: document.activeElement.getAttribute('list'), ph: document.activeElement.placeholder }));
     ok(JSON.stringify(dlc.c) === JSON.stringify(['Sellador PRUEBA catálogo', 'Concreto premezclado']) && JSON.stringify(dlc.mo) === JSON.stringify(['Oficial PRUEBA', 'Cuadrilla']) && JSON.stringify(dlc.ind) === JSON.stringify(['Flete', 'Gasolina', 'Comidas', 'Casetas']) && JSON.stringify(dlc.sup) === JSON.stringify(['Supervisor de obra']) && dlc.lista === 'rp-dl-consumible' && dlc.ph === 'Escribe o elige del catálogo',
       'Conceptos para elegir: catálogo de Costeo + conceptos de los costeos ' + JSON.stringify(dlc));
