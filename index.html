@@ -880,6 +880,7 @@ body.in-repartohome #app{padding-bottom:0 !important;}
 .rp-gt th{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:rgba(11,31,58,.6);text-align:left;font-weight:700;padding:6px;border-bottom:1px solid rgba(11,31,58,.12);}
 .rp-gt td{padding:6px;border-bottom:1px solid rgba(11,31,58,.06);vertical-align:middle;}
 .rp-gt .rp-seg button{padding:7px 9px;font-size:11.5px;}
+.rp-gt td.c-cant .rp-in,.rp-gt td.c-pu .rp-in,.rp-gt td.c-mon .rp-in{padding-left:8px;padding-right:8px;}
 .rp-x{border:0;background:none;color:rgba(11,31,58,.4);font-size:18px;cursor:pointer;padding:4px 6px;line-height:1;}
 .rp-x:hover{color:#B3412E;}
 .rp-add{font-family:var(--font);border:0;background:none;color:#C36F4A;font-weight:700;font-size:12.5px;padding:10px 6px 0;cursor:pointer;}
@@ -976,12 +977,18 @@ body.in-repartohome #app{padding-bottom:0 !important;}
   .rp-cg .rp-seg button{padding:8px 4px;font-size:11px;}
   .rp-gt thead{display:none;}
   .rp-gt,.rp-gt tbody{display:block;}
-  .rp-gt tr{display:grid;grid-template-columns:minmax(0,1fr) 110px 30px;gap:6px;padding:10px 0;border-bottom:1px solid rgba(11,31,58,.08);}
+  .rp-gt tr{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1.1fr) 30px;gap:6px;padding:10px 0;border-bottom:1px solid rgba(11,31,58,.08);}
   .rp-gt td{padding:0;border:0;}
-  .rp-gt td.c-con{grid-column:1;}
-  .rp-gt td.c-mon{grid-column:2;grid-row:1;}
-  .rp-gt td.c-x{grid-column:3;grid-row:1;}
-  .rp-gt td.c-det{grid-column:1/3;}
+  .rp-gt td.c-con{grid-column:1/4;grid-row:1;}
+  .rp-gt td.c-x{grid-column:4;grid-row:1;}
+  .rp-gt td.c-det{grid-column:1/-1;}
+  .rp-gt td.c-cant{grid-column:1;}
+  .rp-gt td.c-pu{grid-column:2;}
+  .rp-gt td.c-mon{grid-column:3/5;}
+  .rp-gt td.c-cant::before,.rp-gt td.c-pu::before,.rp-gt td.c-mon::before{display:block;font-size:10px;letter-spacing:.8px;text-transform:uppercase;color:rgba(11,31,58,.55);font-weight:700;margin-bottom:3px;}
+  .rp-gt td.c-cant::before{content:"Cant.";}
+  .rp-gt td.c-pu::before{content:"P. unitario";}
+  .rp-gt td.c-mon::before{content:"Monto";}
   .rp-gt td.c-pago{grid-column:1/-1;}
   .rp-gt td.c-pago .rp-seg{display:flex;}
   .rp-gt td.c-pago .rp-seg button{flex:1;}
@@ -41671,10 +41678,48 @@ function rpConceptoElegido(i, valor){
   var v = String(valor || "").trim().toLowerCase();
   var item = _rpCatalogo(g.cat).find(function(o){ return o.nombre.toLowerCase() === v; });
   if(!item || _rpNum(g.monto) || !item.precio) return;
-  g.monto = item.precio;
+  if(!(_rpNum(g.cant) > 0)) g.cant = 1;
+  g.pu = item.precio;
+  g.monto = _rpR(g.cant * g.pu);
   if(!g.detalle && item.detalle && g.cat !== "consumible") g.detalle = item.detalle;
   _rpProgramarGuardado();
   rpRender();
+}
+// Cantidad × precio unitario = monto (como en Costeo). Repartos de antes traen
+// "8.5 × $2,100" en el detalle: se pasa a cantidad y precio unitario al abrirlos.
+function _rpNormGastos(r){
+  (r && r.gastos || []).forEach(function(g){
+    if(g.cant !== undefined && g.pu !== undefined) return;
+    var m = String(g.detalle || "").match(/^\s*([\d.,]+)\s*[×x]\s*\$?\s*([\d.,]+)\s*$/);
+    if(m){
+      g.cant = _rpNum(m[1]); g.pu = _rpNum(m[2]); g.detalle = "";
+      if(!_rpNum(g.monto)) g.monto = _rpR(g.cant * g.pu);
+    } else {
+      g.cant = 1; g.pu = _rpNum(g.monto);
+    }
+  });
+  return r;
+}
+function rpGastoCant(i, k, v){
+  if(!_rpEditable() || !_rpEdit.gastos[i]) return;
+  var g = _rpEdit.gastos[i];
+  g[k] = _rpNum(v);
+  g.monto = _rpR(_rpNum(g.cant) * _rpNum(g.pu));
+  var el = document.getElementById("rp-g-mon-" + i);
+  if(el) el.value = _rpInNum(g.monto);
+  _rpProgramarGuardado();
+  _rpRefrescarNumeros();
+}
+function rpGastoMonto(i, v){
+  if(!_rpEditable() || !_rpEdit.gastos[i]) return;
+  var g = _rpEdit.gastos[i];
+  g.monto = _rpNum(v);
+  if(!(_rpNum(g.cant) > 0)){ g.cant = 1; var c = document.getElementById("rp-g-cant-" + i); if(c) c.value = "1"; }
+  g.pu = _rpR(g.monto / _rpNum(g.cant));
+  var el = document.getElementById("rp-g-pu-" + i);
+  if(el) el.value = _rpInNum(g.pu);
+  _rpProgramarGuardado();
+  _rpRefrescarNumeros();
 }
 function _rpEditable(){ return !!_rpEdit && (_rpEdit.estado || "abierto") === "abierto"; }
 
@@ -41797,7 +41842,7 @@ function _rpSuscribir(){
     if(_rpEdit && !_rpGuardarTimer && !_rpGuardando){
       var remoto = _rpLista.find(function(x){ return x.id === _rpEdit.id; });
       if(!remoto){ _rpEdit = null; }
-      else if((remoto.actualizadoEn || 0) > (_rpEdit.actualizadoEn || 0)){ _rpEdit = JSON.parse(JSON.stringify(remoto)); }
+      else if((remoto.actualizadoEn || 0) > (_rpEdit.actualizadoEn || 0)){ _rpEdit = _rpNormGastos(JSON.parse(JSON.stringify(remoto))); }
     }
     if(document.getElementById("screen-repartohome")?.classList.contains("active")) rpRender();
     _rpBadgeMenu();
@@ -41926,7 +41971,7 @@ function rpSetFiltro(f){ _rpFiltro = f; rpRender(); }
 function rpAbrir(id){
   var r = _rpLista.find(function(x){ return x.id === id; });
   if(!r) return;
-  _rpEdit = JSON.parse(JSON.stringify(r));
+  _rpEdit = _rpNormGastos(JSON.parse(JSON.stringify(r)));
   _rpTab = "cobros";
   rpRender();
   var s = document.getElementById("screen-repartohome"); if(s) s.scrollTop = 0;
@@ -42009,13 +42054,15 @@ function _rpRenderDetalle(raiz){
         + '<span class="tot" id="rp-cat-' + cat.k + '">' + _rpMoney(c.porCat[cat.k]) + '</span></div>';
       if(filas.length){
         var esSup = cat.k === "supervision";
-        h += '<table class="rp-gt"><thead><tr><th style="width:38%">Concepto</th><th>' + cat.det + '</th><th class="rp-num" style="width:120px">Monto</th><th style="width:' + (esSup ? 230 : 200) + 'px">' + (esSup ? 'Para quién' : 'Lo pagó') + '</th><th style="width:30px"></th></tr></thead><tbody>';
+        h += '<table class="rp-gt"><thead><tr><th style="width:26%">Concepto</th><th style="min-width:110px">' + cat.det + '</th><th class="rp-num" style="width:66px">Cant.</th><th class="rp-num" style="width:100px">P. unitario</th><th class="rp-num" style="width:106px">Monto</th><th style="width:' + (esSup ? 170 : 130) + 'px">' + (esSup ? 'Para quién' : 'Lo pagó') + '</th><th style="width:30px"></th></tr></thead><tbody>';
         filas.forEach(function(f){
           var g = f.g, i = f.i;
           h += '<tr>'
             + '<td class="c-con"><input class="rp-in" list="rp-dl-' + cat.k + '" placeholder="Escribe o elige del catálogo" title="' + _rpEsc(g.concepto || "") + '" value="' + _rpEsc(g.concepto || "") + '"' + dis + ' oninput="rpGasto(' + i + ', \'concepto\', this.value, true)" onchange="rpConceptoElegido(' + i + ', this.value)"></td>'
             + '<td class="c-det"><input class="rp-in" placeholder="' + cat.det + '" value="' + _rpEsc(g.detalle || "") + '"' + dis + ' oninput="rpGasto(' + i + ', \'detalle\', this.value, true)"></td>'
-            + '<td class="c-mon"><input class="rp-in rp-num" inputmode="decimal" placeholder="0" value="' + _rpInNum(g.monto) + '"' + dis + ' oninput="rpGasto(' + i + ', \'monto\', this.value, true)" onblur="this.value=_rpInNum(_rpNum(this.value))">'
+            + '<td class="c-cant"><input id="rp-g-cant-' + i + '" class="rp-in rp-num" inputmode="decimal" aria-label="Cantidad" placeholder="1" value="' + _rpInNum(g.cant === undefined ? 1 : g.cant) + '"' + dis + ' oninput="rpGastoCant(' + i + ', \'cant\', this.value)" onblur="this.value=_rpInNum(_rpNum(this.value))"></td>'
+            + '<td class="c-pu"><input id="rp-g-pu-' + i + '" class="rp-in rp-num" inputmode="decimal" aria-label="Precio unitario" placeholder="0" value="' + _rpInNum(g.pu === undefined ? g.monto : g.pu) + '"' + dis + ' oninput="rpGastoCant(' + i + ', \'pu\', this.value)" onblur="this.value=_rpInNum(_rpNum(this.value))"></td>'
+            + '<td class="c-mon"><input id="rp-g-mon-' + i + '" class="rp-in rp-num" inputmode="decimal" aria-label="Monto" placeholder="0" value="' + _rpInNum(g.monto) + '"' + dis + ' oninput="rpGastoMonto(' + i + ', this.value)" onblur="this.value=_rpInNum(_rpNum(this.value))">'
             + (g.estimado ? '<div class="rp-est-linea">est. ' + _rpMoney(g.estimado) + '</div>' : '') + '</td>'
             + '<td class="c-pago">' + (esSup
                 ? _rpSegHtml(RP_PARA, g.para || "", "rpGasto(" + i + ", 'para', '$K')")
@@ -42182,13 +42229,11 @@ function rpGasto(i, k, v, soloNumeros){
 function rpAgregarGasto(cat){
   if(!_rpEditable()) return;
   _rpEdit.gastos = _rpEdit.gastos || [];
-  _rpEdit.gastos.push({ id: _rpId(), cat: cat, concepto: cat === "supervision" ? "Supervisión de obra" : "", detalle: "", monto: 0, estimado: 0, pago: "", para: "" });
+  _rpEdit.gastos.push({ id: _rpId(), cat: cat, concepto: cat === "supervision" ? "Supervisión de obra" : "", detalle: "", cant: 1, pu: 0, monto: 0, estimado: 0, pago: "", para: "" });
   _rpProgramarGuardado(); rpRender();
-  var ins = document.querySelectorAll('.rp-gt input[placeholder="Concepto"]');
   // enfoca el concepto recién agregado de esa sección
   var idx = _rpEdit.gastos.length - 1;
-  var campo = cat === "supervision" ? "monto" : "concepto";
-  var el = document.querySelector('.rp-gt input[oninput^="rpGasto(' + idx + ', \'' + campo + '\'"]');
+  var el = cat === "supervision" ? document.getElementById("rp-g-pu-" + idx) : document.querySelector('.rp-gt input[oninput^="rpGasto(' + idx + ', \'concepto\'"]');
   if(el) el.focus();
 }
 function rpQuitarGasto(i){
@@ -42346,7 +42391,7 @@ function _rpGastosDeCosteo(co){
       var cant = _rpR(parseFloat(p.cantidad) || 0);
       out.push({
         id: _rpId(), cat: cat, concepto: (p.descripcion || p.desc || "").trim() || (cat === "mo" ? "Mano de obra" : "Gasto"),
-        detalle: cant !== 1 ? (cant + " × " + _rpMoney(parseFloat(p.costoUnit) || 0)) : "",
+        detalle: "", cant: cant, pu: _rpR(parseFloat(p.costoUnit) || 0),
         monto: est, estimado: est, pago: "", para: ""
       });
     });
@@ -42471,7 +42516,7 @@ async function rpDescargarPdf(){
       var quien = cat.k === "supervision"
         ? "  (para " + (g.para ? (RP_PARA.find(function(x){ return x.k === g.para; }) || {}).t : "sin definir") + (g.para === "gael" && g.pago && g.pago !== "empresa" ? ", se lo pagó " + _rpNombreQuien(g.pago) : "") + ")"
         : ((g.pago && g.pago !== "empresa") ? "  (pagó " + _rpNombreQuien(g.pago) + ")" : "");
-      var txt = (g.concepto || "Gasto") + (g.detalle ? " — " + g.detalle : "") + quien;
+      var txt = (g.concepto || "Gasto") + ((_rpNum(g.cant) && _rpNum(g.cant) !== 1) ? " (" + _rpR(g.cant) + " × " + _rpMoney(g.pu) + ")" : "") + (g.detalle ? " — " + g.detalle : "") + quien;
       linea(txt.slice(0, 95), m(g.monto), { indent: 3 });
     });
   });
