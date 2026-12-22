@@ -135,7 +135,7 @@ const dinero = n => (n < 0 ? '-$' : '$') + Math.abs(r2(n)).toLocaleString('es-MX
     const res = await a.evaluate(() => ({ txt: document.getElementById('rp-res').innerText.replace(/\s+/g, ' '), movs: Array.from(document.querySelectorAll('.rp-mov')).map(m => m.innerText.replace('le pasa a', '').replace(/\s+/g, ' ').trim()), c: _rpCalc(_rpEdit) }));
     ok(res.txt.includes('IVA 8% (para el SAT) - ' + dinero(iva).replace('.04', '.04')) && res.txt.includes('Utilidad ' + dinero(utilidad)) && Math.abs(res.c.romsa - romsa) < 0.01,
       'Reparto: aparta el IVA, utilidad ' + dinero(utilidad) + ' y ROMSA 20% ' + dinero(romsa));
-    ok(Math.abs(res.c.sergio - sergio) < 0.01 && Math.abs(res.c.luis - luis) < 0.01 && res.txt.includes('60% de la utilidad a repartir (' + dinero(sergio) + ')') && res.txt.includes('40% de la utilidad a repartir (' + dinero(luis) + ')'),
+    ok(Math.abs(res.c.sergio - sergio) < 0.01 && Math.abs(res.c.luis - luis) < 0.01 && res.txt.includes('60% de lo que queda después de ROMSA (' + dinero(sergio) + ')') && res.txt.includes('40% de lo que queda después de ROMSA (' + dinero(luis) + ')'),
       'Socios 60/40: Sergio ' + dinero(sergio) + ', Luis ' + dinero(luis));
     {
       const cta = await a.evaluate(() => Object.fromEntries(['sergio', 'luis', 'empresa'].map(k => [k, document.getElementById('rp-cta-' + k).innerText.replace(/\s+/g, ' ')])));
@@ -157,6 +157,15 @@ const dinero = n => (n < 0 ? '-$' : '$') + Math.abs(r2(n)).toLocaleString('es-MX
     const sumaMovs = res.movs.reduce((s, m) => s + parseFloat(m.replace(/.*\$/, '').replace(/,/g, '')), 0);
     ok(Math.abs(sumaMovs - acr.reduce((s, x) => s + x.m, 0)) < 0.02, 'Los movimientos cubren justo lo que le falta a quien no recibió suficiente');
 
+    // ROMSA va primero: su % sale de la utilidad y lo que queda se reparte entre Sergio y Luis
+    ok(await a.evaluate(() => {
+      const c = _rpCalc({ venta: 20000, romsaPct: 10, sergioPct: 60, cobros: [{ monto: 20000, recibio: 'luis' }], gastos: [] });
+      const partes = Array.from(document.querySelectorAll('#rp-partes .rp-parte span')).map(x => x.textContent);
+      const ctas = Array.from(document.querySelectorAll('.rp-cta')).map(x => x.id);
+      const txt = document.getElementById('rp-res').innerText.replace(/\s+/g, ' ');
+      return c.utilidad === 20000 && c.romsa === 2000 && c.repartir === 18000 && c.sergio === 10800 && c.luis === 7200
+        && partes[0] === 'Parte de ROMSA (la empresa):' && ctas[0] === 'rp-cta-empresa' && /1\. Primero ROMSA/i.test(txt) && /Queda para Sergio y Luis/.test(txt) && /2\. Después Sergio y Luis/i.test(txt);
+    }), 'ROMSA primero: utilidad $20,000 → ROMSA 10% $2,000 → quedan $18,000 → Sergio 60% $10,800, Luis 40% $7,200; ROMSA aparece primero');
     // % ROMSA y reparto entre socios
     await a.click('#rp-res .rp-pcts button:has-text("15%")'); await a.waitForTimeout(300);
     ok(await a.evaluate(() => _rpEdit.romsaPct === 15 && /Parte de ROMSA \(la empresa\): \$[\d,.]+ 15% de la utilidad/.test(document.getElementById('rp-res').innerText.replace(/\s+/g, ' '))), 'Atajo 15% cambia lo de ROMSA');

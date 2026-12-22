@@ -41649,14 +41649,14 @@ function _rpNombreQuien(k){ var q = RP_QUIEN.find(function(x){ return x.k === k;
 // Cuánto le toca a cada quien: su % de la utilidad (+ su supervisión; ROMSA + IVA si hay)
 function _rpPartesDe(c){
   var det = function(k, pct){
-    var p = _rpPct(pct) + " de la utilidad a repartir (" + _rpMoney(c[k], true) + ")";
+    var p = _rpPct(pct) + " de lo que queda después de ROMSA (" + _rpMoney(c[k], true) + ")";
     if(c.sup[k]) p += " + supervisión " + _rpMoney(c.sup[k], true);
     return p;
   };
   return [
+    { k: "empresa", t: "Parte de ROMSA (la empresa)", m: c.leToca.empresa, d: _rpPct(c.romsaPct) + " de la utilidad, va primero" + (c.iva ? " + IVA " + _rpMoney(c.iva, true) + " para el SAT" : "") + ". Se guarda." },
     { k: "sergio", t: "Parte de Sergio", m: c.leToca.sergio, d: det("sergio", c.sergioPct) },
-    { k: "luis", t: "Parte de Luis", m: c.leToca.luis, d: det("luis", _rpR(100 - c.sergioPct)) },
-    { k: "empresa", t: "Parte de ROMSA (la empresa)", m: c.leToca.empresa, d: _rpPct(c.romsaPct) + " de la utilidad" + (c.iva ? " + IVA " + _rpMoney(c.iva, true) + " para el SAT" : "") + ". Se guarda." }
+    { k: "luis", t: "Parte de Luis", m: c.leToca.luis, d: det("luis", _rpR(100 - c.sergioPct)) }
   ];
 }
 function _rpHtmlPartes(c){
@@ -42149,15 +42149,16 @@ function _rpHtmlResumen(r, c){
     + '<div class="rp-fila total"><span>Utilidad</span><span class="' + (c.utilidad < 0 ? 'rp-rojo' : '') + '" id="rp-utilidad">' + _rpMoney(c.utilidad) + '</span></div>'
     + '<div class="rp-margen">Margen ' + _rpPct(c.margen) + (c.margenEst !== null ? ' · costeo estimaba ' + _rpPct(c.margenEst) : '') + '</div>';
   if(c.utilidad < 0) h += '<div class="rp-aviso">La obra salió con pérdida: se reparte igual, en la misma proporción.</div>';
-  h += '<div class="rp-caja"><span class="rp-lbl">Para ROMSA (empresa)</span><div class="rp-pcts">'
+  h += '<div class="rp-caja"><span class="rp-lbl">1. Primero ROMSA (la empresa): % de la utilidad</span><div class="rp-pcts">'
     + [10, 15, 20, 25].map(function(p){ return '<button type="button"' + dis + ' class="' + (c.romsaPct === p ? "on" : "") + '" onclick="rpSetRomsa(' + p + ')">' + p + '%</button>'; }).join("")
     + '<input class="rp-in" id="rp-romsa-pct" inputmode="decimal" aria-label="Porcentaje para ROMSA" value="' + c.romsaPct + '"' + dis + ' onchange="rpSetRomsa(this.value)"></div></div>';
-  h += '<div class="rp-caja"><span class="rp-lbl">Reparto entre socios</span><div class="rp-split">'
+  h += '<div class="rp-fila"><span>Utilidad</span><span>' + _rpMoney(c.utilidad, true) + '</span></div>';
+  h += '<div class="rp-fila menos"><span>ROMSA ' + _rpPct(c.romsaPct) + '</span><span id="rp-romsa-monto">- ' + _rpMoney(c.romsa, true) + '</span></div>';
+  h += '<div class="rp-fila total"><span>Queda para Sergio y Luis</span><span>' + _rpMoney(c.repartir, true) + '</span></div>';
+  h += '<div class="rp-caja"><span class="rp-lbl">2. Después Sergio y Luis: % de lo que queda</span><div class="rp-split">'
     + '<div class="rp-campo"><label for="rp-pct-s">Sergio %</label><input id="rp-pct-s" class="rp-in" inputmode="decimal" value="' + c.sergioPct + '"' + dis + ' onchange="rpSetSergio(this.value)"></div>'
     + '<div class="rp-campo"><label for="rp-pct-l">Luis %</label><input id="rp-pct-l" class="rp-in" inputmode="decimal" value="' + _rpR(100 - c.sergioPct) + '"' + dis + ' onchange="rpSetSergio(100 - _rpNum(this.value))"></div>'
     + '</div></div>';
-  h += '<div class="rp-fila" style="margin-top:6px"><span>ROMSA (' + _rpPct(c.romsaPct) + ')</span><span>' + _rpMoney(c.romsa, true) + '</span></div>';
-  h += '<div class="rp-fila"><span>A repartir entre socios</span><span><b>' + _rpMoney(c.repartir, true) + '</b></span></div>';
   h += _rpHtmlPartes(c);
   if(c.sup.sinPara) h += '<div class="rp-aviso">Hay ' + _rpMoney(c.sup.sinPara) + ' de supervisión sin "para quién": elige Luis, Sergio o Gael en Gastos.</div>';
   // Cuentas: quién tiene el dinero de la obra y quién le pasa a quién
@@ -42165,7 +42166,7 @@ function _rpHtmlResumen(r, c){
   if(!c.cobrado){
     h += '<div class="rp-nota" style="margin-top:0">Captura en Cobros quién recibió el anticipo y el finiquito.</div>';
   } else {
-    h += [["sergio", "Sergio"], ["luis", "Luis"], ["empresa", "ROMSA (se guarda)"]].map(function(q){
+    h += [["empresa", "ROMSA (se guarda)"], ["sergio", "Sergio"], ["luis", "Luis"]].map(function(q){
       var k = q[0], d = c.saldo[k];
       var est = Math.abs(d) <= 0.004 ? '<span class="rp-cta-e ok">Queda a mano</span>' : (d > 0 ? '<span class="rp-cta-e sale">Entrega ' + _rpMoney(d, true) + '</span>' : '<span class="rp-cta-e entra">Recibe ' + _rpMoney(-d, true) + '</span>');
       return '<div class="rp-cta" id="rp-cta-' + k + '"><div class="rp-cta-h"><b>' + q[1] + '</b>' + est + '</div>'
@@ -42562,8 +42563,8 @@ async function rpDescargarPdf(){
   if(c.iva) linea("IVA " + c.ivaPct + "% (para el SAT)", "- " + m(c.iva));
   RP_CATS.forEach(function(cat){ linea(cat.t, "- " + m(c.porCat[cat.k])); });
   linea("Utilidad  (margen " + _rpPct(c.margen) + ")", m(c.utilidad), { bold: true, size: 11.5, alto: 7 });
-  linea("ROMSA  " + _rpPct(c.romsaPct) + " de la utilidad", m(c.romsa));
-  linea("A repartir", m(c.repartir), { bold: true });
+  linea("1. Primero ROMSA  " + _rpPct(c.romsaPct) + " de la utilidad", m(c.romsa));
+  linea("2. Queda para Sergio y Luis", m(c.repartir), { bold: true });
   linea("Sergio  " + _rpPct(c.sergioPct), m(c.sergio), { indent: 3 });
   linea("Luis  " + _rpPct(_rpR(100 - c.sergioPct)), m(c.luis), { indent: 3 });
   if(c.sup.sergio) linea("Supervisión de obra para Sergio", m(c.sup.sergio), { indent: 3, color: gris });
