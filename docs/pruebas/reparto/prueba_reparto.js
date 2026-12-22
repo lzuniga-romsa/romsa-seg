@@ -138,8 +138,8 @@ const dinero = n => (n < 0 ? '-$' : '$') + Math.abs(r2(n)).toLocaleString('es-MX
       'Socios 60/40: Sergio ' + dinero(sergio) + ', Luis ' + dinero(luis));
     ok(res.txt.includes(dinero(sergio + 13100)) && /se le regresan \$13,100 \(cuadrilla, gasolina, sellador acrílico\)/.test(res.txt) && res.txt.includes(dinero(luis + 22050)) && /se le regresan \$22,050 \(concreto premezclado, color y endurecedor\)/.test(res.txt),
       'A cada socio se le suma lo que pagó de su bolsa');
-    ok(Object.keys(leToca).every(k => Math.abs(res.c.leToca[k] - leToca[k]) < 0.01) && res.txt.includes('La empresa se queda con ' + dinero(r2(romsa + iva))) && /ROMSA \(se guarda\)/.test(res.txt) && !/Empresa \(cuenta\)/.test(res.txt),
-      'Al final: "La empresa se queda con ' + dinero(r2(romsa + iva)) + '" (ROMSA + IVA), cuenta "ROMSA (se guarda)"');
+    ok(Object.keys(leToca).every(k => Math.abs(res.c.leToca[k] - leToca[k]) < 0.01) && /Así queda el reparto/i.test(res.txt) && res.txt.includes('Parte de Sergio: ' + dinero(leToca.sergio)) && res.txt.includes('Parte de Luis: ' + dinero(leToca.luis)) && res.txt.includes('Parte de ROMSA (la empresa): ' + dinero(r2(romsa + iva))) && /ROMSA \(se guarda\)/.test(res.txt) && !/Empresa \(cuenta\)/.test(res.txt),
+      'Al final: "Parte de Sergio ' + dinero(leToca.sergio) + ' / Parte de Luis ' + dinero(leToca.luis) + ' / Parte de ROMSA (la empresa) ' + dinero(r2(romsa + iva)) + '", cuenta "ROMSA (se guarda)"');
     const saldos = Object.keys(recibio).map(k => r2(recibio[k] - leToca[k]));
     ok(Math.abs(saldos.reduce((s, x) => s + x, 0)) < 0.02, 'Las cuentas cuadran (lo que sobra = lo que falta)');
     const esperadoMovs = [];
@@ -184,7 +184,8 @@ const dinero = n => (n < 0 ? '-$' : '$') + Math.abs(r2(n)).toLocaleString('es-MX
     await a.click('#rp-res button:has-text("Cerrar reparto")'); await a.waitForTimeout(1200);
     ok(await a.evaluate(() => _rpEdit.estado === 'cerrado' && document.querySelectorAll('#rp-raiz input:not([disabled])').length === 0 && !document.querySelector('.rp-add') && /Marcar como pagado/.test(document.getElementById('rp-res').innerText)), 'Cerrar reparto: todo queda de solo lectura y ofrece "Marcar como pagado"');
     await a.evaluate(() => document.getElementById('rp-raiz').scrollIntoView()); await a.waitForTimeout(200); await a.screenshot({ path: path.join(OUT, 'reparto_cerrado.png') });
-    await a.locator('#rp-res').screenshot({ path: path.join(OUT, 'reparto_resumen.png') });
+    await a.locator('.rp-cuentas').screenshot({ path: path.join(OUT, 'reparto_cuentas.png') });
+    await a.locator('#rp-partes').screenshot({ path: path.join(OUT, 'reparto_partes.png') });
     ok(await a.evaluate(() => { const b = document.getElementById('rp-cerrado'); return !!b && /Este reparto está cerrado, por eso no se puede editar/.test(b.innerText) && /Reabrir para editar/.test(b.innerText); }), 'Cerrado: aviso arriba "está cerrado, por eso no se puede editar" con botón Reabrir');
     await a.click('#rp-cerrado button'); await a.waitForTimeout(800);
     ok(await a.evaluate(() => _rpEdit.estado === 'abierto' && !document.getElementById('rp-cerrado') && !document.getElementById('rp-romsa-pct').disabled), 'Reabrir desde el aviso: se puede volver a cambiar el %');
@@ -260,8 +261,8 @@ const dinero = n => (n < 0 ? '-$' : '$') + Math.abs(r2(n)).toLocaleString('es-MX
       ok(await a.evaluate(i => _rpEdit.gastos[i].monto === 2700 && document.getElementById('rp-g-mon-' + i).value === '2,700', idx), 'Cambiar el precio unitario: 3 × $900 = $2,700');
       await a.locator('#rp-g-mon-' + idx).fill('3000'); await a.waitForTimeout(300);
       ok(await a.evaluate(i => _rpEdit.gastos[i].pu === 1000 && document.getElementById('rp-g-pu-' + i).value === '1,000', idx), 'Si se escribe el monto directo, se ajusta el precio unitario ($3,000 / 3 = $1,000)');
-      ok(await a.evaluate(() => { const r = _rpNormGastos({ gastos: [{ detalle: '125 × $135', monto: 16902 }, { detalle: '2 × $1,000', monto: 2000 }, { detalle: 'Ferremateriales', monto: 324 }] }); const g = r.gastos; return g[0].cant === 125 && g[0].pu === 135 && g[0].detalle === '' && g[0].monto === 16902 && g[1].cant === 2 && g[1].pu === 1000 && g[2].cant === 1 && g[2].pu === 324 && g[2].detalle === 'Ferremateriales'; }),
-        'Repartos de antes: "125 × $135" del detalle pasa a cantidad y precio unitario (sin cambiar el monto)');
+      ok(await a.evaluate(() => { const r = _rpNormGastos({ gastos: [{ detalle: '125 × $135', monto: 16875 }, { detalle: '2 × $1,000', monto: 2000 }, { detalle: 'Ferremateriales', monto: 324 }, { detalle: '125 × $135', monto: 16775 }] }); const g = r.gastos; return g[0].cant === 125 && g[0].pu === 135 && g[0].detalle === '' && g[0].monto === 16875 && g[3].cant === 125 && g[3].monto === 16775 && g[3].pu === 134.2 && g[1].cant === 2 && g[1].pu === 1000 && g[2].cant === 1 && g[2].pu === 324 && g[2].detalle === 'Ferremateriales'; }),
+        'Repartos de antes: "125 × $135" del detalle pasa a cantidad y precio unitario; si el monto se había cambiado ($16,775) se respeta y el precio queda $134.20');
       await a.click('button:has-text("+ Agregar mano de obra")'); await a.waitForTimeout(300);
       const con2 = a.locator('input[oninput^="rpGasto(' + (idx + 1) + ', \'concepto\'"]');
       await con2.fill('Oficial PRUEBA'); await con2.dispatchEvent('change'); await a.waitForTimeout(400);

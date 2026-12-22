@@ -921,10 +921,14 @@ body.in-repartohome #app{padding-bottom:0 !important;}
 .rp-sub-pago{margin-top:6px;}
 .rp-cerrado{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#FFF7E6;color:#7A4B00;border:1px solid #F1D49A;border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:13.5px;}
 .rp-cerrado span{flex:1;min-width:200px;}
-.rp-guarda{margin-top:14px;background:#0B1F3A;color:#fff;border-radius:12px;padding:12px 14px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 10px;}
-.rp-guarda span{font-size:13px;font-weight:600;}
-.rp-guarda b{font-size:18px;font-variant-numeric:tabular-nums;}
-.rp-guarda small{flex-basis:100%;opacity:.75;font-size:11.5px;}
+.rp-guarda{margin-top:14px;background:#0B1F3A;color:#fff;border-radius:12px;padding:12px 14px;}
+.rp-partes-h{font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;font-weight:700;opacity:.7;margin-bottom:4px;}
+.rp-parte{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px;padding:8px 0;border-top:1px solid rgba(255,255,255,.12);}
+.rp-parte:first-of-type{border-top:0;}
+.rp-parte span{font-size:13.5px;font-weight:600;flex:1;min-width:0;}
+.rp-parte b{font-size:17px;font-variant-numeric:tabular-nums;}
+.rp-parte small{flex-basis:100%;opacity:.7;font-size:11.5px;}
+.rp-parte.emp b{color:#F3C77B;}
 .rp-sub-pago .rp-lbl{margin-bottom:3px;}
 .rp-sup-mes{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;background:#fff;border:1px solid rgba(11,31,58,.12);border-radius:12px;padding:10px 14px;margin-top:10px;font-size:13px;font-variant-numeric:tabular-nums;}
 .rp-sup-mes b{font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:rgba(11,31,58,.6);margin-right:4px;}
@@ -41631,6 +41635,26 @@ function _rpFechaCorta(f){
 }
 function _rpId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 function _rpNombreQuien(k){ var q = RP_QUIEN.find(function(x){ return x.k === k; }); return q ? q.t : ""; }
+// Partes finales de cada quien (= "le corresponde"): utilidad + lo que pagó de su bolsa + su supervisión
+function _rpPartesDe(c){
+  var det = function(k){
+    var p = ["utilidad " + _rpMoney(c[k], true)];
+    if(c.sup[k]) p.push("supervisión " + _rpMoney(c.sup[k], true));
+    if(c.pago[k]) p.push("se le regresan " + _rpMoney(c.pago[k], true));
+    return p.join(" + ");
+  };
+  return [
+    { k: "sergio", t: "Parte de Sergio", m: c.leToca.sergio, d: det("sergio") },
+    { k: "luis", t: "Parte de Luis", m: c.leToca.luis, d: det("luis") },
+    { k: "empresa", t: "Parte de ROMSA (la empresa)", m: c.leToca.empresa, d: _rpPct(c.romsaPct) + " de la utilidad" + (c.iva ? " + IVA " + _rpMoney(c.iva, true) + " para el SAT" : "") + ". Se guarda." }
+  ];
+}
+function _rpHtmlPartes(c){
+  return '<div class="rp-guarda" id="rp-partes"><div class="rp-partes-h">Así queda el reparto</div>'
+    + _rpPartesDe(c).map(function(x){
+      return '<div class="rp-parte' + (x.k === "empresa" ? ' emp' : '') + '"><span>' + x.t + ':</span><b>' + _rpMoney(x.m, true) + '</b><small>' + _rpEsc(x.d) + '</small></div>';
+    }).join("") + '</div>';
+}
 function _rpNombreCuenta(k){ return k === "empresa" ? "ROMSA (se guarda)" : _rpNombreQuien(k); }
 function _rpFaltaPago(g){ return (g.pago === "luis" || g.pago === "sergio") ? "" : '<div class="rp-falta">Elige quién lo pagó</div>'; }
 // Conceptos para elegir: catálogos de Costeo (materiales, mano de obra, indirectos)
@@ -41694,6 +41718,7 @@ function _rpNormGastos(r){
     if(m){
       g.cant = _rpNum(m[1]); g.pu = _rpNum(m[2]); g.detalle = "";
       if(!_rpNum(g.monto)) g.monto = _rpR(g.cant * g.pu);
+      else if(g.cant > 0 && Math.abs(g.cant * g.pu - _rpNum(g.monto)) > 0.5) g.pu = _rpR(_rpNum(g.monto) / g.cant);
     } else {
       g.cant = 1; g.pu = _rpNum(g.monto);
     }
@@ -42148,7 +42173,7 @@ function _rpHtmlResumen(r, c){
   if(c.sinQuien > 0) h += '<div class="rp-aviso">Hay ' + _rpMoney(c.sinQuien) + ' en cobros sin "lo recibió": no cuentan hasta que digas quién los recibió.</div>';
   if(c.sinPago > 0) h += '<div class="rp-aviso" id="rp-aviso-pago">Hay ' + _rpMoney(c.sinPago) + ' en gastos sin "lo pagó": elige Luis o Sergio en Gastos.</div>';
   h += '</div>';
-  h += '<div class="rp-guarda" id="rp-guarda"><span>La empresa se queda con</span><b>' + _rpMoney(_rpR(c.romsa + c.iva), true) + '</b><small>' + _rpPct(c.romsaPct) + ' de la utilidad' + (c.iva ? ' + ' + _rpMoney(c.iva) + ' de IVA para el SAT' : '') + '. Este dinero se guarda.</small></div>';
+  h += _rpHtmlPartes(c);
   // Acciones
   h += '<div class="rp-acc"><button type="button" class="rp-btn" onclick="rpDescargarPdf()">Descargar PDF</button>';
   if(est === "abierto") h += '<button type="button" class="rp-btn rp-btn-pri" onclick="rpSetEstado(\'cerrado\')">Cerrar reparto</button>';
@@ -42534,6 +42559,8 @@ async function rpDescargarPdf(){
   if(c.sup.sergio) linea("Supervisión de obra para Sergio", m(c.sup.sergio), { indent: 3, color: gris });
   if(c.sup.luis) linea("Supervisión de obra para Luis", m(c.sup.luis), { indent: 3, color: gris });
   if(c.sup.gael) linea("Supervisión de obra para Gael (gasto)", m(c.sup.gael), { indent: 3, color: gris });
+  titulo("Así queda el reparto");
+  _rpPartesDe(c).forEach(function(x){ linea(x.t, m(x.m), { bold: true }); linea(x.d, null, { indent: 3, color: gris, size: 8.5 }); });
   titulo("Cómo quedan las cuentas");
   RP_QUIEN.forEach(function(q){ linea(_rpNombreCuenta(q.k) + ":  recibió " + m(c.recibio[q.k]), "le corresponde " + m(c.leToca[q.k])); });
   y += 2;
