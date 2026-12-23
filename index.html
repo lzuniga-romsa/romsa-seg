@@ -876,6 +876,9 @@ body.in-repartohome #app{padding-bottom:0 !important;}
 .rp-iva{display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-size:13px;line-height:1.4;}
 .rp-iva input{margin-top:3px;width:16px;height:16px;}
 .rp-iva small{display:block;color:rgba(11,31,58,.6);font-size:11.5px;}
+.rp-factura{margin-top:10px;max-width:420px;}
+.rp-factura small{display:block;color:rgba(11,31,58,.6);font-size:11.5px;margin-top:5px;line-height:1.4;}
+.rp-parte.iva b{font-size:14px;opacity:.9;}
 .rp-gt{width:100%;border-collapse:collapse;}
 .rp-gt th{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:rgba(11,31,58,.6);text-align:left;font-weight:700;padding:6px;border-bottom:1px solid rgba(11,31,58,.12);}
 .rp-gt td{padding:6px;border-bottom:1px solid rgba(11,31,58,.06);vertical-align:middle;}
@@ -41646,7 +41649,7 @@ function _rpFechaCorta(f){
 }
 function _rpId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 function _rpNombreQuien(k){ var q = RP_QUIEN.find(function(x){ return x.k === k; }); return q ? q.t : ""; }
-// Cuánto le toca a cada quien: su % de la utilidad (+ su supervisión; ROMSA + IVA si hay)
+// Cuánto le toca a cada quien: su % de la utilidad (+ su supervisión). El IVA va aparte: lo guarda quien facturó.
 function _rpPartesDe(c){
   var det = function(k, pct){
     var p = _rpPct(pct) + " de lo que queda después de ROMSA (" + _rpMoney(c[k], true) + ")";
@@ -41654,16 +41657,22 @@ function _rpPartesDe(c){
     return p;
   };
   return [
-    { k: "empresa", t: "Parte de ROMSA (la empresa)", m: c.leToca.empresa, d: _rpPct(c.romsaPct) + " de la utilidad, va primero" + (c.iva ? " + IVA " + _rpMoney(c.iva, true) + " para el SAT" : "") + ". Se guarda." },
-    { k: "sergio", t: "Parte de Sergio", m: c.leToca.sergio, d: det("sergio", c.sergioPct) },
-    { k: "luis", t: "Parte de Luis", m: c.leToca.luis, d: det("luis", _rpR(100 - c.sergioPct)) }
+    { k: "empresa", t: "Parte de ROMSA (la empresa)", m: c.parte.empresa, d: _rpPct(c.romsaPct) + " de la utilidad, va primero. Se guarda." },
+    { k: "sergio", t: "Parte de Sergio", m: c.parte.sergio, d: det("sergio", c.sergioPct) },
+    { k: "luis", t: "Parte de Luis", m: c.parte.luis, d: det("luis", _rpR(100 - c.sergioPct)) }
   ];
+}
+function _rpQuienFacturo(c){ return c.factura === "luis" ? "Luis" : (c.factura === "sergio" ? "Sergio" : (c.factura === "empresa" ? "ROMSA" : "")); }
+function _rpTextoIva(c){
+  var q = _rpQuienFacturo(c);
+  return q ? "No es de nadie: lo guarda " + q + " (facturó) para pagarlo al SAT." : "Elige en Cobros quién facturó: esa persona lo guarda para pagarlo al SAT.";
 }
 function _rpHtmlPartes(c){
   return '<div class="rp-guarda" id="rp-partes"><div class="rp-partes-h">Cuánto le toca a cada quien</div>'
     + _rpPartesDe(c).map(function(x){
       return '<div class="rp-parte' + (x.k === "empresa" ? ' emp' : '') + '"><span>' + x.t + ':</span><b>' + _rpMoney(x.m, true) + '</b><small>' + _rpEsc(x.d) + '</small></div>';
     }).join("")
+    + (c.iva ? '<div class="rp-parte iva" id="rp-parte-iva"><span>IVA ' + c.ivaPct + '% para el SAT:</span><b>' + _rpMoney(c.iva, true) + '</b><small>' + _rpEsc(_rpTextoIva(c)) + '</small></div>' : '')
     + (c.sup.gael ? '<div class="rp-parte gael"><span>Gael (supervisión):</span><b>' + _rpMoney(c.sup.gael, true) + '</b><small>Es gasto de la obra: ya está descontado de la utilidad.</small></div>' : '')
     + '</div>';
 }
@@ -41808,14 +41817,19 @@ function _rpCalc(r){
   var recibio = { empresa: 0, luis: 0, sergio: 0 };
   recibidos.forEach(function(c){ if(recibio[c.recibio] !== undefined) recibio[c.recibio] += _rpNum(c.monto); });
   Object.keys(recibio).forEach(function(k){ recibio[k] = _rpR(recibio[k]); });
-  // Le toca = su parte de la utilidad (+ su supervisión; a ROMSA, + el IVA para el SAT).
+  // Parte = su parte de la utilidad (+ su supervisión).
+  // Le toca = su parte + el IVA si él facturó (lo guarda para pagarlo al SAT).
   // Tiene = lo que cobró menos lo que pagó de gastos con el dinero de la obra.
   // Lo que tiene de más lo entrega; lo que le falta lo recibe.
-  var leToca = {
-    empresa: _rpR(romsa + iva),
+  var factura = (r.factura === "luis" || r.factura === "sergio" || r.factura === "empresa") ? r.factura : "";
+  var ivaPara = factura || "empresa";
+  var parte = {
+    empresa: romsa,
     luis: _rpR(luis + sup.luis),
     sergio: _rpR(sergio + sup.sergio)
   };
+  var leToca = {};
+  Object.keys(parte).forEach(function(k){ leToca[k] = _rpR(parte[k] + (k === ivaPara ? iva : 0)); });
   var tiene = {}, saldo = {};
   Object.keys(leToca).forEach(function(k){ tiene[k] = _rpR(recibio[k] - pago[k]); saldo[k] = _rpR(tiene[k] - leToca[k]); });
   // Movimientos: quien tiene de más le pasa a quien le falta
@@ -41839,7 +41853,7 @@ function _rpCalc(r){
     utilidad: utilidad, margen: ingreso > 0 ? utilidad / ingreso * 100 : 0,
     margenEst: (ventaSinIva > 0 && estimado > 0) ? (ventaSinIva - estimado) / ventaSinIva * 100 : null,
     romsaPct: romsaPct, sergioPct: sergioPct, romsa: romsa, repartir: repartir, sergio: sergio, luis: luis,
-    pago: pago, pagoDet: pagoDet, sup: sup, sinPago: _rpR(sinPago), recibio: recibio, tiene: tiene, leToca: leToca, saldo: saldo, movs: movs
+    pago: pago, pagoDet: pagoDet, sup: sup, sinPago: _rpR(sinPago), recibio: recibio, tiene: tiene, parte: parte, leToca: leToca, factura: factura, ivaPara: ivaPara, saldo: saldo, movs: movs
   };
 }
 
@@ -42081,6 +42095,10 @@ function _rpRenderDetalle(raiz){
     });
     if(ed) h += '<button type="button" class="rp-add" onclick="rpAgregarCobro()">+ Agregar abono (si pagó en más partes)</button>';
     h += '<label class="rp-iva"><input type="checkbox"' + (r.conIva ? " checked" : "") + dis + ' onchange="rpCampo(\'conIva\', this.checked)"><span>Agregar IVA ' + (Number(r.ivaPct) || RP_IVA_PCT_DEFAULT) + '% (solo si la obra se facturó)<small>Se aparta para pagarlo al SAT y no entra en la utilidad. Si se cobró en efectivo sin factura, déjalo sin marcar.</small></span></label>';
+    if(r.conIva){
+      h += '<div class="rp-campo rp-factura" id="rp-factura"><label>¿Quién facturó?</label>' + _rpSegHtml([{ k: "empresa", t: "ROMSA" }, { k: "luis", t: "Luis" }, { k: "sergio", t: "Sergio" }], r.factura || "", "rpCampo('factura', '$K')", true)
+        + (r.factura ? '<small>' + _rpEsc(_rpQuienFacturo(c)) + ' guarda el IVA (' + _rpMoney(c.iva, true) + ') para pagarlo al SAT. Se le suma a lo que le toca, pero no es parte de su utilidad.</small>' : '<div class="rp-falta">Elige quién facturó</div>') + '</div>';
+    }
     h += '</div>';
   } else {
     h += '<div class="rp-nota rp-nota-gastos">"Lo pagó" = quién sacó el dinero para pagarlo (normalmente dinero de la obra que tenía en mano).</div>';
@@ -42174,6 +42192,7 @@ function _rpHtmlResumen(r, c){
         + (c.pago[k] ? '<div class="rp-cta-l"><span>' + (k === "empresa" ? 'Gastos sin "lo pagó"' : 'Pagó gastos de la obra') + '</span><span>- ' + _rpMoney(c.pago[k], true) + '</span></div>' : '')
         + '<div class="rp-cta-l t"><span>Tiene de la obra</span><span>' + _rpMoney(c.tiene[k], true) + '</span></div>'
         + '<div class="rp-cta-l t"><span>Le toca</span><span>' + _rpMoney(c.leToca[k], true) + '</span></div>'
+        + (c.iva && c.ivaPara === k ? '<div class="rp-cta-l"><span>su parte ' + _rpMoney(c.parte[k], true) + ' + IVA para el SAT ' + _rpMoney(c.iva, true) + '</span><span></span></div>' : '')
         + '</div>';
     }).join("");
     if(c.sinPago > 0){
@@ -42300,6 +42319,7 @@ async function rpSetEstado(est){
     if(c.falta > 0.5) faltan.push("faltan " + _rpMoney(c.falta) + " por cobrar");
     if(c.sup.sinPara > 0) faltan.push("hay supervisión sin \"para quién\"");
     if(c.sinPago > 0) faltan.push("hay gastos sin \"lo pagó\"");
+    if(c.iva && !c.factura) faltan.push("falta elegir quién facturó");
     if(faltan.length && !confirm("Antes de cerrar: " + faltan.join(" y ") + ".\n\n¿Cerrar el reparto de todos modos?")) return;
   }
   if(est === "pagado" && !confirm("¿Ya se hicieron los movimientos de \"Cómo quedan las cuentas\"?")) return;
@@ -42560,7 +42580,7 @@ async function rpDescargarPdf(){
   });
   titulo("Reparto");
   linea("Cobrado", m(c.cobrado));
-  if(c.iva) linea("IVA " + c.ivaPct + "% (para el SAT)", "- " + m(c.iva));
+  if(c.iva) linea("IVA " + c.ivaPct + "% (para el SAT" + (_rpQuienFacturo(c) ? ", lo guarda " + _rpQuienFacturo(c) + " que facturó" : "") + ")", "- " + m(c.iva));
   RP_CATS.forEach(function(cat){ linea(cat.t, "- " + m(c.porCat[cat.k])); });
   linea("Utilidad  (margen " + _rpPct(c.margen) + ")", m(c.utilidad), { bold: true, size: 11.5, alto: 7 });
   linea("1. Primero ROMSA  " + _rpPct(c.romsaPct) + " de la utilidad", m(c.romsa));
@@ -42572,6 +42592,7 @@ async function rpDescargarPdf(){
   if(c.sup.gael) linea("Supervisión de obra para Gael (gasto)", m(c.sup.gael), { indent: 3, color: gris });
   titulo("Cuánto le toca a cada quien");
   _rpPartesDe(c).forEach(function(x){ linea(x.t, m(x.m), { bold: true }); linea(x.d, null, { indent: 3, color: gris, size: 8.5 }); });
+  if(c.iva){ linea("IVA " + c.ivaPct + "% para el SAT", m(c.iva), { bold: true }); linea(_rpTextoIva(c), null, { indent: 3, color: gris, size: 8.5 }); }
   titulo("Quién tiene el dinero y quién le pasa a quién");
   RP_QUIEN.forEach(function(q){ var k = q.k; linea(_rpNombreCuenta(k) + ":  cobró " + m(c.recibio[k]) + (c.pago[k] ? "  -  pagó gastos " + m(c.pago[k]) : "") + "  =  tiene " + m(c.tiene[k]), "le toca " + m(c.leToca[k])); });
   y += 2;
