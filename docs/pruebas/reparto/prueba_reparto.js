@@ -102,6 +102,7 @@ const dinero = n => (n < 0 ? '-$' : '$') + Math.abs(r2(n)).toLocaleString('es-MX
       'IVA opcional: apagado de entrada (pago en efectivo), no se desglosa');
     await a.click('.rp-iva input'); await a.waitForTimeout(300);
     ok(await a.evaluate(() => _rpEdit.conIva === true && /IVA 8% \(para el SAT\)/.test(document.getElementById('rp-res').innerText) && /con IVA · \$62,962\.96 sin IVA/.test(document.getElementById('rp-raiz').innerText)), 'Al marcar "Agregar IVA" se aparta el IVA');
+    ok(await a.evaluate(() => !!document.getElementById('rp-factura') && /¿Quién facturó\?/i.test(document.getElementById('rp-factura').innerText) && /Elige quién facturó/.test(document.getElementById('rp-factura').innerText)), 'Con IVA pregunta "¿Quién facturó?" (ROMSA / Luis / Sergio)');
 
     // Gastos: corregir montos reales y quién pagó; agregar uno
     await a.click('.rp-tabs button:has-text("Gastos")'); await a.waitForTimeout(300);
@@ -144,7 +145,7 @@ const dinero = n => (n < 0 ? '-$' : '$') + Math.abs(r2(n)).toLocaleString('es-MX
         && cta.empresa.includes('Tiene de la obra $40,800.00') && cta.empresa.includes('Le toca ' + dinero(r2(romsa + iva))) && cta.empresa.includes('Entrega ' + dinero(r2(40800 - romsa - iva))) && !/se le regresan|de su bolsa/.test(res.txt),
         'Cada quien: cobró − pagó gastos (dinero de la obra) = tiene; le toca su parte; entrega o recibe la diferencia ' + JSON.stringify(cta));
     }
-    ok(Object.keys(leToca).every(k => Math.abs(res.c.leToca[k] - leToca[k]) < 0.01) && /Cuánto le toca a cada quien/i.test(res.txt) && res.txt.includes('Parte de Sergio: ' + dinero(leToca.sergio)) && res.txt.includes('Parte de Luis: ' + dinero(leToca.luis)) && res.txt.includes('Parte de ROMSA (la empresa): ' + dinero(r2(romsa + iva))) && /ROMSA \(se guarda\)/.test(res.txt) && !/Empresa \(cuenta\)/.test(res.txt),
+    ok(Object.keys(leToca).every(k => Math.abs(res.c.leToca[k] - leToca[k]) < 0.01) && /Cuánto le toca a cada quien/i.test(res.txt) && res.txt.includes('Parte de Sergio: ' + dinero(leToca.sergio)) && res.txt.includes('Parte de Luis: ' + dinero(leToca.luis)) && res.txt.includes('Parte de ROMSA (la empresa): ' + dinero(romsa)) && res.txt.includes('IVA 8% para el SAT: ' + dinero(iva)) && /ROMSA \(se guarda\)/.test(res.txt) && !/Empresa \(cuenta\)/.test(res.txt),
       'Al final: "Parte de Sergio ' + dinero(leToca.sergio) + ' / Parte de Luis ' + dinero(leToca.luis) + ' / Parte de ROMSA (la empresa) ' + dinero(r2(romsa + iva)) + '", cuenta "ROMSA (se guarda)"');
     const saldos = Object.keys(tiene).map(k => r2(tiene[k] - leToca[k]));
     ok(Math.abs(saldos.reduce((s, x) => s + x, 0)) < 0.02, 'Las cuentas cuadran (lo que sobra = lo que falta)');
@@ -156,6 +157,21 @@ const dinero = n => (n < 0 ? '-$' : '$') + Math.abs(r2(n)).toLocaleString('es-MX
       'Cómo quedan las cuentas: movimientos "quién → a quién $monto" ' + JSON.stringify(res.movs) + ' (sobra: ' + JSON.stringify(deu) + ', falta: ' + JSON.stringify(acr) + ')');
     const sumaMovs = res.movs.reduce((s, m) => s + parseFloat(m.replace(/.*\$/, '').replace(/,/g, '')), 0);
     ok(Math.abs(sumaMovs - acr.reduce((s, x) => s + x.m, 0)) < 0.02, 'Los movimientos cubren justo lo que le falta a quien no recibió suficiente');
+    // Facturó Luis: el IVA lo guarda él (se le suma a lo que le toca, no a su parte)
+    await a.click('.rp-tabs button:has-text("Cobros")'); await a.waitForTimeout(300);
+    await a.click('#rp-factura button:has-text("Luis")'); await a.waitForTimeout(400);
+    {
+      const f = await a.evaluate(() => ({ c: _rpCalc(_rpEdit), txt: document.getElementById('rp-res').innerText.replace(/\s+/g, ' '), nota: document.getElementById('rp-factura').innerText.replace(/\s+/g, ' '), luis: document.getElementById('rp-cta-luis').innerText.replace(/\s+/g, ' '), movs: Array.from(document.querySelectorAll('.rp-mov')).map(m => m.innerText.replace('le pasa a', '').replace(/\s+/g, ' ').trim()) }));
+      const sum = f.movs.reduce((s2, m) => s2 + parseFloat(m.replace(/.*\$/, '').replace(/,/g, '')), 0);
+      const falta = ['empresa', 'luis', 'sergio'].reduce((s2, k) => s2 + Math.max(0, f.c.leToca[k] - f.c.tiene[k]), 0);
+      ok(f.c.factura === 'luis' && Math.abs(f.c.leToca.luis - r2(luis + iva)) < 0.01 && Math.abs(f.c.leToca.empresa - romsa) < 0.01 && Math.abs(f.c.parte.luis - luis) < 0.01
+        && f.txt.includes('Parte de Luis: ' + dinero(luis)) && /lo guarda Luis \(facturó\) para pagarlo al SAT/.test(f.txt) && f.luis.includes('su parte ' + dinero(luis) + ' + IVA para el SAT ' + dinero(iva))
+        && /Luis guarda el IVA/.test(f.nota) && Math.abs(sum - falta) < 0.02,
+        'Facturó Luis: el IVA (' + dinero(iva) + ') se le suma a lo que le toca a Luis, no a ROMSA; su parte de utilidad no cambia ' + JSON.stringify(f.movs));
+    }
+    await a.click('#rp-factura button:has-text("ROMSA")'); await a.waitForTimeout(400);
+    ok(await a.evaluate(() => _rpEdit.factura === 'empresa'), 'Facturó ROMSA: el IVA lo guarda la empresa');
+    await a.click('.rp-tabs button:has-text("Gastos")'); await a.waitForTimeout(300);
 
     // ROMSA va primero: su % sale de la utilidad y lo que queda se reparte entre Sergio y Luis
     ok(await a.evaluate(() => {
